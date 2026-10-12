@@ -1,0 +1,27 @@
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+inbox/*
+imported/*
+!inbox/.gitkeep
+!imported/.gitkeep
+.qr.png
+build/
+dist/
+*.spec.bak
+__pycache__/
+.DS_Store
+
+# Generated or machine-specific
+web/node_modules/
+static/app/
+demo-inbox/
+tls/
+*.part
+.osmorelay-copied.json
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/ios/OsmoRelayUploader/.build/
