@@ -61,10 +61,12 @@ class Environment:
     on_file: Callable[[Path, MediaFile, float], str | None] = lambda _p, _f, _t: None
     pair_timeout: float = 90.0
     reserve_bytes: int = 1024 ** 3  # never fill the disk to the last byte
+    sort_by_quality: bool = False  # 4K 60fps Landscape/, 1080p 30fps Portrait/, Photos/ …
     manual_join_timeout: float = 240.0
 
 
-def real_environment(destination: Path, on_file: Callable[[Path, MediaFile, float], str | None]) -> Environment:
+def real_environment(destination: Path, on_file: Callable[[Path, MediaFile, float], str | None],
+                     sort_by_quality: bool = False) -> Environment:
     def pairing(address, on_event, log):
         return BlePairing(address, on_event, log)
 
@@ -75,7 +77,8 @@ def real_environment(destination: Path, on_file: Callable[[Path, MediaFile, floa
         return CameraLink(port=model.datalink_port, tcp_poke=model.tcp_poke, log=log)
 
     return Environment(destination=destination, pairing=pairing, join=join,
-                       reachable=lambda: wifi.camera_reachable(CAMERA_IP), link=link, on_file=on_file)
+                       reachable=lambda: wifi.camera_reachable(CAMERA_IP), link=link, on_file=on_file,
+                       sort_by_quality=sort_by_quality)
 
 
 class Cancelled(Exception):
@@ -316,15 +319,24 @@ class Offload:
         tmp.write_text(json.dumps(ledger, indent=1))
         os.replace(tmp, path)
 
+    def _folder_for(self, media: MediaFile) -> Path:
+        if not self.env.sort_by_quality:
+            return self.env.destination
+        # Built from fixed labels, not camera text, so spaces stay readable.
+        return self.env.destination / re.sub(r'[/\\:\x00]', "-", media.category).strip(" .")
+
     def _mark_existing(self) -> None:
         ledger = self._read_ledger()
         with self._lock:
             for f in self.files:
                 entry = ledger.get(self._ledger_key(f.media))
-                local = Path(entry["local"]) if entry else self.env.destination / safe_name(f.media.name)
+                local = Path(entry["local"]) if entry else self._folder_for(f.media) / safe_name(f.media.name)
                 if entry and not local.exists():
-                    # The folder was moved (or the files were): look for it here by name.
-                    local = self.env.destination / Path(entry["local"]).name
+                    # The folder was moved (or the files were): look for it here by name,
+                    # sorted or not.
+                    name = Path(entry["local"]).name
+                    candidates = [self._folder_for(f.media) / name, self.env.destination / name]
+                    local = next((c for c in candidates if c.exists()), candidates[0])
                 size = entry["bytes"] if entry else f.media.size
                 if size and local.exists() and local.stat().st_size == size:
                     f.status, f.received, f.local = "skipped", size, str(local)
@@ -356,7 +368,7 @@ class Offload:
         carries on from here, so stopping costs nothing but a re-run.
         """
         free = shutil.disk_usage(self.env.destination).free
-        part = self.env.destination / (safe_name(f.media.name) + ".part")
+        part = self._folder_for(f.media) / (safe_name(f.media.name) + ".part")
         already = part.stat().st_size if part.exists() else 0
         needed = max(0, f.media.size - already) + self.env.reserve_bytes
         if free < needed:
@@ -397,8 +409,13 @@ class Offload:
         media = f.media
         mount = self._resolve_storage(media)
         switched_mount = False
-        final = self.env.destination / safe_name(media.name)
+        folder = self._folder_for(media)
+        folder.mkdir(parents=True, exist_ok=True)  # created on first use, reused after
+        final = folder / safe_name(media.name)
         part = final.with_name(final.name + ".part")
+        loose = self.env.destination / part.name
+        if loose != part and loose.exists() and not part.exists():
+            loose.replace(part)  # a transfer started before sorting was on: resume it here
         started = time.time()
         with self._lock:
             f.status = "copying"

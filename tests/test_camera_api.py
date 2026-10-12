@@ -76,7 +76,8 @@ def test_demo_offload_end_to_end_lands_files_in_the_session(client, tmp_path):
     state = _wait(client)
     assert state["phase"] == "done", state["error"]
     assert state["totals"]["copied"] == 45
-    assert len(list((tmp_path / "demo-inbox").glob("*.MP4"))) == 45
+    assert len(list((tmp_path / "demo-inbox").glob("*/*.MP4"))) == 45  # sorted by quality (default on)
+    assert (tmp_path / "demo-inbox" / "4K 60fps Landscape").is_dir()
     files = client.get("/api/files").get_json()["files"]
     assert sum(1 for f in files if f.get("source") == "demo") >= 45
 

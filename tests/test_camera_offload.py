@@ -136,3 +136,29 @@ def test_moved_files_are_still_recognised(cam, tmp_path):
     first_home.rename(new_home)  # the person moves the whole folder
     snap = _run(_env(cam, new_home))
     assert snap["totals"]["skipped"] == 45 and snap["totals"]["copied"] == 0
+
+
+def test_sort_by_quality_creates_folders_and_reuses_them(cam, tmp_path):
+    env = _env(cam, tmp_path)
+    env.sort_by_quality = True
+    first = _run(env)
+    assert first["phase"] == "done", first["error"]
+    folders = sorted(p.name for p in tmp_path.iterdir() if p.is_dir())
+    assert folders == ["4K 30fps Landscape", "4K 60fps Landscape"]  # the Pocket 4 fixture
+    assert len(list((tmp_path / "4K 60fps Landscape").glob("*.MP4"))) == 34
+    assert not list(tmp_path.glob("*.MP4")), "nothing loose in the top folder"
+    second = _run(env)
+    assert second["totals"]["skipped"] == 45
+
+
+def test_unfinished_loose_file_resumes_inside_its_folder(cam, tmp_path):
+    env = _env(cam, tmp_path)
+    env.sort_by_quality = True
+    name = "DJI_20260802195620_0122_D.MP4"  # newest clip in the fixture, 4K 60fps
+    loose = tmp_path / (name + ".part")
+    loose.write_bytes(cam.content(f"DCIM/DJI_001/{name}")[:50_000])
+    snap = _run(env)
+    assert snap["phase"] == "done"
+    assert not loose.exists()
+    done = tmp_path / "4K 60fps Landscape" / name
+    assert done.read_bytes() == cam.content(f"DCIM/DJI_001/{name}")

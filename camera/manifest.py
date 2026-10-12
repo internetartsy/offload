@@ -62,6 +62,21 @@ class MediaFile:
     def is_video(self) -> bool:
         return self.ext in VIDEO_EXTS
 
+    @property
+    def category(self) -> str:
+        """The quality folder this file is sorted into, e.g. "1080p 30fps Portrait"."""
+        if self.is_video:
+            parts = [resolution_label(self.resolution) or "Video"]
+            if self.fps:
+                parts.append(f"{self.fps}fps")
+            shape = orientation(self.resolution)
+            if shape:
+                parts.append(shape)
+            return " ".join(parts)
+        if self.ext in PHOTO_EXTS:
+            return "Photos"
+        return "Other"
+
     def url_path(self, storage: int | None = None) -> str:
         mount = self.storage if storage is None else storage
         return f"/v2?storage={0 if mount is None else mount}&path={self.remote_path}"
@@ -77,6 +92,8 @@ class MediaFile:
             "handle": self.handle,
             "resolution": self.resolution,
             "resolution_label": resolution_label(self.resolution),
+            "orientation": orientation(self.resolution),
+            "category": self.category,
             "fps": self.fps,
         }
 
@@ -99,6 +116,14 @@ RESOLUTIONS = {
 }
 
 
+def orientation(resolution: str | None) -> str | None:
+    """Landscape, Portrait or Square, from the recorded frame size."""
+    if not resolution:
+        return None
+    w, h = (int(v) for v in resolution.split("x"))
+    return "Landscape" if w > h else "Portrait" if h > w else "Square"
+
+
 def resolution_label(resolution: str | None) -> str | None:
     """The name people use: 4K, 2.7K, 1080p … by the longer side."""
     if not resolution:
@@ -109,6 +134,8 @@ def resolution_label(resolution: str | None) -> str | None:
         return "4K"
     if long_side >= 3000:
         return "3K"
+    if short_side >= 2160:
+        return "2160p"  # square 2160x2160: neither 4K wide nor 1080p
     if long_side >= 2600:
         return "2.7K"
     if short_side >= 1080:

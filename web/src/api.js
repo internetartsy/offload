@@ -34,6 +34,7 @@ export const api = {
   settings: () => call("GET", "/api/settings"),
   setDestination: (path) => call("POST", "/api/settings/destination", { path }),
   chooseDestination: () => call("POST", "/api/settings/destination/choose"),
+  setSorting: (enabled) => call("POST", "/api/settings/sorting", { enabled }),
   reveal: (path) => call("POST", "/api/reveal", path ? { path } : {}),
   shutdown: () => call("POST", "/api/shutdown"),
 };

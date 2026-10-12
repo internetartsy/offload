@@ -143,13 +143,13 @@ class TestInit:
 
     @pytest.mark.parametrize("evil", ["../escape", "..\\win", "/etc/passwd"])
     def test_sanitises_traversal_in_the_declared_name(self, client, evil):
-        """Whatever the client declares, the file lands inside the inbox."""
+        """Whatever the client declares, the file lands inside the save folder."""
         uid = start(client, name=evil, size=10).get_json()["id"]
         feed_whole(client, uid, payload=b"x" * 10, size=10)
         record = client.post(f"/api/upload/{uid}/finalize").get_json()
 
         landed = Path(record["path"]).resolve()
-        assert landed.parent == relay.INBOX.resolve()
+        assert landed.parent == relay._places().destination.resolve()
         assert "/" not in landed.name and "\\" not in landed.name
         assert ".." not in landed.name
 

@@ -22,8 +22,18 @@ WIDE_OPEN = Budget(rate=1e9, burst=1e9)
 
 @pytest.fixture(autouse=True)
 def isolated_destination(monkeypatch, tmp_path):
-    """Never let a test write into the real ~/Movies/OsmoRelay."""
+    """Keep tests away from the person's real folders, settings and screen.
+
+    Without this, a test that hit the folder-picker route opened a real macOS
+    dialog mid-run, and uploads followed whatever folder was picked in it.
+    """
+    from camera import places
+
     monkeypatch.setenv("OSMORELAY_DESTINATION", str(tmp_path / "Movies" / "OsmoRelay"))
+    monkeypatch.setenv("OSMORELAY_SETTINGS", str(tmp_path / "settings.json"))
+
+    monkeypatch.setattr(places, "folder_chooser", lambda start: None)
+    monkeypatch.setattr(places.subprocess, "run", _refuse_real_dialogs(places.subprocess.run))
 
 
 @pytest.fixture(autouse=True)
@@ -65,3 +75,11 @@ def tight_guard(monkeypatch):
     guard = Guard(max_concurrent=2, max_pending_bytes=1024)
     monkeypatch.setattr(relay, "guard", guard)
     return guard
+
+def _refuse_real_dialogs(real_run):
+    """Let ordinary subprocesses through, but never osascript or open (they reach the screen)."""
+    def run(cmd, *args, **kwargs):
+        if cmd and cmd[0] in ("osascript", "open", "explorer", "xdg-open"):
+            return __import__("subprocess").CompletedProcess(cmd, 1, "", "")
+        return real_run(cmd, *args, **kwargs)
+    return run

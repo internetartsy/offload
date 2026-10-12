@@ -129,6 +129,34 @@ export default function SaveDialog({ camera, onConfirm, onCancel }) {
           )}
         </div>
 
+        {places && (
+          <label className="mx-5 mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-neutral-900 dark:accent-white"
+              checked={places.sort_by_quality}
+              onChange={async (e) => {
+                const enabled = e.target.checked;
+                setPlaces({ ...places, sort_by_quality: enabled });
+                try {
+                  setPlaces(await api.setSorting(enabled));
+                } catch (err) {
+                  setError(err.message);
+                }
+              }}
+            />
+            <span>
+              <span className="block text-[13px] font-medium">Sort into folders by quality</span>
+              <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500 dark:text-neutral-400">
+                Inside the folder above:{" "}
+                <span className="font-mono">4K 60fps Landscape</span>,{" "}
+                <span className="font-mono">1080p 30fps Portrait</span>,{" "}
+                <span className="font-mono">Photos</span>… created when needed, reused after.
+              </span>
+            </span>
+          </label>
+        )}
+
         {error && <p className="px-5 pt-2 text-[12px] text-red-600 dark:text-red-400" role="alert">{error}</p>}
 
         <div className="mt-3 flex justify-end gap-2 border-t border-neutral-100 bg-neutral-50 px-5 py-3 dark:border-neutral-800 dark:bg-neutral-950">

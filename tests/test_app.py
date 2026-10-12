@@ -110,7 +110,7 @@ class TestUpload:
     def test_blocks_path_traversal(self, client, sandbox, evil):
         body = upload(client, evil).get_json()
         resolved = Path(body["path"]).resolve()
-        assert resolved.parent == relay.INBOX.resolve()
+        assert resolved.parent == relay._places().destination.resolve()  # the save folder
         assert ".." not in resolved.name
 
 

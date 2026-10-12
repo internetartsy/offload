@@ -250,6 +250,7 @@ def test_connect_asks_where_to_save_with_recent_folders(live_server, browser, mo
         radios = dialog.get_by_role("radio")
         radios.first.wait_for()
         assert radios.count() >= 2, "current folder plus a recent one"
+        assert dialog.get_by_role("checkbox", name="Sort into folders by quality").is_checked()
         dialog.get_by_role("button", name="Choose another folder…").click()
         dialog.get_by_text(str(tmp_path / "picked").replace(str(Path.home()), "~")).wait_for()
         page.screenshot(path=str(Path(__file__).parent.parent / "build" / "save-dialog.png"))

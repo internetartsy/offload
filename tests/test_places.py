@@ -103,3 +103,30 @@ def test_folder_cannot_change_mid_copy(client, monkeypatch):
 
     monkeypatch.setattr(relay, "_offload", Busy())
     assert client.post("/api/settings/destination", json={"path": "/tmp"}).status_code == 409
+
+
+def test_phone_uploads_land_in_the_save_folder(client, tmp_path):
+    client.post("/api/settings/destination", json={"path": str(tmp_path / "footage")})
+    first = client.post("/api/upload", data={"file": (__import__("io").BytesIO(b"one"), "clip.mp4")},
+                        content_type="multipart/form-data").get_json()
+    second = client.post("/api/upload", data={"file": (__import__("io").BytesIO(b"two"), "clip.mp4")},
+                         content_type="multipart/form-data").get_json()
+    assert Path(first["path"]).parent == (tmp_path / "footage").resolve()
+    assert (first["name"], second["name"]) == ("clip.mp4", "clip-1.mp4")
+    assert Path(second["path"]).read_bytes() == b"two"
+    assert first["imported_to"] is None, "moving to the save folder is not library filing"
+
+
+def test_phone_upload_stays_in_inbox_if_the_save_folder_is_unusable(client, tmp_path, monkeypatch):
+    blocker = tmp_path / "not-a-folder"
+    blocker.write_bytes(b"x")
+    monkeypatch.setenv("OSMORELAY_DESTINATION", str(blocker))  # a file where the folder should be
+    rec = client.post("/api/upload", data={"file": (__import__("io").BytesIO(b"keep"), "clip.mp4")},
+                      content_type="multipart/form-data").get_json()
+    assert Path(rec["path"]).read_bytes() == b"keep", "the upload is never lost"
+
+
+def test_sorting_is_on_by_default_and_remembered(client):
+    assert client.get("/api/settings").get_json()["sort_by_quality"] is True
+    assert client.post("/api/settings/sorting", json={"enabled": False}).get_json()["sort_by_quality"] is False
+    assert client.get("/api/settings").get_json()["sort_by_quality"] is False

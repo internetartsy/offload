@@ -193,3 +193,17 @@ def test_video_resolution_and_fps_match_golden(name):
 ])
 def test_resolution_labels(resolution, label):
     assert manifest.resolution_label(resolution) == label
+
+
+@pytest.mark.parametrize("resolution,fps,ext,expected", [
+    ("3840x2160", 60, "MP4", "4K 60fps Landscape"),
+    ("1080x1920", 30, "MP4", "1080p 30fps Portrait"),
+    ("1920x1080", 30, "MP4", "1080p 30fps Landscape"),
+    ("2160x2160", 30, "MP4", "2160p 30fps Square"),
+    (None, None, "MP4", "Video"),
+    (None, None, "JPG", "Photos"),
+    (None, None, "", "Other"),
+])
+def test_quality_category(resolution, fps, ext, expected):
+    f = manifest.MediaFile(path="DCIM/DJI_001/DJI_X", ext=ext, resolution=resolution, fps=fps)
+    assert f.category == expected

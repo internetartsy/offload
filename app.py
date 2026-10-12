@@ -607,6 +607,11 @@ def api_upload():
     record["imported_to"] = destination
     if destination:
         record["path"] = destination
+    else:
+        moved = _to_save_folder(target)
+        if moved:
+            record["path"] = moved
+            record["name"] = Path(moved).name  # may have gained a -1 suffix there
 
     with _lock:
         session.files.insert(0, record)
@@ -763,6 +768,11 @@ def api_upload_finalize(uid: str):
     record["imported_to"] = destination
     if destination:
         record["path"] = destination
+    else:
+        moved = _to_save_folder(target)
+        if moved:
+            record["path"] = moved
+            record["name"] = Path(moved).name  # may have gained a -1 suffix there
 
     session = current_session()
     with _lock:
@@ -877,6 +887,7 @@ def _demo_environment():
         http_host="127.0.0.1",
         http_port=cam.http_port,
         on_file=lambda p, m, t: _camera_file_landed(p, m, t, demo=True),
+        sort_by_quality=_places().sort_by_quality,
     )
 
 
@@ -885,7 +896,8 @@ def _places():
     from camera.places import DEFAULT_DESTINATION, Places
 
     default = Path(os.environ.get("OSMORELAY_DESTINATION") or DEFAULT_DESTINATION).expanduser()
-    return Places(DATA_DIR / "settings.json", default=default)
+    settings = Path(os.environ.get("OSMORELAY_SETTINGS") or DATA_DIR / "settings.json")
+    return Places(settings, default=default)
 
 
 def _offload_running() -> bool:
@@ -912,6 +924,18 @@ def api_settings_destination():
         places.set_destination(str(payload.get("path") or ""))
     except PlaceError as exc:
         return jsonify({"error": str(exc)}), 400
+    return jsonify(places.to_dict())
+
+
+@app.post("/api/settings/sorting")
+@require_token
+def api_settings_sorting():
+    """Turn "sort into folders by quality" on or off (remembered)."""
+    if _offload_running():
+        return jsonify({"error": "wait for the current copy to finish"}), 409
+    payload = request.get_json(silent=True) or {}
+    places = _places()
+    places.set_sort_by_quality(bool(payload.get("enabled")))
     return jsonify(places.to_dict())
 
 
@@ -1021,7 +1045,9 @@ def api_camera_offload_start():
             model = next((m for m in MODELS.values() if m.name == wanted), None) or resolve(None, name)
             if model is None:
                 return jsonify({"error": f"{name} is not a supported camera"}), 400
-            env = real_environment(_places().ensure(), lambda p, m, t: _camera_file_landed(p, m, t))
+            places = _places()
+            env = real_environment(places.ensure(), lambda p, m, t: _camera_file_landed(p, m, t),
+                                   sort_by_quality=places.sort_by_quality)
         _offload = Offload(camera_id, name, model, env)
         _offload.start()
     return jsonify(_offload.snapshot()), 202
@@ -1069,6 +1095,24 @@ def _find(file_id: str) -> dict | None:
         if record["id"] == file_id:
             return record
     return None
+
+
+def _to_save_folder(src: Path) -> str | None:
+    """Move a finished phone upload into the save folder the person chose.
+
+    Same folder as camera pulls, so all footage is in one place. A failed move
+    (disk full, drive unplugged) leaves the file safely in the inbox.
+    """
+    try:
+        folder = _places().ensure()
+        if src.parent.resolve() == folder.resolve():
+            return None
+        dest = unique_path(folder, src.name)
+        shutil.move(str(src), str(dest))
+        return str(dest)
+    except OSError as exc:
+        print(f"  Kept {src.name} in the inbox; could not move it to the save folder: {exc}", flush=True)
+        return None
 
 
 def _auto_import(src: Path, kind: str, force: bool = False) -> str | None:

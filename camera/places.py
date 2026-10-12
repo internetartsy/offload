@@ -73,6 +73,16 @@ class Places:
         self._save(data)
         return path
 
+    @property
+    def sort_by_quality(self) -> bool:
+        """Save into 4K 60fps Landscape/, 1080p 30fps Portrait/, Photos/ … (on unless turned off)."""
+        return bool(self._load().get("sort_by_quality", True))
+
+    def set_sort_by_quality(self, enabled: bool) -> None:
+        data = self._load()
+        data["sort_by_quality"] = bool(enabled)
+        self._save(data)
+
     def ensure(self) -> Path:
         """The destination, created if missing (the default does not exist on a fresh Mac)."""
         dest = self.destination
@@ -86,6 +96,7 @@ class Places:
             "default": str(self.default),
             "recent": [{"path": p, "display": display_path(Path(p))} for p in self.recent],
             "can_choose": folder_chooser is not None or sys.platform == "darwin",
+            "sort_by_quality": self.sort_by_quality,
         }
 
 
