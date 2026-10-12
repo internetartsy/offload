@@ -4,7 +4,7 @@
 #   ./packaging/build.sh          fast dev build (no UPX, reuses cache)
 #   ./packaging/build.sh release  small release build (UPX on, clean)
 #
-# Output: dist/OsmoRelay.app on macOS, dist/OsmoRelay/ elsewhere.
+# Output: dist/Offload.app on macOS, dist/Offload/ elsewhere.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -24,7 +24,7 @@ fi
 # shellcheck disable=SC1091
 . venv/bin/activate
 
-pip install -q -r requirements.txt
+python -m pip install -q -r requirements.txt
 
 # The React UI. Skipped (keeping the last build in static/app) when npm is absent.
 if command -v npm >/dev/null 2>&1; then
@@ -35,9 +35,9 @@ fi
 
 # No pipe here: a pipe would report tail's exit status and let a red suite ship.
 python -m pytest tests -q -p no:cacheprovider
-python -m PyInstaller packaging/osmorelay.spec --noconfirm --log-level WARN
+python -m PyInstaller packaging/offload.spec --noconfirm --log-level WARN
 
 echo
 echo "Built:"
-ls -d dist/OsmoRelay* 2>/dev/null
-du -sh dist/OsmoRelay*
+ls -d dist/Offload* 2>/dev/null
+du -sh dist/Offload*

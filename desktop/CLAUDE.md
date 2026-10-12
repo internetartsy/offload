@@ -3,7 +3,7 @@
 Camera → computer with no phone: Bluetooth pairing, join the camera's Wi-Fi,
 read its file list over UDP, copy over HTTP. Python (Flask API on
 `127.0.0.1`) + React/Tailwind UI in a native window. Skill:
-`osmorelay-desktop` (`.claude/skills/osmorelay-desktop/SKILL.md`).
+`offload-desktop` (`.claude/skills/offload-desktop/SKILL.md`).
 
 ## Commands (run from `desktop/`)
 
@@ -13,7 +13,7 @@ read its file list over UDP, copy over HTTP. Python (Flask API on
 | Build the UI | `cd web && npm install && npm run build` (→ `static/app/`) |
 | Run | `./venv/bin/python desktop.py` |
 | Test | `./venv/bin/python -m pytest tests -q` |
-| Package | `./packaging/build.sh` → `dist/OsmoRelay.app` (runs the tests first) |
+| Package | `./packaging/build.sh` → `dist/Offload.app` (runs the tests first) |
 
 ## Where things are
 

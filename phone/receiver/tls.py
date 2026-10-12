@@ -100,7 +100,7 @@ def generate(data_dir: Path, ips: list[str]) -> tuple[Path, Path]:
     from cryptography.x509.oid import NameOID
 
     key = ec.generate_private_key(ec.SECP256R1())
-    subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "OsmoRelay")])
+    subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Offload")])
 
     # Loopback is always covered: the console lives at https://localhost and
     # must verify no matter which LAN addresses were passed in.

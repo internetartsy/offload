@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller build for OsmoRelay Desktop (V1).
+"""PyInstaller build for Offload Desktop (V1).
 
-    pyinstaller packaging/osmorelay.spec --noconfirm
+    pyinstaller packaging/offload.spec --noconfirm
 
 macOS gets a .app bundle, Windows and Linux a single executable. Footage is
 never stored inside the bundle — the app writes to the per-user data directory
@@ -73,7 +73,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="OsmoRelay",
+    name="Offload",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -94,18 +94,18 @@ coll = COLLECT(
     strip=False,
     upx=USE_UPX,
     upx_exclude=[],
-    name="OsmoRelay",
+    name="Offload",
 )
 
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
-        name="OsmoRelay.app",
+        name="Offload.app",
         icon=None,
         bundle_identifier="dev.osmorelay.receiver",
         info_plist={
-            "CFBundleName": "OsmoRelay",
-            "CFBundleDisplayName": "OsmoRelay",
+            "CFBundleName": "Offload",
+            "CFBundleDisplayName": "Offload",
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "10.14",
             # Needed so the window can reach the network while the user is
@@ -114,11 +114,11 @@ if sys.platform == "darwin":
             # Without this, macOS kills the process the moment the Scan
             # button touches CoreBluetooth.
             "NSBluetoothAlwaysUsageDescription": (
-                "OsmoRelay pairs with your camera over Bluetooth to switch on its Wi-Fi."
+                "Offload pairs with your camera over Bluetooth to switch on its Wi-Fi."
             ),
             # The camera is a local-network device (192.168.2.1); macOS asks first.
             "NSLocalNetworkUsageDescription": (
-                "OsmoRelay copies clips from your camera over its Wi-Fi network."
+                "Offload copies clips from your camera over its Wi-Fi network."
             ),
         },
     )

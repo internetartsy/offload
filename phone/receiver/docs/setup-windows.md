@@ -17,7 +17,7 @@ Verify in a *new* Command Prompt or PowerShell window:
 python --version
 ```
 
-## 2. Install OsmoRelay
+## 2. Install Offload
 
 Double-click `install.bat`, or from a terminal in the project folder:
 

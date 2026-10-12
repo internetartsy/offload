@@ -1,4 +1,4 @@
-# OsmoRelay upload protocol
+# Offload upload protocol
 
 Wire contract for native clients (iOS, Android). Version 1. This document is
 normative: the Python server (`app.py`) and every client must agree on it.

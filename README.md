@@ -1,4 +1,4 @@
-# OsmoRelay
+# Offload
 
 Gets DJI Osmo footage onto your computer over Wi-Fi. No cloud, no cables.
 
@@ -10,13 +10,13 @@ one that matches how the footage travels:
 | Folder | [`desktop/`](desktop/) | [`phone/`](phone/) |
 | Path of the footage | camera → computer | camera → phone → computer |
 | Needs a phone | No | Yes |
-| What you run | `OsmoRelay.app` on the computer | the iPhone/Android app + `OsmoRelay Receiver.app` on the computer |
+| What you run | `Offload.app` on the computer | the iPhone/Android app + `Offload Receiver.app` on the computer |
 | How it connects | Bluetooth pairing, then the camera's own Wi-Fi | phone and computer on the same Wi-Fi |
 | Use it when | the camera is supported (Osmo Action 4/5 Pro/6, Nano, Pocket 3/4/4 Pro) | clips are already on the phone, or the camera isn't supported directly |
-| Footage lands in | `~/Movies/OsmoRelay` (chosen per transfer, sorted by quality) | `~/Movies/OsmoRelay` |
+| Footage lands in | `~/Movies/Offload` (chosen per transfer, sorted by quality) | `~/Movies/Offload` |
 
 ```
-osmo-transfer-python/
+offload/
 ├── desktop/            V1 Desktop: camera-direct importer (Python + React)
 ├── phone/              V2 Phone
 │   ├── receiver/       the computer side the phone apps send to (Python)

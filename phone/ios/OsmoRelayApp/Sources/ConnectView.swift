@@ -25,7 +25,7 @@ struct ConnectView: View {
                             .overlay(RoundedRectangle(cornerRadius: 18).stroke(.quaternary))
                         Text("Connect to your computer")
                             .font(.title2.weight(.semibold))
-                        Text("Open OsmoRelay on your computer, choose Phone upload, and scan the QR code it shows.")
+                        Text("Open Offload on your computer, choose Phone upload, and scan the QR code it shows.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -93,7 +93,7 @@ struct ConnectView: View {
             error = nil
             connection.save(link)
         } else {
-            error = "That isn't an OsmoRelay link. It should look like http://…:8787/send?token=…"
+            error = "That isn't an Offload link. It should look like http://…:8787/send?token=…"
         }
     }
 }
@@ -109,7 +109,7 @@ struct ScannerSheet: View {
                 if denied {
                     ContentUnavailableNote(
                         title: "Camera access is off",
-                        message: "Allow camera access for OsmoRelay in Settings, or paste the link instead."
+                        message: "Allow camera access for Offload in Settings, or paste the link instead."
                     )
                 } else {
                     QRScannerView(onCode: onCode, onDenied: { denied = true })

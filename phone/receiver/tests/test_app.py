@@ -187,7 +187,7 @@ class TestPages:
     def test_pages_render(self, client, route):
         res = client.get(route)
         assert res.status_code == 200
-        assert b"OsmoRelay" in res.data
+        assert b"Offload" in res.data
 
     def test_send_page_carries_the_pairing_code(self, client):
         code = client.get("/api/status").get_json()["code"]

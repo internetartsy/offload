@@ -1,7 +1,7 @@
-# OsmoRelay for iPhone → TestFlight
+# Offload for iPhone → TestFlight
 
 An iPhone-only app (iOS 16+) that sends clips from Photos or Files to the
-OsmoRelay receiver on a computer, using the resumable upload library in
+Offload receiver on a computer, using the resumable upload library in
 `../OsmoRelayUploader`.
 
 - **Connect:** scan the QR code from the receiver's *Phone upload* page, or paste
@@ -30,7 +30,7 @@ build and uploads it. Then, in App Store Connect → TestFlight: add the build t
 an internal group (instant) or an external group (Apple reviews the first one).
 
 Prefer Xcode? `xcodegen && open OsmoRelay.xcodeproj`, set your team on the
-OsmoRelay target, then Product → Archive → Distribute App → TestFlight.
+Offload target, then Product → Archive → Distribute App → TestFlight.
 
 ## Already handled for review
 

@@ -1,4 +1,4 @@
-# OsmoRelay Desktop (V1)
+# Offload Desktop (V1)
 
 Copies footage straight from a DJI Osmo camera to the computer. No phone, no
 cable, no cloud.
@@ -20,7 +20,7 @@ camera** runs the whole flow without hardware.
 ## Where footage goes
 
 - **Save folder:** asked before every transfer. Recent folders are one click;
-  *Choose another folder…* opens the system picker. Default `~/Movies/OsmoRelay`.
+  *Choose another folder…* opens the system picker. Default `~/Movies/Offload`.
 - **Sort into folders by quality** (on by default): clips land in
   `4K 60fps Landscape/`, `1080p 30fps Portrait/`, `Photos/` … under the save
   folder, created on first use. Resolution, frame rate and orientation come
@@ -31,7 +31,7 @@ camera** runs the whole flow without hardware.
 - **Show in Finder** on the save folder, the finished screen and each file.
 
 Settings (save folder, recent folders, sorting) are kept in
-`~/Library/Application Support/OsmoRelay/settings.json` for the packaged app
+`~/Library/Application Support/Offload/settings.json` for the packaged app
 (next to the source when run from source; `OSMORELAY_HOME` overrides).
 
 ## Run, build, test
@@ -40,7 +40,7 @@ Settings (save folder, recent folders, sorting) are kept in
 sh install.sh                          # venv + Python dependencies (once)
 cd web && npm install && npm run build && cd ..   # the React UI → static/app
 ./venv/bin/python desktop.py           # app window (Bluetooth: packaged app only on macOS)
-./packaging/build.sh                   # tests, then dist/OsmoRelay.app
+./packaging/build.sh                   # tests, then dist/Offload.app
 ./venv/bin/python -m pytest tests -q   # tests (browser tests need Chrome + playwright)
 ```
 

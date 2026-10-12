@@ -182,7 +182,7 @@ def test_connect_asks_where_to_save_with_recent_folders(live_server, browser, mo
     pocket = Advert("uuid-1", "OsmoPocket4P-6E55", -52, MODELS[0x0022])
     monkeypatch.setattr(scanner, "scan", lambda seconds=6: [pocket])
     monkeypatch.setattr(relay, "_offload", None)
-    monkeypatch.setenv("OSMORELAY_DESTINATION", str(tmp_path / "Movies" / "OsmoRelay"))
+    monkeypatch.setenv("OSMORELAY_DESTINATION", str(tmp_path / "Movies" / "Offload"))
     (tmp_path / "ssd").mkdir()
     relay._places().set_destination(str(tmp_path / "ssd"))  # so there is a recent list
     monkeypatch.setattr(places, "folder_chooser", lambda start: str(tmp_path / "picked"))

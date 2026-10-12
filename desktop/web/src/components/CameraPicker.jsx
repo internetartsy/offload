@@ -58,7 +58,7 @@ export default function CameraPicker({ capabilities, onConnect, busy }) {
       {bluetooth === false && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200">
           <strong className="font-semibold">Bluetooth is off in this build.</strong> macOS only lets the packaged
-          OsmoRelay.app use Bluetooth, so a real camera won't appear when running from source. The demo camera
+          Offload.app use Bluetooth, so a real camera won't appear when running from source. The demo camera
           runs the full flow.
         </div>
       )}

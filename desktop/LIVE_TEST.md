@@ -10,7 +10,7 @@ on the camera is changed or deleted.
 1. **Build the app** (Bluetooth only works in the packaged app on macOS):
    ```bash
    ./packaging/build.sh
-   open dist/OsmoRelay.app
+   open dist/Offload.app
    ```
 2. The camera must have been **activated once in DJI Mimo** — an unactivated
    camera has no Wi-Fi to join.
@@ -20,7 +20,7 @@ on the camera is changed or deleted.
 
 ## The run
 
-1. Open OsmoRelay → **Find my camera**. Wake the camera's screen if it does not appear.
+1. Open Offload → **Find my camera**. Wake the camera's screen if it does not appear.
 2. **Connect** next to *Osmo Pocket 4 Pro*.
 3. macOS asks once to allow **Bluetooth** and **Local Network** — allow both.
 4. First time only: the camera asks to trust the connection — **tap ✓ on its screen**.

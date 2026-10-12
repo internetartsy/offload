@@ -21,7 +21,7 @@ sealed class UploadError(message: String) : IOException(message) {
 }
 
 /**
- * Client for the OsmoRelay chunked upload protocol (phone/PROTOCOL.md).
+ * Client for the Offload chunked upload protocol (phone/PROTOCOL.md).
  *
  * Blocking calls — always invoke off the main thread. [bytesAt] supplies file
  * bytes for a range so callers stream from disk and tests feed synthetic data.

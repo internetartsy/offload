@@ -112,7 +112,7 @@ export default function SaveFolder({ disabled }) {
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                 >
                   <span className="w-4 shrink-0" />
-                  Back to ~/Movies/OsmoRelay
+                  Back to ~/Movies/Offload
                 </button>
               )}
             </div>

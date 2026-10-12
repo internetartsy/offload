@@ -1,9 +1,9 @@
-"""OsmoRelay Receiver (V2 Phone): the computer side of the phone apps.
+"""Offload Receiver (V2 Phone): the computer side of the phone apps.
 
 Runs on the computer (macOS / Windows / Linux). The iPhone or Android app (or
 any phone browser via /send) streams clips here over the local network with
 the resumable protocol in ../PROTOCOL.md. Finished files land in the save
-folder (~/Movies/OsmoRelay by default). No cloud, no cables.
+folder (~/Movies/Offload by default). No cloud, no cables.
 
 The camera-direct importer is the separate V1 in ../../desktop/.
 """
@@ -31,7 +31,7 @@ from flask import Flask, abort, jsonify, make_response, render_template, request
 from limits import Budget, Guard, RateLimiter
 from werkzeug.utils import secure_filename
 
-APP_NAME = "OsmoRelay Receiver"
+APP_NAME = "Offload Receiver"
 BASE_DIR = Path(__file__).resolve().parent
 FROZEN = getattr(sys, "frozen", False)  # True inside a PyInstaller bundle
 
@@ -48,7 +48,7 @@ def _user_data_dir() -> Path:
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    return base / "OsmoRelay"
+    return base / "Offload"
 
 
 # Unpackaged builds stay next to the source, which is what you want while
@@ -889,7 +889,7 @@ def _preflight(listen_port: int, bind: str) -> None:
     except OSError as exc:
         raise SystemExit(
             f"\n  Cannot bind {bind}:{listen_port} — {exc.strerror}.\n"
-            f"  Another OsmoRelay is probably still running; try:\n"
+            f"  Another Offload is probably still running; try:\n"
             f"      lsof -nP -iTCP:{listen_port} -sTCP:LISTEN\n"
             f"  Or pick a different port:\n"
             f"      OSMORELAY_PORT={listen_port + 1} python app.py\n"
@@ -987,7 +987,7 @@ if __name__ == "__main__":
     bind = os.environ.get("OSMORELAY_BIND", "0.0.0.0")
     _preflight(port(), bind)
 
-    print(f"\n  OsmoRelay listening on {base_url()}")
+    print(f"\n  Offload listening on {base_url()}")
     print(f"  Desktop: {base_url()}/?token={TOKEN}")
     print(f"  Phone:   {send_url()}")
     print(f"  Pairing code {current_session().code}  ·  token {TOKEN}")

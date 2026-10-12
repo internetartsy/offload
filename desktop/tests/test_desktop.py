@@ -67,7 +67,7 @@ class TestPlan:
         assert relay.TOKEN in launch.url
 
     def test_window_is_titled_after_the_app(self):
-        assert desktop.WINDOW_TITLE == relay.APP_NAME == "OsmoRelay"
+        assert desktop.WINDOW_TITLE == relay.APP_NAME == "Offload"
 
     def test_plan_publishes_the_chosen_port_to_the_server(self):
         launch = desktop.plan(0)
@@ -185,5 +185,5 @@ class TestWindowlessFallback:
             lambda self, timeout=None: launched.setdefault("joined", True),
         )
         assert desktop.run(0) == 0
-        assert "OsmoRelay console:" in capsys.readouterr().out
+        assert "Offload console:" in capsys.readouterr().out
         assert launched["joined"] is True

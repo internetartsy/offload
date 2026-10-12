@@ -1,4 +1,4 @@
-"""OsmoRelay Desktop (V1): copy footage straight from a DJI Osmo camera.
+"""Offload Desktop (V1): copy footage straight from a DJI Osmo camera.
 
 Runs on the computer. Pairs with the camera over Bluetooth, joins its Wi-Fi,
 lists the card and copies new files into a folder of the person's choosing.
@@ -23,7 +23,7 @@ from flask import Flask, jsonify, make_response, render_template, request
 from limits import Budget, RateLimiter
 from werkzeug.utils import secure_filename
 
-APP_NAME = "OsmoRelay"
+APP_NAME = "Offload"
 BASE_DIR = Path(__file__).resolve().parent
 FROZEN = getattr(sys, "frozen", False)  # True inside a PyInstaller bundle
 
@@ -36,7 +36,7 @@ def _user_data_dir() -> Path:
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    return base / "OsmoRelay"
+    return base / "Offload"
 
 
 # Unpackaged runs keep settings next to the source; packaged builds use the
@@ -481,7 +481,7 @@ def _preflight(listen_port: int, bind: str) -> None:
     except OSError as exc:
         raise SystemExit(
             f"\n  Cannot bind {bind}:{listen_port} — {exc.strerror}.\n"
-            f"  Another OsmoRelay is probably still running; try:\n"
+            f"  Another Offload is probably still running; try:\n"
             f"      lsof -nP -iTCP:{listen_port} -sTCP:LISTEN\n"
             f"  Or pick a different port:\n"
             f"      OSMORELAY_PORT={listen_port + 1} python app.py\n"

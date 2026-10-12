@@ -117,7 +117,7 @@ export default function App() {
   if (stopped) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-neutral-500">
-        OsmoRelay has stopped. You can close this window.
+        Offload has stopped. You can close this window.
       </div>
     );
   }
@@ -134,7 +134,7 @@ export default function App() {
             <span className="flex h-6 w-6 items-center justify-center rounded-md bg-neutral-900 text-[11px] font-bold text-white dark:bg-white dark:text-neutral-900">
               O
             </span>
-            <span className="text-[15px] font-semibold tracking-tight">OsmoRelay</span>
+            <span className="text-[15px] font-semibold tracking-tight">Offload</span>
           </div>
           <span className="rounded-full border border-neutral-200 px-2 py-0.5 text-[11px] font-medium text-neutral-500 dark:border-neutral-800">
             Live test

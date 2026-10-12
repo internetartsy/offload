@@ -15,10 +15,10 @@ If it is missing or older than 3.11, either:
 - download it from <https://www.python.org/downloads/>, or
 - `brew install python` (needs [Homebrew](https://brew.sh)).
 
-## 2. Install OsmoRelay
+## 2. Install Offload
 
 ```sh
-cd osmo-transfer-python
+cd offload/phone/receiver
 sh install.sh
 ```
 

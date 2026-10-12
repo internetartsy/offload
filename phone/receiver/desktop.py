@@ -1,4 +1,4 @@
-"""Desktop window for an OsmoRelay app (shared, identical in V1 and V2).
+"""Desktop window for an Offload app (shared, identical in V1 and V2).
 
 Double-click it and you get a window onto the app's local page: the camera
 importer in V1 Desktop, the phone pairing screen in V2's receiver. No
@@ -120,10 +120,10 @@ def run(preferred_port: int | None = None) -> int:
     thread = threading.Thread(target=start_server, args=(launch,), daemon=True)
     thread.start()
     if not wait_until_ready(launch):
-        announce("OsmoRelay failed to start; is the port already in use?")
+        announce("Offload failed to start; is the port already in use?")
         return 1
 
-    announce(f"OsmoRelay console: {launch.url}")
+    announce(f"Offload console: {launch.url}")
     if os.environ.get("OSMORELAY_NO_WINDOW"):
         thread.join()
         return 0

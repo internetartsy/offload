@@ -41,6 +41,6 @@ async def _discover(seconds: float) -> list[Advert]:
 def scan(seconds: float = 6.0) -> list[Advert]:
     if not bluetooth_allowed():
         raise RuntimeError(
-            "Bluetooth needs the packaged OsmoRelay.app on macOS; running from source would crash it."
+            "Bluetooth needs the packaged Offload.app on macOS; running from source would crash it."
         )
     return asyncio.run(_discover(min(max(seconds, 2.0), 15.0)))

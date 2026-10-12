@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "OsmoRelay"
+rootProject.name = "Offload"
 include(":app")

@@ -1,9 +1,9 @@
 ---
-name: osmorelay-desktop
-description: Work on OsmoRelay V1 Desktop, the camera-to-computer importer (Bluetooth pairing, camera Wi-Fi, UDP media list, HTTP copy, React UI). Use when changing, running, testing, packaging or live-testing anything under desktop/, adding a camera model, or changing how footage is saved or sorted.
+name: offload-desktop
+description: Work on Offload V1 Desktop, the camera-to-computer importer (Bluetooth pairing, camera Wi-Fi, UDP media list, HTTP copy, React UI). Use when changing, running, testing, packaging or live-testing anything under desktop/, adding a camera model, or changing how footage is saved or sorted.
 ---
 
-# OsmoRelay V1 Desktop
+# Offload V1 Desktop
 
 Camera → computer, no phone. Everything lives in `desktop/`; never import
 from `phone/`.
@@ -40,11 +40,11 @@ a folder pick, monkeypatch `places.folder_chooser`, never the real dialog.
 
 ## 4. Package and run
 
-Ask the person to quit OsmoRelay first, then:
+Ask the person to quit Offload first, then:
 
 ```bash
-./packaging/build.sh     # tests, then dist/OsmoRelay.app
-open dist/OsmoRelay.app
+./packaging/build.sh     # tests, then dist/Offload.app
+open dist/Offload.app
 ```
 
 ## 5. Live camera test

@@ -16,10 +16,10 @@ Check:
 python3 --version   # need 3.11+
 ```
 
-## 2. Install OsmoRelay
+## 2. Install Offload
 
 ```sh
-cd osmo-transfer-python
+cd offload/phone/receiver
 sh install.sh
 ```
 

@@ -1,8 +1,8 @@
-# OsmoRelay Receiver (V2 Phone)
+# Offload Receiver (V2 Phone)
 
 The computer side of the phone flow: the iPhone/Android apps (or any phone
 browser) send clips here over Wi-Fi. No cloud, no cables, no driver install.
-Finished files land in the save folder, `~/Movies/OsmoRelay` by default
+Finished files land in the save folder, `~/Movies/Offload` by default
 (`OSMORELAY_DESTINATION` overrides it).
 
 Works on macOS, Windows, and Ubuntu — it is a Python process and a web page.
@@ -26,7 +26,7 @@ nothing goes through DJI's servers or a cloud bucket:
   Osmo camera
       │  Wi-Fi, DJI Mimo app on the phone
       ▼
-  Phone  ── /api/upload (chunked, resumable) ──▶  Receiver  ──▶  ~/Movies/OsmoRelay/
+  Phone  ── /api/upload (chunked, resumable) ──▶  Receiver  ──▶  ~/Movies/Offload/
          (same LAN or phone hotspot)
 ```
 
@@ -40,7 +40,7 @@ nothing goes through DJI's servers or a cloud bucket:
 python desktop.py
 ```
 
-Opens a window showing the pairing QR (titled *OsmoRelay Receiver*). No terminal afterwards — the window has
+Opens a window showing the pairing QR (titled *Offload Receiver*). No terminal afterwards — the window has
 a **Stop receiver** button.
 
 The window uses whatever webview your operating system already ships: WebKit on
@@ -63,7 +63,7 @@ The fast build reuses PyInstaller's cache and skips UPX compression, which is
 why it takes seconds instead of minutes. Use `release` when the size of the
 download matters more than your time.
 
-macOS gets `dist/OsmoRelay Receiver.app`, Windows and Linux a folder with a single
+macOS gets `dist/Offload Receiver.app`, Windows and Linux a folder with a single
 executable. Around 38 MB, most of which is the Python runtime.
 
 A packaged build never stores footage inside the bundle — that directory is
@@ -71,9 +71,9 @@ replaced on every upgrade. Files go to the per-user data directory instead:
 
 | Platform | Location |
 | --- | --- |
-| macOS | `~/Library/Application Support/OsmoRelay/` |
-| Windows | `%LOCALAPPDATA%\OsmoRelay\` |
-| Linux | `~/.local/share/OsmoRelay/` |
+| macOS | `~/Library/Application Support/Offload/` |
+| Windows | `%LOCALAPPDATA%\Offload\` |
+| Linux | `~/.local/share/Offload/` |
 
 Set `OSMORELAY_HOME` to override.
 
@@ -92,7 +92,7 @@ python app.py
 It prints something like:
 
 ```
-  OsmoRelay listening on http://192.168.1.5:8787
+  Offload listening on http://192.168.1.5:8787
   Desktop: http://192.168.1.5:8787/?token=oVOeXeiBPxGUyjxMupuClb4Hs6ayv7Fq
   Phone:   http://192.168.1.5:8787/send?token=oVOeXeiBPxGUyjxMupuClb4Hs6ayv7Fq
   Pairing code 864364  ·  token oVOeXeiBPxGUyjxMupuClb4Hs6ayv7Fq
@@ -262,7 +262,7 @@ is the coarse control; the token is the fine one.
 
 ### Auto-filing
 
-By default finished clips land in the save folder (`~/Movies/OsmoRelay`, or
+By default finished clips land in the save folder (`~/Movies/Offload`, or
 `OSMORELAY_DESTINATION`); `inbox/` only holds uploads still in progress. To
 have them sorted by kind into a library instead, the moment they arrive:
 

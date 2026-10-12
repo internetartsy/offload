@@ -1,5 +1,5 @@
 #!/bin/sh
-# Archive OsmoRelay for iPhone and upload it to App Store Connect (TestFlight).
+# Archive Offload for iPhone and upload it to App Store Connect (TestFlight).
 #
 #   TEAM_ID=ABCDE12345 ./testflight.sh            archive + upload
 #   TEAM_ID=ABCDE12345 BUILD=7 ./testflight.sh    with an explicit build number

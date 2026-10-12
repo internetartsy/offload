@@ -1,6 +1,6 @@
 import Foundation
 
-/// Client for the OsmoRelay chunked upload protocol (phone/PROTOCOL.md).
+/// Client for the Offload chunked upload protocol (phone/PROTOCOL.md).
 ///
 /// `bytesAt` supplies file bytes for a range, so callers can stream from disk
 /// without loading multi-gigabyte clips into memory, and tests can feed

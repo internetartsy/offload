@@ -1,9 +1,9 @@
 ---
-name: osmorelay-phone
-description: Work on OsmoRelay V2 Phone, the phone-to-computer flow (iPhone app, Android app, the Python receiver they send to, and the shared upload protocol). Use when changing, running, testing, packaging or shipping anything under phone/, including TestFlight builds and protocol changes.
+name: offload-phone
+description: Work on Offload V2 Phone, the phone-to-computer flow (iPhone app, Android app, the Python receiver they send to, and the shared upload protocol). Use when changing, running, testing, packaging or shipping anything under phone/, including TestFlight builds and protocol changes.
 ---
 
-# OsmoRelay V2 Phone
+# Offload V2 Phone
 
 Phone → receiver on the computer, same Wi-Fi. Everything lives in `phone/`;
 never import from `desktop/`.
@@ -42,7 +42,7 @@ Interop (proves the protocol doc is true): start the receiver, then
 ## 4. Package and ship
 
 - Receiver: ask the person to quit it, then `receiver/packaging/build.sh` →
-  `dist/OsmoRelay Receiver.app`.
+  `dist/Offload Receiver.app`.
 - iPhone: `TEAM_ID=<their team> ios/OsmoRelayApp/testflight.sh`. Never invent a
   team ID or bundle ID; ask.
 

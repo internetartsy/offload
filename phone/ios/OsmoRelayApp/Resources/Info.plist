@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>OsmoRelay</string>
+	<string>Offload</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -44,9 +44,9 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>OsmoRelay sends your clips to the OsmoRelay app on your computer over this Wi-Fi network.</string>
+	<string>Offload sends your clips to the Offload app on your computer over this Wi-Fi network.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>OsmoRelay scans the QR code shown on your computer to connect.</string>
+	<string>Offload scans the QR code shown on your computer to connect.</string>
 	<!-- Only standard HTTPS is used: exempt from export documentation. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

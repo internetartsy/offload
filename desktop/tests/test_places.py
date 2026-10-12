@@ -20,9 +20,9 @@ def client(monkeypatch, tmp_path):
 
 
 def test_default_is_movies_osmorelay(tmp_path):
-    assert places.DEFAULT_DESTINATION == Path.home() / "Movies" / "OsmoRelay"
-    p = Places(tmp_path / "settings.json", default=tmp_path / "Movies" / "OsmoRelay")
-    assert p.destination == tmp_path / "Movies" / "OsmoRelay"
+    assert places.DEFAULT_DESTINATION == Path.home() / "Movies" / "Offload"
+    p = Places(tmp_path / "settings.json", default=tmp_path / "Movies" / "Offload")
+    assert p.destination == tmp_path / "Movies" / "Offload"
     assert not p.destination.exists(), "nothing is created until it is used"
     assert p.ensure().is_dir()
 
@@ -74,7 +74,7 @@ def test_reveal_only_inside_save_folders(tmp_path):
 
 def test_settings_api_round_trip(client, tmp_path):
     body = client.get("/api/settings").get_json()
-    assert body["destination"].endswith("Movies/OsmoRelay")
+    assert body["destination"].endswith("Movies/Offload")
     res = client.post("/api/settings/destination", json={"path": str(tmp_path / "ext")})
     assert res.status_code == 200
     assert client.get("/api/settings").get_json()["destination"] == str((tmp_path / "ext").resolve())

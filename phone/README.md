@@ -1,11 +1,11 @@
-# OsmoRelay Phone (V2)
+# Offload Phone (V2)
 
 Sends clips **from a phone to the computer** over Wi-Fi. Use it when the
 footage is already on the phone (saved there by DJI Mimo, edited, or shot on
 the phone), or when the camera isn't supported by V1 Desktop.
 
 ```
-  Camera ── DJI Mimo ──▶ Phone ── OsmoRelay app (or browser) ──▶ Receiver on the computer ──▶ ~/Movies/OsmoRelay
+  Camera ── DJI Mimo ──▶ Phone ── Offload app (or browser) ──▶ Receiver on the computer ──▶ ~/Movies/Offload
                               same Wi-Fi, resumable chunked upload
 ```
 
@@ -25,7 +25,7 @@ The receiver is the source of truth for the protocol: change `PROTOCOL.md`,
 ```bash
 # Receiver (computer)
 cd receiver && sh install.sh && ./venv/bin/python desktop.py   # window with the pairing QR
-./packaging/build.sh                                           # tests, then dist/OsmoRelay Receiver.app
+./packaging/build.sh                                           # tests, then dist/Offload Receiver.app
 ./venv/bin/python -m pytest tests -q
 
 # iPhone

@@ -4,7 +4,7 @@ REM
 REM   packaging\build.bat          fast dev build (no UPX, reuses cache)
 REM   packaging\build.bat release  small release build (UPX on, clean)
 REM
-REM Output: dist\OsmoRelay\OsmoRelay.exe
+REM Output: dist\Offload\Offload.exe
 setlocal
 
 cd /d "%~dp0\.."
@@ -22,9 +22,9 @@ if not exist venv (
 )
 call venv\Scripts\activate.bat
 
-pip install -q -r requirements.txt
+python -m pip install -q -r requirements.txt
 python -m pytest tests -q
-python -m PyInstaller packaging\osmorelay.spec --noconfirm --log-level WARN
+python -m PyInstaller packaging\offload.spec --noconfirm --log-level WARN
 
 echo.
 echo Built:

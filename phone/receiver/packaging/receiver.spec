@@ -1,10 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller build for OsmoRelay Receiver (V2 Phone).
+"""PyInstaller build for Offload Receiver (V2 Phone).
 
     pyinstaller packaging/receiver.spec --noconfirm
 
 macOS gets a .app bundle, Windows and Linux a single folder. Uploads are never
-stored inside the bundle: they land in the save folder (~/Movies/OsmoRelay by
+stored inside the bundle: they land in the save folder (~/Movies/Offload by
 default) via the per-user data directory (see _user_data_dir in app.py).
 """
 
@@ -43,29 +43,29 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="OsmoRelay Receiver",
+    name="Offload Receiver",
     debug=False,
     strip=False,
     upx=USE_UPX,
     console=False,  # no terminal window
 )
 
-coll = COLLECT(exe, a.binaries, a.zipfiles, a.datas, strip=False, upx=USE_UPX, name="OsmoRelay Receiver")
+coll = COLLECT(exe, a.binaries, a.zipfiles, a.datas, strip=False, upx=USE_UPX, name="Offload Receiver")
 
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
-        name="OsmoRelay Receiver.app",
+        name="Offload Receiver.app",
         icon=None,
         bundle_identifier="dev.osmorelay.phone-receiver",  # V1 Desktop is dev.osmorelay.receiver
         info_plist={
-            "CFBundleName": "OsmoRelay Receiver",
-            "CFBundleDisplayName": "OsmoRelay Receiver",
+            "CFBundleName": "Offload Receiver",
+            "CFBundleDisplayName": "Offload Receiver",
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "10.14",
             # Phones on the same Wi-Fi connect to this Mac; macOS asks first.
             "NSLocalNetworkUsageDescription": (
-                "OsmoRelay Receiver accepts clips sent from your phone on this Wi-Fi network."
+                "Offload Receiver accepts clips sent from your phone on this Wi-Fi network."
             ),
         },
     )

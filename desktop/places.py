@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-DEFAULT_DESTINATION = Path.home() / "Movies" / "OsmoRelay"
+DEFAULT_DESTINATION = Path.home() / "Movies" / "Offload"
 RECENT_LIMIT = 5
 
 # Set by the desktop wrapper: opens the native folder picker in the app window

@@ -1,12 +1,12 @@
-# OsmoRelay — guide for Claude
+# Offload — guide for Claude
 
 Two independent versions in one repository. Work inside one at a time; read
 that folder's `CLAUDE.md` first.
 
 | Version | Folder | Read |
 | --- | --- | --- |
-| V1 Desktop — camera → computer, no phone | `desktop/` | `desktop/CLAUDE.md`, skill `osmorelay-desktop` |
-| V2 Phone — phone apps → receiver on the computer | `phone/` | `phone/CLAUDE.md`, skill `osmorelay-phone` |
+| V1 Desktop — camera → computer, no phone | `desktop/` | `desktop/CLAUDE.md`, skill `offload-desktop` |
+| V2 Phone — phone apps → receiver on the computer | `phone/` | `phone/CLAUDE.md`, skill `offload-phone` |
 
 ## Rules that apply to both
 
@@ -23,7 +23,7 @@ that folder's `CLAUDE.md` first.
    real macOS folder picker mid-run and wrote files into the folder picked in
    it. Keep those fixtures autouse; never call real dialogs in tests.
 4. **Footage is the person's data.** Never delete or overwrite files in a save
-   folder (`~/Movies/OsmoRelay` or one they chose). Move leftovers to the
+   folder (`~/Movies/Offload` or one they chose). Move leftovers to the
    Trash, and only ones you created.
 5. **Don't close the running app** to rebuild; ask the person to quit it.
 6. **No test data in the tree.** Captured camera file lists live once, in

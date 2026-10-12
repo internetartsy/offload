@@ -53,7 +53,7 @@ def test_scan_offers_the_demo_camera(client):
 
 def test_scan_reports_bluetooth_errors_without_failing(client, monkeypatch):
     def boom(seconds=6):
-        raise RuntimeError("Bluetooth needs the packaged OsmoRelay.app")
+        raise RuntimeError("Bluetooth needs the packaged Offload.app")
 
     monkeypatch.setattr(scanner, "scan", boom)
     body = client.post("/api/camera/scan").get_json()

@@ -1,4 +1,4 @@
-# Generates OsmoRelay.xcodeproj:  cd phone/ios/OsmoRelayApp && xcodegen
+# Generates OsmoRelay.xcodeproj (the Offload iPhone app):  cd phone/ios/OsmoRelayApp && xcodegen
 #
 # Before archiving for TestFlight, set DEVELOPMENT_TEAM below (Xcode →
 # Settings → Accounts shows your Team ID) and, if taken, change the bundle id.

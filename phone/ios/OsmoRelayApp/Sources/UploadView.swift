@@ -65,7 +65,7 @@ struct UploadView: View {
                     }
                 }
             }
-            .navigationTitle("OsmoRelay")
+            .navigationTitle("Offload")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

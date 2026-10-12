@@ -28,7 +28,7 @@ WIDE_OPEN = Budget(rate=1e9, burst=1e9)
 
 @pytest.fixture(autouse=True)
 def isolated_machine(monkeypatch, tmp_path):
-    monkeypatch.setenv("OSMORELAY_DESTINATION", str(tmp_path / "Movies" / "OsmoRelay"))
+    monkeypatch.setenv("OSMORELAY_DESTINATION", str(tmp_path / "Movies" / "Offload"))
     monkeypatch.setenv("OSMORELAY_SETTINGS", str(tmp_path / "settings.json"))
     monkeypatch.setattr(places, "folder_chooser", lambda start: None)
     monkeypatch.setattr(places.subprocess, "run", _refuse_on_screen(places.subprocess.run))

@@ -135,7 +135,7 @@ function ManualJoin({ wifi }) {
   return (
     <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/20 dark:bg-amber-500/5">
       <div className="text-sm font-medium text-amber-900 dark:text-amber-200">
-        Join this network from the Wi-Fi menu. OsmoRelay carries on by itself once you're connected.
+        Join this network from the Wi-Fi menu. Offload carries on by itself once you're connected.
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <CopyField label="Network" value={wifi.ssid} />

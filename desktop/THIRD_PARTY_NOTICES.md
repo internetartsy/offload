@@ -34,5 +34,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-DJI, Osmo and Mimo are trademarks of SZ DJI Technology Co., Ltd. OsmoRelay is
+DJI, Osmo and Mimo are trademarks of SZ DJI Technology Co., Ltd. Offload is
 not affiliated with or endorsed by DJI.
