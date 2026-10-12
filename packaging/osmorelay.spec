@@ -34,7 +34,11 @@ a = Analysis(
     ["../desktop.py"],
     pathex=[".."],
     binaries=[],
-    datas=[("../templates", "templates")],
+    datas=[
+        ("../templates", "templates"),
+        ("../static", "static"),  # the React app, built by `npm run build` in web/
+        ("../camera/demo_manifest.bin", "camera"),
+    ],
     # Imported lazily inside functions, so PyInstaller cannot see them.
     hiddenimports=[
         "waitress",
@@ -45,6 +49,14 @@ a = Analysis(
         "PIL.Image",
         "bleak",
         *BLEAK_BACKENDS,
+        "camera.ble_pair",
+        "camera.datalink",
+        "camera.manifest",
+        "camera.models",
+        "camera.offload",
+        "camera.scanner",
+        "camera.simulator",
+        "camera.wifi",
     ],
     hookspath=[],
     hooksconfig={},
@@ -104,7 +116,11 @@ if sys.platform == "darwin":
             # Without this, macOS kills the process the moment the Scan
             # button touches CoreBluetooth.
             "NSBluetoothAlwaysUsageDescription": (
-                "OsmoRelay scans for nearby DJI cameras over Bluetooth."
+                "OsmoRelay pairs with your camera over Bluetooth to switch on its Wi-Fi."
+            ),
+            # The camera is a local-network device (192.168.2.1); macOS asks first.
+            "NSLocalNetworkUsageDescription": (
+                "OsmoRelay copies clips from your camera over its Wi-Fi network."
             ),
         },
     )

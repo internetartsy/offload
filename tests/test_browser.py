@@ -113,7 +113,7 @@ def test_dashboard_renders_with_live_data(live_server, browser, tmp_path_factory
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(authed(live_server, "/"), wait_until="networkidle")
+    page.goto(authed(live_server, "/classic"), wait_until="networkidle")
 
     assert page.locator("text=Pair your phone").count() == 1
     assert page.locator("#fileList, #rows, table").count() >= 1
@@ -158,3 +158,66 @@ def test_phone_upload_end_to_end(live_server, browser, tmp_path_factory):
     assert "CHROME_E2E.mp4" in rows[0]
     assert not errors, errors
     page.close()
+
+@needs_chrome
+def test_camera_app_runs_the_demo_offload(live_server, browser, monkeypatch):
+    """The React app: find the demo camera, connect, and watch it finish."""
+    if not relay.WEB_INDEX.exists():
+        pytest.skip("web bundle not built (cd web && npm run build)")
+    from camera import scanner
+
+    monkeypatch.setenv("OSMORELAY_DEMO_FILE_BYTES", "30000")
+    monkeypatch.setattr(scanner, "scan", lambda seconds=6: [])
+    monkeypatch.setattr(relay, "_offload", None)
+    page = browser.new_page(viewport={"width": 1100, "height": 900})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(authed(live_server, "/"), wait_until="networkidle")
+        page.get_by_role("button", name="Find my camera").click()
+        page.get_by_role("button", name="Connect").last.click()
+        page.get_by_text("All done").wait_for(timeout=90_000)
+        assert page.get_by_text("45 of 45 new files").count() == 1
+        page.get_by_role("button", name="Done").click()
+        page.get_by_role("button", name="Find my camera").wait_for()
+        assert not errors, errors
+    finally:
+        page.close()
+        if relay._offload is not None and not relay._offload.finished:
+            relay._offload.cancel()
+        if relay._demo_camera is not None:
+            relay._demo_camera.stop()
+            relay._demo_camera = None
+
+
+@needs_chrome
+def test_back_arrow_during_connect_returns_to_camera_list(live_server, browser, monkeypatch):
+    if not relay.WEB_INDEX.exists():
+        pytest.skip("web bundle not built (cd web && npm run build)")
+    from camera import scanner
+
+    monkeypatch.setattr(scanner, "scan", lambda seconds=6: [])
+    monkeypatch.setattr(relay, "_offload", None)
+    page = browser.new_page(viewport={"width": 1100, "height": 900})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(authed(live_server, "/"), wait_until="networkidle")
+        page.get_by_role("button", name="Find my camera").click()
+        page.get_by_role("button", name="Connect").last.click()
+        back = page.get_by_role("button", name="Back to camera list")
+        back.wait_for(timeout=5_000)  # the demo is still pairing here
+        back.click()
+        page.get_by_role("button", name="Find my camera").wait_for(timeout=5_000)
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline and not relay._offload.finished:
+            time.sleep(0.1)
+        assert relay._offload.snapshot()["phase"] == "cancelled"
+        assert not errors, errors
+    finally:
+        page.close()
+        if relay._offload is not None and not relay._offload.finished:
+            relay._offload.cancel()
+        if relay._demo_camera is not None:
+            relay._demo_camera.stop()
+            relay._demo_camera = None

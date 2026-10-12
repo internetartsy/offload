@@ -151,11 +151,13 @@ class TestShutdownGate:
         assert anon.post("/api/shutdown").status_code == 401
 
     def test_stop_button_absent_when_disabled(self, client):
-        assert b'id="stop"' not in client.get("/").data
+        assert b'id="stop"' not in client.get("/classic").data
+        assert b'"allow_shutdown": false' in client.get("/").data or not relay.WEB_INDEX.exists()
 
     def test_stop_button_present_when_enabled(self, client, monkeypatch):
         monkeypatch.setenv("OSMORELAY_ALLOW_SHUTDOWN", "1")
-        assert b'id="stop"' in client.get("/").data
+        assert b'id="stop"' in client.get("/classic").data
+        assert b'"allow_shutdown": true' in client.get("/").data or not relay.WEB_INDEX.exists()
 
 
 class TestServerDelegation:

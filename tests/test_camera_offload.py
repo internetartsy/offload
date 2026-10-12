@@ -1,0 +1,109 @@
+"""A full offload against the stand-in camera: pair, list, copy, resume, skip."""
+
+from pathlib import Path
+
+import pytest
+
+from camera.datalink import CameraLink
+from camera.models import MODELS
+from camera.offload import Environment, Offload
+from camera.simulator import FakeCamera, FakePairing
+
+
+@pytest.fixture
+def cam():
+    camera = FakeCamera(file_size=150_000).start()
+    yield camera
+    camera.stop()
+
+
+def _env(cam, dest: Path, join=lambda c, l: True, reachable=lambda: True) -> Environment:
+    return Environment(
+        destination=dest,
+        pairing=lambda _a, on_event, log: FakePairing(on_event, log, approve_after=0.05),
+        join=join,
+        reachable=reachable,
+        link=lambda _m, log: CameraLink(port=cam.udp_port, ip="127.0.0.1", poke_port=cam.poke_port, log=log),
+        http_host="127.0.0.1",
+        http_port=cam.http_port,
+        manual_join_timeout=5,
+    )
+
+
+def _run(env) -> dict:
+    job = Offload("demo", "Demo camera", MODELS[0x0022], env)
+    job.start()
+    job.join(120)
+    assert job.finished, "offload did not finish"
+    return job.snapshot()
+
+
+def test_offload_copies_everything_resumes_and_then_skips(cam, tmp_path):
+    cam.drop_after = 60_000  # every file's first transfer is cut part-way
+    first = _run(_env(cam, tmp_path))
+    assert first["phase"] == "done", first["error"]
+    assert first["totals"]["copied"] == 45 and first["totals"]["failed"] == 0
+    assert [s["status"] for s in first["steps"]] == ["done"] * 4
+    for f in first["files"]:
+        assert Path(tmp_path, f["name"]).read_bytes() == cam.content(f["path"])
+    assert any("resuming" in line for line in first["log"]), "dropped transfers should resume"
+    assert not list(tmp_path.glob("*.part"))
+
+    second = _run(_env(cam, tmp_path))
+    assert second["phase"] == "done"
+    assert second["totals"]["skipped"] == 45 and second["totals"]["copied"] == 0
+
+
+def test_manual_join_waits_for_the_camera(cam, tmp_path):
+    calls = {"n": 0}
+
+    def reachable():
+        calls["n"] += 1
+        return calls["n"] > 2  # the person joins by hand a moment later
+
+    snap = _run(_env(cam, tmp_path, join=lambda c, l: False, reachable=reachable))
+    assert snap["phase"] == "done"
+    assert snap["wifi"]["password"] is None, "password is only shown while waiting"
+
+
+def test_cancel_stops_the_job(cam, tmp_path):
+    job = Offload("demo", "Demo camera", MODELS[0x0022], _env(cam, tmp_path))
+    job.start()
+    job.cancel()
+    job.join(30)
+    assert job.snapshot()["phase"] == "cancelled"
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("DJI_20260714225011_0078_D.MP4", "DJI_20260714225011_0078_D.MP4"),
+    ("../../etc/passwd", "passwd"),
+    ("..", None),
+    ("a b/c?d.MP4", "c_d.MP4"),
+    (".hidden.MP4", "hidden.MP4"),
+])
+def test_camera_file_names_are_made_safe(name, expected):
+    from camera.offload import safe_name
+
+    got = safe_name(name)
+    assert "/" not in got and got not in ("", ".", "..")
+    if expected:
+        assert got == expected
+    assert safe_name(name) == got, "must be stable so re-runs recognise the file"
+
+
+def test_wrong_storage_guess_falls_back_to_the_other_mount(cam, tmp_path, monkeypatch):
+    from camera import manifest
+
+    real_collect = manifest.collect
+
+    def wrong_store(raw):
+        files, slices = real_collect(raw)
+        for f in files:
+            f.storage = 0  # the demo camera only serves storage 1
+        return files, slices
+
+    monkeypatch.setattr(manifest, "collect", wrong_store)
+    snap = _run(_env(cam, tmp_path))
+    assert snap["phase"] == "done", snap["error"]
+    assert snap["totals"]["copied"] == 45
+    assert any("trying storage 1" in line for line in snap["log"])

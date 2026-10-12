@@ -1,0 +1,37 @@
+// The page is opened with ?token=… once; the server answers with a cookie, so
+// same-origin requests carry it. The header only matters under `npm run dev`.
+const token = new URLSearchParams(location.search).get("token");
+
+async function call(method, path, body) {
+  const headers = { Accept: "application/json" };
+  if (token) headers["X-Osmo-Token"] = token;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, {
+    method,
+    headers,
+    credentials: "same-origin",
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let data = null;
+  const type = res.headers.get("Content-Type") || "";
+  if (type.includes("application/json")) data = await res.json();
+  if (!res.ok) {
+    const error = new Error((data && data.error) || `Request failed (${res.status})`);
+    error.status = res.status;
+    error.retryAfter = Number(res.headers.get("Retry-After")) || null;
+    throw error;
+  }
+  return data;
+}
+
+export const api = {
+  capabilities: () => call("GET", "/api/camera/capabilities"),
+  scan: (seconds = 6) => call("POST", `/api/camera/scan?seconds=${seconds}`),
+  offload: () => call("GET", "/api/camera/offload"),
+  start: (camera) => call("POST", "/api/camera/offload", camera),
+  cancel: () => call("POST", "/api/camera/offload/cancel"),
+  status: () => call("GET", "/api/status"),
+  shutdown: () => call("POST", "/api/shutdown"),
+};
+
+export const boot = window.__OSMO__ || { allow_shutdown: false };

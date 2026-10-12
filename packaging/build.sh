@@ -25,7 +25,16 @@ fi
 . venv/bin/activate
 
 pip install -q -r requirements.txt
-python -m pytest tests -q 2>&1 | tail -2
+
+# The React UI. Skipped (keeping the last build in static/app) when npm is absent.
+if command -v npm >/dev/null 2>&1; then
+    (cd web && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build --silent)
+else
+    echo "-> npm not found; packaging the existing static/app bundle"
+fi
+
+# No pipe here: a pipe would report tail's exit status and let a red suite ship.
+python -m pytest tests -q -p no:cacheprovider
 python -m PyInstaller packaging/osmorelay.spec --noconfirm --log-level WARN
 
 echo

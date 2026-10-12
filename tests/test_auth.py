@@ -58,10 +58,16 @@ ALL_API_ROUTES = [
     ("GET", "/api/files/abc123"),
     ("POST", "/api/files/abc123/import"),
     ("POST", "/api/scan"),
+    ("GET", "/api/camera/capabilities"),
+    ("POST", "/api/camera/scan"),
+    ("GET", "/api/camera/offload"),
+    ("POST", "/api/camera/offload"),
+    ("POST", "/api/camera/offload/cancel"),
 ]
 
 ALL_PAGES = [
     ("GET", "/"),
+    ("GET", "/classic"),
     ("GET", "/send"),
     ("GET", "/qr.png"),
 ]

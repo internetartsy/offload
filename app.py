@@ -80,6 +80,8 @@ POLICIES = {
     "chunk": Budget(rate=8.0, burst=40.0),
     "write": Budget(rate=0.5, burst=12.0),
     "scan": Budget(rate=1 / 30.0, burst=2.0),
+    # Looking for a camera is something a person retries while they switch it on.
+    "camera_scan": Budget(rate=1 / 8.0, burst=3.0),
 }
 
 MAX_UPLOAD_BYTES = _env_int("OSMORELAY_MAX_UPLOAD", 64 * GIB)
@@ -357,6 +359,10 @@ def client_key() -> str:
 def _policy_for(path: str) -> Budget:
     if path == "/api/scan":
         return POLICIES["scan"]
+    if path == "/api/camera/scan":
+        return POLICIES.get("camera_scan", POLICIES["scan"])
+    if path == "/api/camera/offload" and request.method == "GET":
+        return POLICIES["read"]  # the UI polls this once a second during a copy
     if path.endswith("/chunk"):
         return POLICIES["chunk"]
     if path.startswith("/api/"):
@@ -472,7 +478,26 @@ def unique_path(folder: Path, filename: str) -> Path:
 # --------------------------------------------------------------------------
 
 
+WEB_INDEX = BASE_DIR / "static" / "app" / "index.html"
+
+
 @app.get("/")
+@require_token
+def home():
+    """The direct-from-camera app (React). Falls back to the classic console
+    when the web bundle has not been built (`cd web && npm run build`)."""
+    if not WEB_INDEX.exists():
+        return dashboard()
+    boot = json.dumps({"allow_shutdown": shutdown_allowed()}).replace("</", "<\\/")
+    html = WEB_INDEX.read_text(encoding="utf-8").replace(
+        "<!--OSMO_BOOT-->", f"<script>window.__OSMO__={boot}</script>", 1)
+    resp = make_response(html)
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/classic")
 @require_token
 def dashboard():
     return render_template(
@@ -482,6 +507,7 @@ def dashboard():
         session=current_session().to_dict(),
         allow_shutdown=shutdown_allowed(),
         tls_enabled=tls_enabled(),
+        has_camera_app=WEB_INDEX.exists(),
     )
 
 
@@ -791,6 +817,148 @@ def api_scan():
     except Exception as exc:  # BLE stack missing / permission denied
         return jsonify({"error": str(exc), "devices": []}), 503
     return jsonify({"devices": devices})
+
+
+# --------------------------------------------------------------------------
+# direct camera offload (Bluetooth pairing -> camera Wi-Fi -> HTTP pull)
+# --------------------------------------------------------------------------
+
+DEMO_CAMERA_ID = "demo-camera"
+_offload = None  # camera.offload.Offload | None
+_demo_camera = None  # camera.simulator.FakeCamera | None
+
+
+def _demo_enabled() -> bool:
+    return os.environ.get("OSMORELAY_DEMO", "1") != "0"
+
+
+def _camera_file_landed(path: Path, media, elapsed: float, demo: bool = False) -> str | None:
+    """Register a file pulled from the camera exactly like a phone upload."""
+    record = {
+        "id": uuid.uuid4().hex[:12],
+        "name": path.name,
+        "original": media.name,
+        "bytes": path.stat().st_size,
+        "kind": classify(path),
+        "mime": mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+        "received_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "elapsed": round(elapsed, 2),
+        "path": str(path),
+        "source": "demo" if demo else "camera",
+    }
+    destination = None if demo else _auto_import(path, record["kind"], force=True)
+    record["imported_to"] = destination
+    if destination:
+        record["path"] = destination
+    with _lock:
+        current_session().files.insert(0, record)
+    return destination
+
+
+def _demo_environment():
+    """A complete offload environment backed by the built-in stand-in camera."""
+    global _demo_camera
+    from camera.datalink import CameraLink
+    from camera.offload import Environment
+    from camera.simulator import FakeCamera, FakePairing
+
+    if _demo_camera is None:
+        _demo_camera = FakeCamera(file_size=_env_int("OSMORELAY_DEMO_FILE_BYTES", 6 * 1024 * 1024)).start()
+    cam = _demo_camera
+    return Environment(
+        destination=DATA_DIR / "demo-inbox",
+        pairing=lambda _id, on_event, log: FakePairing(on_event, log),
+        join=lambda _creds, _log: True,
+        reachable=lambda: True,
+        link=lambda _model, log: CameraLink(port=cam.udp_port, ip="127.0.0.1",
+                                            poke_port=cam.poke_port, log=log),
+        http_host="127.0.0.1",
+        http_port=cam.http_port,
+        on_file=lambda p, m, t: _camera_file_landed(p, m, t, demo=True),
+    )
+
+
+@app.get("/api/camera/capabilities")
+@require_token
+def api_camera_capabilities():
+    from camera.models import MODELS
+    from camera.scanner import bluetooth_allowed
+
+    return jsonify({
+        "bluetooth": bluetooth_allowed(),
+        "platform": sys.platform,
+        "demo": _demo_enabled(),
+        "destination": str(INBOX),
+        "models": [{"name": m.name, "verified": m.verified} for m in MODELS.values()],
+    })
+
+
+@app.post("/api/camera/scan")
+@require_token
+def api_camera_scan():
+    """Look for DJI cameras over Bluetooth. Adds the demo camera when enabled."""
+    from camera import scanner
+
+    seconds = min(max(float(request.args.get("seconds", 6)), 2), 15)
+    cameras: list[dict] = []
+    error = None
+    try:
+        cameras = [a.to_dict() for a in scanner.scan(seconds)]
+    except Exception as exc:  # no Bluetooth permission, adapter off, ...
+        error = str(exc)
+    if _demo_enabled():
+        cameras.append({"id": DEMO_CAMERA_ID, "name": "Demo camera", "rssi": None,
+                        "model": "Osmo Pocket 4 Pro (simulated)", "supported": True,
+                        "verified": True, "demo": True})
+    return jsonify({"cameras": cameras, "error": error})
+
+
+@app.get("/api/camera/offload")
+@require_token
+def api_camera_offload_state():
+    if _offload is None:
+        return jsonify({"phase": "idle"})
+    return jsonify(_offload.snapshot())
+
+
+@app.post("/api/camera/offload")
+@require_token
+def api_camera_offload_start():
+    """Start pulling new files from one camera. One offload at a time."""
+    global _offload
+    from camera.models import MODELS, resolve
+    from camera.offload import Offload, real_environment
+
+    payload = request.get_json(silent=True) or {}
+    camera_id = str(payload.get("id") or "").strip()
+    if not camera_id:
+        return jsonify({"error": "camera id is required"}), 400
+    with _lock:
+        if _offload is not None and not _offload.finished:
+            return jsonify({"error": "an offload is already running"}), 409
+        if camera_id == DEMO_CAMERA_ID:
+            if not _demo_enabled():
+                return jsonify({"error": "the demo camera is disabled"}), 403
+            model, name, env = MODELS[0x0022], "Demo camera", _demo_environment()
+        else:
+            name = str(payload.get("name") or "DJI camera")[:80]
+            wanted = str(payload.get("model") or "")
+            model = next((m for m in MODELS.values() if m.name == wanted), None) or resolve(None, name)
+            if model is None:
+                return jsonify({"error": f"{name} is not a supported camera"}), 400
+            env = real_environment(INBOX, lambda p, m, t: _camera_file_landed(p, m, t))
+        _offload = Offload(camera_id, name, model, env)
+        _offload.start()
+    return jsonify(_offload.snapshot()), 202
+
+
+@app.post("/api/camera/offload/cancel")
+@require_token
+def api_camera_offload_cancel():
+    if _offload is None or _offload.finished:
+        return jsonify({"error": "nothing is running"}), 409
+    _offload.cancel()
+    return jsonify({"cancelling": True})
 
 
 @app.post("/api/shutdown")

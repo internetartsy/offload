@@ -1,0 +1,100 @@
+"""Put this computer on the camera's own Wi-Fi network, and tell when it is there.
+
+macOS uses ``networksetup``, Linux ``nmcli``. Anywhere the join cannot be
+automated (Windows, or a refusal), the caller shows the network name and
+password and waits for :func:`camera_reachable` — joining by hand from the
+Wi-Fi menu works just as well.
+"""
+
+from __future__ import annotations
+
+import re
+import socket
+import subprocess
+import sys
+import time
+from typing import Callable
+
+Runner = Callable[[list[str]], subprocess.CompletedProcess]
+
+
+def _run(cmd: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=45)
+
+
+def wifi_interface(run: Runner = _run) -> str | None:
+    """The Wi-Fi device name on macOS (``en0`` on most Macs)."""
+    try:
+        out = run(["networksetup", "-listallhardwareports"]).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"Hardware Port: (?:Wi-Fi|AirPort)\s*\nDevice: (\S+)", out)
+    return match.group(1) if match else None
+
+
+def camera_reachable(ip: str, port: int = 80, timeout: float = 1.0) -> bool:
+    """True once the camera's web server answers — the only test that matters."""
+    try:
+        with socket.create_connection((ip, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+class JoinError(RuntimeError):
+    pass
+
+
+def join(ssid: str, password: str, run: Runner = _run, platform: str = sys.platform) -> None:
+    """Ask the OS to join ``ssid``. Raises JoinError with a human reason on failure.
+
+    The password is passed as a process argument because that is the only
+    interface these tools offer; it is the camera's own access-point key.
+    """
+    if platform == "darwin":
+        iface = wifi_interface(run)
+        if not iface:
+            raise JoinError("No Wi-Fi interface found.")
+        result = run(["networksetup", "-setairportnetwork", iface, ssid, password])
+        # networksetup exits 0 even when it fails; the message is the signal.
+        message = (result.stdout + result.stderr).strip()
+        if result.returncode != 0 or re.search(r"could not|failed|error", message, re.I):
+            raise JoinError(message or "macOS refused to join the camera's network.")
+        return
+    if platform.startswith("linux"):
+        result = run(["nmcli", "device", "wifi", "connect", ssid, "password", password])
+        if result.returncode != 0:
+            raise JoinError((result.stderr or result.stdout).strip() or "nmcli could not join.")
+        return
+    raise JoinError("Automatic Wi-Fi join is not available on this system.")
+
+
+def join_and_wait(ssid: str, password: str, ip: str, attempts: int = 6,
+                  settle: float = 25.0, log: Callable[[str], None] = lambda _m: None,
+                  run: Runner = _run, platform: str = sys.platform,
+                  sleep: Callable[[float], None] = time.sleep) -> bool:
+    """Join, retrying while the access point comes up, then wait for the camera.
+
+    Returns True when the camera answers. False means the join could not be
+    automated; the caller should ask the person to join by hand.
+    """
+    if camera_reachable(ip):
+        return True
+    last_error = ""
+    for attempt in range(attempts):
+        try:
+            join(ssid, password, run=run, platform=platform)
+        except JoinError as exc:
+            last_error = str(exc)
+            log(f"wifi: join attempt {attempt + 1} failed: {last_error}")
+            if "not available" in last_error:
+                return False
+            sleep(3.0)
+            continue
+        deadline = time.monotonic() + settle
+        while time.monotonic() < deadline:
+            if camera_reachable(ip):
+                return True
+            sleep(0.5)
+    log(f"wifi: giving up on automatic join ({last_error or 'camera never answered'})")
+    return False

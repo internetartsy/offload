@@ -1,23 +1,51 @@
 # OsmoRelay
 
-Local-network receiver for DJI Osmo Action footage. Runs on the computer; the
-phone pushes clips to it over Wi-Fi. No cloud, no cables, no driver install.
+Copies DJI Osmo footage to your computer over Wi-Fi. No cloud, no cables, no
+driver install.
 
 Works on macOS, Windows, and Ubuntu — it is a Python process and a web page.
 
 ---
 
-## How it actually moves the bytes
+## Direct from the camera (live test)
+
+The main screen now pulls straight from the camera, with no phone involved:
+
+```
+  Camera ── Bluetooth: pair, hand over Wi-Fi name + password ──▶ Computer
+  Camera ◀── computer joins the camera's own Wi-Fi (192.168.2.1) ── Computer
+  Camera ── UDP media list, then HTTP file downloads ──────────▶ ~/…/inbox
+```
+
+Find camera → Connect → (first time) tap ✓ on the camera → files copy. Only
+new files are copied; nothing on the camera is changed. The protocol is a
+port of the reverse-engineered work in
+[Osmosis](https://github.com/KonradIT/osmosis) (MIT, see
+`THIRD_PARTY_NOTICES.md`), which lists the Osmo Action 4/5 Pro/6, Nano,
+Pocket 3 and Pocket 4/4 Pro as working on hardware. A built-in **demo camera**
+runs the whole flow without hardware.
+
+- Code: `camera/` (protocol, Wi-Fi join, offload job, demo camera), UI in `web/`
+  (React + Tailwind, built into `static/app`; `cd web && npm run build`).
+- Bluetooth needs the packaged app on macOS: `./packaging/build.sh`.
+- How to run a live test and what to report: [LIVE_TEST.md](LIVE_TEST.md).
+
+The phone-upload flow below still works; it moved to `/classic` ("Phone
+upload" in the header).
+
+---
+
+## How the phone upload moves the bytes
 
 This matters, because it is the part that is usually misunderstood.
 
-The camera **will not talk to a desktop directly.** The Osmo Action line only
-exposes media over Wi-Fi to the DJI Mimo app on a phone. There is no desktop
-client, no PTP/Mass-Storage mode, and no bulk Bluetooth profile — Bluetooth is
-used for the remote control and the handshake, nothing more.
+DJI only supports media over Wi-Fi through the DJI Mimo app on a phone, and
+Bluetooth carries no bulk data — it is used for the remote control and the
+handshake. (The direct mode above speaks that handshake itself; this section
+describes the phone fallback.)
 
-So the phone is unavoidable, but the *desktop* no longer needs anything
-installed, and nothing goes through DJI's servers or a cloud bucket:
+With the phone in the loop, the *desktop* still needs nothing installed, and
+nothing goes through DJI's servers or a cloud bucket:
 
 ```
   Osmo camera
