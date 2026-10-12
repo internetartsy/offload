@@ -1,31 +1,34 @@
+# Python
 venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-inbox/*
-imported/*
-!inbox/.gitkeep
-!imported/.gitkeep
-.qr.png
+
+# Build output (both versions)
 build/
 dist/
 *.spec.bak
-__pycache__/
+.qr.png
 .DS_Store
 
-# Generated or machine-specific
-web/node_modules/
-static/app/
+# Runtime data when running from source
+inbox/
+imported/
 demo-inbox/
 tls/
+settings.json
 *.part
 .osmorelay-copied.json
-mobile/android/build/
-mobile/android/app/build/
-mobile/android/.gradle/
-mobile/android/local.properties
-mobile/ios/OsmoRelayUploader/.build/
 
-# iOS app: the Xcode project is generated from project.yml
-mobile/ios/OsmoRelayApp/build/
-mobile/ios/OsmoRelayApp/OsmoRelay.xcodeproj/
+# V1 Desktop: web UI dependencies and its generated bundle
+desktop/web/node_modules/
+desktop/static/app/
+
+# V2 Phone: generated and machine-specific
+phone/android/build/
+phone/android/app/build/
+phone/android/.gradle/
+phone/android/local.properties
+phone/ios/OsmoRelayUploader/.build/
+phone/ios/OsmoRelayApp/build/
+phone/ios/OsmoRelayApp/OsmoRelay.xcodeproj/

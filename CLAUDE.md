@@ -1,0 +1,36 @@
+# OsmoRelay — guide for Claude
+
+Two independent versions in one repository. Work inside one at a time; read
+that folder's `CLAUDE.md` first.
+
+| Version | Folder | Read |
+| --- | --- | --- |
+| V1 Desktop — camera → computer, no phone | `desktop/` | `desktop/CLAUDE.md`, skill `osmorelay-desktop` |
+| V2 Phone — phone apps → receiver on the computer | `phone/` | `phone/CLAUDE.md`, skill `osmorelay-phone` |
+
+## Rules that apply to both
+
+1. **Shared code is copied, not imported.** `desktop.py`, `places.py`,
+   `limits.py`, `install.sh`, `install.bat`, `templates/locked.html` exist in
+   `desktop/` and `phone/receiver/` as identical copies. Edit both the same way
+   in the same change, then run `sh tools/check-shared.sh` (must print `same`
+   for every file). Never let one copy drift.
+2. **Never import across versions.** `desktop/` must not import from `phone/`
+   or the reverse. A feature for one version stays in that folder.
+3. **Tests must not touch the person's machine.** Each `tests/conftest.py`
+   points settings, the save folder and (V2) the inbox at a temp dir, stubs
+   real Bluetooth scans, and refuses `osascript`/`open`. A test once opened a
+   real macOS folder picker mid-run and wrote files into the folder picked in
+   it. Keep those fixtures autouse; never call real dialogs in tests.
+4. **Footage is the person's data.** Never delete or overwrite files in a save
+   folder (`~/Movies/OsmoRelay` or one they chose). Move leftovers to the
+   Trash, and only ones you created.
+5. **Don't close the running app** to rebuild; ask the person to quit it.
+6. **No test data in the tree.** Captured camera file lists live once, in
+   `desktop/tests/fixtures/osmosis/` (the Pocket 4 one is
+   `desktop/camera/demo_manifest.bin`, which the demo camera also uses).
+
+## Commits
+
+Work on a branch; end commit messages with the attribution line the session
+asks for.

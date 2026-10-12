@@ -1,0 +1,57 @@
+# Generates OsmoRelay.xcodeproj:  cd phone/ios/OsmoRelayApp && xcodegen
+#
+# Before archiving for TestFlight, set DEVELOPMENT_TEAM below (Xcode →
+# Settings → Accounts shows your Team ID) and, if taken, change the bundle id.
+name: OsmoRelay
+options:
+  bundleIdPrefix: dev.osmorelay
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+packages:
+  OsmoRelayUploader:
+    path: ../OsmoRelayUploader
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""          # ← your Apple Team ID
+    SWIFT_VERSION: "5.0"
+targets:
+  OsmoRelay:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+    dependencies:
+      - package: OsmoRelayUploader
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.osmorelay.uploader
+        TARGETED_DEVICE_FAMILY: "1"   # iPhone only
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Resources/Info.plist
+        ENABLE_PREVIEWS: YES
+  OsmoRelayTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: OsmoRelay
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  OsmoRelay:
+    build:
+      targets:
+        OsmoRelay: all
+    test:
+      targets: [OsmoRelayTests]
+    archive:
+      config: Release
