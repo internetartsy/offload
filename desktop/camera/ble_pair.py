@@ -42,6 +42,19 @@ APP_IDENTIFIER = "284ae5b8d76b3375a04a6417ad71bea3"  # accepted by every Osmo ca
 SESSION_WAKE = b"\x04\x00"
 SESSION_KEEPALIVE = b"\x01\x01"
 WRITE_SPACING = 0.06  # fff5 drops back-to-back frames
+# A camera that answers says something within a second or two. Total silence
+# usually means a stale link on the computer's side; a fresh connection fixes it.
+SILENT_RECONNECT_AFTER = 8.0
+CONNECT_ATTEMPTS = 3
+
+
+def describe(raw: bytes) -> str:
+    """One short log line for a DUML frame: direction-free cmd set/id and flags."""
+    frame = duml.try_decode(raw)
+    if frame is None:
+        return f"{len(raw)} bytes, not DUML ({raw[:8].hex()})"
+    kind = "request" if frame.is_request else "reply"
+    return f"0x{frame.cmd_set:02x}/0x{frame.cmd_id:02x} {kind} ({len(frame.payload)} bytes)"
 
 
 def pairing_frame(pin: str = "osmo", identifier: str = APP_IDENTIFIER) -> bytes:
@@ -210,9 +223,23 @@ class BlePairing:
             loop.close()
 
     async def _session(self) -> None:
+        self._stop = asyncio.Event()
+        for attempt in range(1, CONNECT_ATTEMPTS + 1):
+            outcome = await self._attempt(attempt)
+            if outcome != "silent" or self._stop.is_set():
+                return
+            if attempt < CONNECT_ATTEMPTS:
+                self.log(f"ble: camera silent for {SILENT_RECONNECT_AFTER:.0f}s; reconnecting "
+                         f"({attempt + 1} of {CONNECT_ATTEMPTS})")
+                await asyncio.sleep(1.0)
+        self.error = ("Bluetooth connected, but the camera never answered. Close DJI Mimo on "
+                      "your phone (or turn its Bluetooth off), restart the camera, then connect again.")
+        self.log("ble: no reply from the camera after every attempt")
+
+    async def _attempt(self, attempt: int) -> str:
+        """One connection. Returns "done", "silent" (no reply at all) or "dropped"."""
         from bleak import BleakClient
 
-        self._stop = asyncio.Event()
         outbox: asyncio.Queue[tuple[float, bytes]] = asyncio.Queue()
         loop = asyncio.get_running_loop()
 
@@ -226,12 +253,21 @@ class BlePairing:
             self.on_event(name, detail)
 
         proto = PairingProtocol(send, event, self.pin)
+        heard = {"n": 0}
+        sent = {"n": 0}
 
-        def notified(_char, data: bytearray) -> None:
+        def notified(char, data: bytearray) -> None:
+            heard["n"] += 1
+            if heard["n"] <= 25:  # enough to see the handshake, not a flood
+                self.log(f"ble: <- {describe(bytes(data))} on {str(char.uuid)[4:8] if hasattr(char, 'uuid') else char}")
             proto.on_notification(bytes(data))
 
-        self.log(f"ble: connecting to {self.address}")
+        self.log(f"ble: connecting to {self.address}" + (f" (attempt {attempt})" if attempt > 1 else ""))
         async with BleakClient(self.address, timeout=20.0) as client:
+            services = sorted(str(sv.uuid)[4:8] for sv in client.services)
+            self.log(f"ble: services {', '.join(services) or 'none'}")
+            if client.services.get_service(SERVICE) is None:
+                self.log("ble: the camera has no fff0 service (wrong device, or DJI firmware hid it)")
             await client.start_notify(CHAR_NOTIFY, notified)
             try:
                 await client.start_notify(CHAR_WRITE, notified)
@@ -239,6 +275,7 @@ class BlePairing:
                 self.log(f"ble: fff5 notify unavailable ({exc})")
             await client.write_gatt_char(CHAR_NOTIFY, b"\x01\x00", response=True)
             await asyncio.sleep(0.2)
+            self.log("ble: subscribed to fff4 + fff5")
             self.on_event("connected", None)
             proto.start()
 
@@ -254,10 +291,16 @@ class BlePairing:
                 now = loop.time()
                 if pending and pending[0][0] <= now:
                     _, frame = pending.pop(0)
+                    sent["n"] += 1
+                    if sent["n"] <= 25:
+                        self.log(f"ble: -> {describe(frame)}")
                     await client.write_gatt_char(CHAR_WRITE, frame, response=False)
                     await asyncio.sleep(WRITE_SPACING)
                     continue
                 elapsed = time.monotonic() - started
+                if heard["n"] == 0 and elapsed >= SILENT_RECONNECT_AFTER:
+                    self.log(f"ble: sent {sent['n']} frames, heard nothing back")
+                    break  # leaving the block disconnects; _session reconnects
                 if retries and elapsed >= retries[0]:
                     retries.pop(0)
                     proto.retry_pairing()
@@ -271,6 +314,10 @@ class BlePairing:
                     await asyncio.wait_for(self._stop.wait(), timeout=0.05)
                 except asyncio.TimeoutError:
                     pass
-            if not client.is_connected and not self._got.is_set():
+            silent = heard["n"] == 0 and not self._stop.is_set()
+            if not silent and not client.is_connected and not self._got.is_set():
                 self.error = "The camera dropped the Bluetooth connection."
         self.log("ble: disconnected")
+        if silent:
+            return "silent"
+        return "done" if self._got.is_set() or self._stop.is_set() else "dropped"
