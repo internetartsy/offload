@@ -1,0 +1,292 @@
+//! Bluetooth pairing with a DJI camera, ending in its Wi-Fi name and password.
+//!
+//! GATT service `fff0`: commands go to `fff5` (write without response),
+//! replies arrive as notifications on `fff4` (and `fff5`). The sequence, as
+//! captured from DJI Mimo and verified by Osmosis on hardware (MIT):
+//!
+//! 1. subscribe `fff4` + `fff5`, write `01 00` to the `fff4` value (with response)
+//! 2. session wake `0x00/0x2B 04 00`, then `SetPairingPIN 0x07/0x45`
+//! 3. reply `0x07/0x45`: `01` already paired, `02` approve on the camera screen;
+//!    a first approval arrives as a *request* `0x07/0x46` that must be answered
+//! 4. once paired: `0x53/0x10` (wakes the camera and its access point),
+//!    `0x07/0x07` → SSID, `0x07/0x0E` → password
+//!
+//! The camera also sends requests of its own (flags `0x40`); each must be
+//! answered or it drops the link after a few seconds.
+//!
+//! This is the pure state machine (tested without a radio): notifications in,
+//! frames to send and events out. Port of `PairingProtocol` in
+//! `desktop/camera/ble_pair.py`; the Bluetooth driver comes in step 4.
+
+use super::duml::{self, Frame, REQUEST};
+
+pub const SERVICE: &str = "0000fff0-0000-1000-8000-00805f9b34fb";
+pub const CHAR_NOTIFY: &str = "0000fff4-0000-1000-8000-00805f9b34fb";
+pub const CHAR_WRITE: &str = "0000fff5-0000-1000-8000-00805f9b34fb";
+
+const TARGET_WIFI: u16 = 0x0702; // App(0x02) -> WiFi(0x07)
+const TARGET_SESSION: u16 = 0xF002; // App -> session endpoint (type 0x10, id 7)
+const TARGET_1C: u16 = 0x1C02; // App -> type 0x1C, id 0
+/// Accepted by every Osmo camera.
+pub const APP_IDENTIFIER: &str = "284ae5b8d76b3375a04a6417ad71bea3";
+
+pub const SESSION_WAKE: [u8; 2] = [0x04, 0x00];
+pub const SESSION_KEEPALIVE: [u8; 2] = [0x01, 0x01];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WifiCredentials {
+    pub ssid: String,
+    pub password: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    /// Look at the camera: it asks to trust this computer.
+    Approve,
+    Paired,
+    Ssid(String),
+    Credentials(WifiCredentials),
+    /// The camera was never activated in DJI Mimo, so it has no Wi-Fi yet.
+    NotActivated(u8),
+}
+
+/// A frame to write, after `delay` seconds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outgoing {
+    pub frame: Vec<u8>,
+    pub delay: f64,
+}
+
+/// The 62-byte "APP" identity sent at registration (and to answer 0x00/0x81).
+pub fn app_device_info() -> Vec<u8> {
+    let mut b = vec![0u8; 62];
+    b[1..4].copy_from_slice(b"APP");
+    b[41] = 0x02;
+    b[50] = 0x02;
+    b[51] = 0x08;
+    b
+}
+
+pub fn pairing_frame(pin: &str) -> Vec<u8> {
+    let mut payload = duml::pack_string(APP_IDENTIFIER);
+    payload.extend(duml::pack_string(pin));
+    Frame::new(TARGET_WIFI, 0x8092, duml::make_type(0x07, 0x45, REQUEST), payload).encode()
+}
+
+pub fn session_ping(payload: &[u8]) -> Vec<u8> {
+    Frame::new(TARGET_SESSION, 0x802B, duml::make_type(0x00, 0x2B, REQUEST), payload.to_vec()).encode()
+}
+
+pub fn session_wake_5310() -> Vec<u8> {
+    Frame::new(TARGET_1C, 0x8053, duml::make_type(0x53, 0x10, REQUEST), vec![0, 0, 0, 0]).encode()
+}
+
+pub fn wifi_query(cmd_id: u8, msg_id: u16) -> Vec<u8> {
+    Frame::new(TARGET_WIFI, msg_id, duml::make_type(0x07, cmd_id, REQUEST), vec![]).encode()
+}
+
+/// One short log line for a DUML frame.
+pub fn describe(raw: &[u8]) -> String {
+    match duml::try_decode(raw) {
+        None => format!("{} bytes, not DUML ({})", raw.len(), duml::hex(&raw[..raw.len().min(8)])),
+        Some(f) => format!(
+            "0x{:02x}/0x{:02x} {} ({} bytes)",
+            f.cmd_set(),
+            f.cmd_id(),
+            if f.is_request() { "request" } else { "reply" },
+            f.payload.len()
+        ),
+    }
+}
+
+/// Turns notifications into replies and state. No I/O, no clock.
+#[derive(Debug, Default)]
+pub struct PairingProtocol {
+    pub pin: String,
+    pub pair_status: Option<i16>,
+    pub paired: bool,
+    pub ssid: Option<String>,
+    pub password: Option<String>,
+    pub activation: Option<u8>,
+    outbox: Vec<Outgoing>,
+    events: Vec<Event>,
+}
+
+impl PairingProtocol {
+    pub fn new(pin: &str) -> Self {
+        Self { pin: pin.into(), ..Default::default() }
+    }
+
+    fn send(&mut self, frame: Vec<u8>, delay: f64) {
+        self.outbox.push(Outgoing { frame, delay });
+    }
+
+    /// Frames queued since the last call, oldest first.
+    pub fn take_outgoing(&mut self) -> Vec<Outgoing> {
+        std::mem::take(&mut self.outbox)
+    }
+
+    /// Events raised since the last call, oldest first.
+    pub fn take_events(&mut self) -> Vec<Event> {
+        std::mem::take(&mut self.events)
+    }
+
+    pub fn start(&mut self) {
+        self.send(session_ping(&SESSION_WAKE), 0.0);
+        self.send(pairing_frame(&self.pin.clone()), 0.12);
+    }
+
+    /// Called by the driver when no 0x07/0x45 reply arrived (writes can drop).
+    pub fn retry_pairing(&mut self) {
+        if self.pair_status.is_none() && !self.paired {
+            self.send(pairing_frame(&self.pin.clone()), 0.0);
+        }
+    }
+
+    pub fn on_notification(&mut self, raw: &[u8]) {
+        let Some(frame) = duml::try_decode(raw) else { return };
+        if frame.is_request() {
+            let reply = ((frame.cmd_set(), frame.cmd_id()) == (0x00, 0x81)).then(app_device_info);
+            self.send(frame.response(reply).encode(), 0.0);
+            if (frame.cmd_set(), frame.cmd_id()) == (0x07, 0x46) {
+                self.on_paired();
+            }
+            return;
+        }
+        let p = &frame.payload;
+        match (frame.cmd_set(), frame.cmd_id()) {
+            (0x07, 0x45) => {
+                let status = if p.len() >= 2 { p[1] as i16 } else { -1 };
+                if Some(status) != self.pair_status && status == 0x02 {
+                    self.events.push(Event::Approve);
+                }
+                self.pair_status = Some(status);
+                if status == 0x01 {
+                    self.on_paired();
+                }
+            }
+            (0x07, 0x46) => self.on_paired(),
+            (0x07, 0x07) => {
+                if let Some(ssid) = duml::unpack_status_string(p).filter(|s| !s.is_empty()) {
+                    self.ssid = Some(ssid.clone());
+                    self.events.push(Event::Ssid(ssid));
+                    self.maybe_done();
+                }
+            }
+            (0x07, 0x0E) => {
+                if let Some(password) = duml::unpack_status_string(p).filter(|s| !s.is_empty()) {
+                    self.password = Some(password);
+                    self.maybe_done();
+                }
+            }
+            (0x00, 0x32) => {
+                if p.len() >= 21 && p[0] == 0x33 && p[1] == 0x33 {
+                    let state = p[20];
+                    if Some(state) != self.activation && (state == 0 || state == 2) {
+                        self.events.push(Event::NotActivated(state));
+                    }
+                    self.activation = Some(state);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn on_paired(&mut self) {
+        if self.paired {
+            return;
+        }
+        self.paired = true;
+        self.events.push(Event::Paired);
+        self.send(session_wake_5310(), 0.1);
+        self.send(wifi_query(0x07, 0x8007), 0.9);
+        self.send(wifi_query(0x0E, 0x800E), 1.4);
+    }
+
+    pub fn request_credentials_again(&mut self) {
+        if self.paired && !(self.ssid.is_some() && self.password.is_some()) {
+            self.send(wifi_query(0x07, 0x8007), 0.0);
+            self.send(wifi_query(0x0E, 0x800E), 0.5);
+        }
+    }
+
+    fn maybe_done(&mut self) {
+        if let (Some(ssid), Some(password)) = (&self.ssid, &self.password) {
+            self.events.push(Event::Credentials(WifiCredentials { ssid: ssid.clone(), password: password.clone() }));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::camera::duml::{decode, make_type, pack_string, RESPONSE};
+
+    const CAMERA: u16 = 0x0207;
+
+    fn cmds(out: &[Outgoing]) -> Vec<(u8, u8)> {
+        out.iter().map(|o| decode(&o.frame).unwrap()).map(|f| (f.cmd_set(), f.cmd_id())).collect()
+    }
+
+    fn reply(msg_id: u16, cmd_id: u8, payload: Vec<u8>) -> Vec<u8> {
+        Frame::new(CAMERA, msg_id, make_type(0x07, cmd_id, RESPONSE), payload).encode()
+    }
+
+    #[test]
+    fn happy_path_already_paired() {
+        let mut proto = PairingProtocol::new("osmo");
+        proto.start();
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x00, 0x2B), (0x07, 0x45)]);
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
+        assert!(proto.take_events().contains(&Event::Paired));
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x07), (0x07, 0x0E)]);
+        let mut ssid = vec![0x00];
+        ssid.extend(pack_string("OsmoPocket4P-6E55"));
+        let mut pw = vec![0x00];
+        pw.extend(pack_string("s3cretpw"));
+        proto.on_notification(&reply(0x8007, 0x07, ssid));
+        proto.on_notification(&reply(0x800E, 0x0E, pw));
+        let creds = WifiCredentials { ssid: "OsmoPocket4P-6E55".into(), password: "s3cretpw".into() };
+        assert_eq!(proto.take_events().last(), Some(&Event::Credentials(creds)));
+    }
+
+    #[test]
+    fn first_time_needs_approval_and_answers_requests() {
+        let mut proto = PairingProtocol::new("osmo");
+        proto.on_notification(&reply(1, 0x45, vec![0x00, 0x02]));
+        assert_eq!(proto.take_events(), vec![Event::Approve]);
+        // The approval arrives as a REQUEST and must be answered.
+        proto.on_notification(&Frame::new(CAMERA, 0x55, make_type(0x07, 0x46, REQUEST), vec![1]).encode());
+        let out = proto.take_outgoing();
+        let answer = decode(&out[0].frame).unwrap();
+        assert_eq!((answer.flags(), answer.msg_id, answer.target), (RESPONSE, 0x55, 0x0702));
+        assert!(proto.take_events().contains(&Event::Paired));
+        // A device-info request gets the APP identity.
+        proto.on_notification(&Frame::new(CAMERA, 0x60, make_type(0x00, 0x81, REQUEST), vec![]).encode());
+        let last = proto.take_outgoing().pop().unwrap();
+        assert_eq!(&decode(&last.frame).unwrap().payload[1..4], b"APP");
+    }
+
+    #[test]
+    fn pairing_frame_carries_identifier_and_pin() {
+        let frame = decode(&pairing_frame("osmo")).unwrap();
+        assert_eq!((frame.cmd_set(), frame.cmd_id(), frame.target), (0x07, 0x45, 0x0702));
+        assert!(frame.payload.ends_with(b"\x04osmo"));
+    }
+
+    #[test]
+    fn retry_only_before_an_answer() {
+        let mut proto = PairingProtocol::new("osmo");
+        proto.retry_pairing();
+        assert_eq!(proto.take_outgoing().len(), 1);
+        proto.on_notification(&reply(1, 0x45, vec![0x00, 0x02]));
+        proto.retry_pairing();
+        assert!(proto.take_outgoing().is_empty());
+    }
+
+    #[test]
+    fn describe_frames() {
+        assert_eq!(describe(&pairing_frame("osmo")), "0x07/0x45 request (38 bytes)");
+        assert_eq!(describe(&[1, 2, 3]), "3 bytes, not DUML (010203)");
+    }
+}

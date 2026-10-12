@@ -1,6 +1,8 @@
-//! Offload's native side. Step 1 is only the shell: the camera protocol,
-//! Bluetooth, Wi-Fi and the transfer job move here from Python in steps 3–4
+//! Offload's native side. The camera protocol lives in `camera` (step 3);
+//! Bluetooth, Wi-Fi and the transfer job move here from Python in step 4
 //! (see ../../desktop/camera/ for the code being ported).
+
+pub mod camera;
 
 /// The version from Cargo.toml, shown in the window's footer and Settings.
 #[tauri::command]

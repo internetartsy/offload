@@ -10,8 +10,8 @@ the shipping version until this one matches it on a real camera.
 | --- | --- | --- |
 | 1 | Tauri 2 + Svelte 5 + Tailwind + shadcn-svelte, Offload red tokens and Geist | done |
 | 2 | Screens as components with a stand-in camera (picker, save dialog, file chooser, transfer, settings, phone beta), storage summary, pause/resume | done |
-| 3 | Protocol in Rust (DUML, manifest, models), checked against `../desktop/tests/fixtures/osmosis/*.golden.txt` | next |
-| 4 | btleplug pairing, Wi-Fi join, datalink, resumable downloads, the transfer job; live test | |
+| 3 | Protocol in Rust (DUML, manifest, models, pairing state machine): golden tests pass, and every decoded field matches Python on all 5 captures | done |
+| 4 | btleplug pairing, Wi-Fi join, datalink, resumable downloads, the transfer job; live test | next |
 
 ## Commands (run from `desktop-tauri/`)
 
@@ -43,6 +43,12 @@ the shipping version until this one matches it on a real camera.
 - `src/lib/components/offload/` — the screens: AppHeader + SettingsMenu,
   CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
   StorageSummary, PhonePanel (QR drawn in the app with `qrcode`).
+- `src-tauri/src/camera/` — the protocol: `duml` (frames, CRCs), `manifest`
+  (media-list decoder, quality folders), `models` (DJI bodies, adverts),
+  `pairing` (pure state machine: notifications in, frames and events out).
+  `tests/golden.rs` reads the captures in place from `../desktop/tests/fixtures/`.
+  To compare with Python field by field:
+  `cargo run --example dump_manifest -- <capture.bin>`.
 - `src-tauri/src/lib.rs` — Tauri commands. `Info.plist` carries the macOS
   Bluetooth and Local Network texts; without the Bluetooth one macOS kills
   the app on its first scan.
