@@ -25,3 +25,7 @@ mobile/android/app/build/
 mobile/android/.gradle/
 mobile/android/local.properties
 mobile/ios/OsmoRelayUploader/.build/
+
+# iOS app: the Xcode project is generated from project.yml
+mobile/ios/OsmoRelayApp/build/
+mobile/ios/OsmoRelayApp/OsmoRelay.xcodeproj/
