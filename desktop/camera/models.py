@@ -24,6 +24,7 @@ class CameraModel:
     verified: bool = False  # offload confirmed on real hardware by the Osmosis project
     single_sd: bool = False
     pairing_token: str = "osmo"
+    brand: str = "dji"  # which driver talks to it: "dji" or "gopro"
 
     def alternate(self) -> "CameraModel":
         """The other datalink profile, for a body whose port is not known."""
@@ -109,12 +110,36 @@ class Advert:
             "model": self.model.name if self.model else self.unsupported,
             "supported": self.model is not None,
             "verified": bool(self.model and self.model.verified),
+            "brand": self.model.brand if self.model else None,
         }
 
 
+def all_models() -> list[CameraModel]:
+    """Every camera any driver supports, DJI first."""
+    from .gopro import GOPRO_MODELS
+
+    return [*MODELS.values(), *GOPRO_MODELS]
+
+
+def find_model(name: str) -> CameraModel | None:
+    """A supported model by its display name (what the UI sends back on Connect)."""
+    return next((m for m in all_models() if m.name == name), None)
+
+
 def classify(address: str, name: str | None, rssi: int | None,
-             manufacturer_data: dict[int, bytes]) -> Advert | None:
-    """Turn a raw advertisement into an Advert, or None if it is not a DJI camera."""
+             manufacturer_data: dict[int, bytes], service_uuids=()) -> Advert | None:
+    """Turn a raw advertisement into an Advert, or None if no driver claims it."""
+    from . import gopro
+
+    advert = classify_dji(address, name, rssi, manufacturer_data)
+    if advert is None:
+        advert = gopro.classify(address, name, rssi, manufacturer_data, service_uuids)
+    return advert
+
+
+def classify_dji(address: str, name: str | None, rssi: int | None,
+                 manufacturer_data: dict[int, bytes]) -> Advert | None:
+    """A DJI advertisement as an Advert, or None if it is not a DJI camera."""
     dji_payload = next((bytes(v) for k, v in manufacturer_data.items() if k in DJI_COMPANY_IDS), None)
     looks_dji = dji_payload is not None or any(
         hint in (name or "").lower() for hint in ("osmo", "xtra"))

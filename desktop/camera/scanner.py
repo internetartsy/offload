@@ -1,4 +1,4 @@
-"""Find DJI cameras advertising nearby."""
+"""Find supported cameras (DJI Osmo, GoPro) advertising nearby."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ async def _discover(seconds: float) -> list[Advert]:
     cameras: dict[str, Advert] = {}
     for device, adv in found.values():
         advert = classify(device.address, adv.local_name or device.name, adv.rssi,
-                          dict(adv.manufacturer_data or {}))
+                          dict(adv.manufacturer_data or {}), tuple(adv.service_uuids or ()))
         if advert:
             cameras[advert.address] = advert
     return sorted(cameras.values(), key=lambda a: (not a.model, -(a.rssi or -127)))

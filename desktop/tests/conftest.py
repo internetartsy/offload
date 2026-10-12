@@ -67,3 +67,18 @@ def _refuse_on_screen(real_run):
         return real_run(cmd, *args, **kwargs)
 
     return run
+
+
+@pytest.fixture(autouse=True)
+def roomy_disk(monkeypatch):
+    """Report plenty of free space, so the disk guard never depends on this Mac.
+
+    Camera file lists carry real sizes (a 3.5 GB clip) while the stand-in
+    camera serves small files; a nearly full disk would stop a copy early.
+    The disk-full test sets its own figures on top of this.
+    """
+    import shutil
+    from collections import namedtuple
+
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(shutil, "disk_usage", lambda _path: usage(10**13, 0, 10**13))

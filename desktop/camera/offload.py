@@ -3,9 +3,13 @@
 The job runs on a background thread and publishes a single state dict that the
 UI polls. Nothing on the camera is modified; files are only read.
 
-Each external dependency (Bluetooth pairing, Wi-Fi join, datalink, HTTP base)
-is injectable, which is how the demo camera and the tests drive a full run
-without hardware.
+Each external dependency (Bluetooth pairing, Wi-Fi join, media source, HTTP
+base) is injectable, which is how the demo camera and the tests drive a full
+run without hardware.
+
+Brands differ only in how they pair and in their media source (how the card
+is listed and where each file downloads from). Everything else here (choosing,
+stop/resume, quality folders, the ledger, the disk guard) is shared.
 """
 
 from __future__ import annotations
@@ -39,6 +43,84 @@ STEPS = [
 TERMINAL = {"done", "error", "cancelled"}
 
 
+class MediaSource(Protocol):
+    """How one brand lists its card and locates each file on its HTTP server."""
+
+    def open(self, check: Callable[[], None], progress: Callable[[str], None]) -> list[MediaFile]: ...
+    def prepare(self, media: MediaFile, connection: Callable[[], http.client.HTTPConnection]) -> None: ...
+    def path(self, media: MediaFile) -> str: ...
+    def on_not_found(self, media: MediaFile) -> bool: ...
+    def close(self) -> None: ...
+
+
+class DjiSource:
+    """DJI: list over the UDP datalink, download from ``/v2?storage=N&path=…``."""
+
+    def __init__(self, model: CameraModel, link: Callable[[CameraModel, Callable[[str], None]], CameraLink],
+                 log: Callable[[str], None]):
+        self.model, self._link_factory, self.log = model, link, log
+        self.link: CameraLink | None = None
+        self._switched: set[str] = set()
+
+    def open(self, check, progress) -> list[MediaFile]:
+        progress("Opening a session with the camera…")
+        link = self._link_factory(self.model, self.log)
+        self.link = link
+        if not link.open():
+            alternate = self.model.alternate()
+            self.log(f"datalink: retrying on udp/{alternate.datalink_port}")
+            link.close()
+            link = self._link_factory(alternate, self.log)
+            self.link = link
+            if not link.open():
+                raise RuntimeError("The camera's Wi-Fi is up but it did not answer the media session.")
+        check()
+        progress("Switching the camera to playback…")
+        link.enter_playback()
+        check()
+        media = link.list_media(on_progress=lambda n: progress(f"Found {n} files…"))
+        link.start_keepalive()  # hold the camera's Wi-Fi up for the whole copy
+        return media
+
+    def prepare(self, media, connection) -> None:
+        """Find which store (SD or internal) holds a file the list did not place."""
+        if media.storage is not None:
+            return
+        for mount in (0, 1):
+            conn = connection()
+            try:
+                conn.request("HEAD", self._url(media, mount))
+                if conn.getresponse().status in (200, 206):
+                    media.storage = mount
+                    return
+            except OSError:
+                pass
+            finally:
+                conn.close()
+        media.storage = 0
+
+    def path(self, media) -> str:
+        return self._url(media, media.storage or 0)
+
+    def on_not_found(self, media) -> bool:
+        # The store guess can be wrong on a body we have no capture for: try the other once.
+        if media.remote_path in self._switched:
+            return False
+        self._switched.add(media.remote_path)
+        before = media.storage or 0
+        media.storage = 1 - before
+        self.log(f"{media.name}: not on storage {before}; trying storage {media.storage}")
+        return True
+
+    def close(self) -> None:
+        if self.link:
+            self.link.close()
+
+    @staticmethod
+    def _url(media: MediaFile, mount: int) -> str:
+        return f"/v2?storage={mount}&path={urllib.parse.quote(media.remote_path, safe='/')}"
+
+
 class Pairing(Protocol):
     credentials: WifiCredentials | None
 
@@ -63,13 +145,31 @@ class Environment:
     reserve_bytes: int = 1024 ** 3  # never fill the disk to the last byte
     sort_by_quality: bool = False  # 4K 60fps Landscape/, 1080p 30fps Portrait/, Photos/ …
     manual_join_timeout: float = 240.0
+    # The brand's media source. None means DJI, built from `link` above.
+    source: Callable[[CameraModel, Callable[[str], None]], MediaSource] | None = None
     # Wait after reading the card for the person to pick files (select()).
     # Off for tests and scripted runs: everything new is copied.
     choose: bool = False
 
 
 def real_environment(destination: Path, on_file: Callable[[Path, MediaFile, float], str | None],
-                     sort_by_quality: bool = False) -> Environment:
+                     sort_by_quality: bool = False, model: CameraModel | None = None) -> Environment:
+    if model is not None and model.brand == "gopro":
+        from . import gopro
+
+        def gopro_join(creds, log):
+            return wifi.join_and_wait(creds.ssid, creds.password, gopro.CAMERA_IP, port=gopro.HTTP_PORT, log=log)
+
+        return Environment(
+            destination=destination,
+            pairing=lambda address, on_event, log: gopro.GoProPairing(address, on_event, log),
+            join=gopro_join,
+            reachable=lambda: wifi.camera_reachable(gopro.CAMERA_IP, gopro.HTTP_PORT),
+            link=lambda _m, _log: None,  # GoPro has no datalink
+            source=lambda _m, log: gopro.GoProSource(log=log),
+            http_host=gopro.CAMERA_IP, http_port=gopro.HTTP_PORT,
+            on_file=on_file, sort_by_quality=sort_by_quality)
+
     def pairing(address, on_event, log):
         return BlePairing(address, on_event, log)
 
@@ -129,6 +229,7 @@ class Offload:
     _cancel: threading.Event = field(default_factory=threading.Event)
     _chosen: threading.Event = field(default_factory=threading.Event)
     _queue_closed: bool = False  # set once the copy loop has taken its last file
+    _source: MediaSource | None = None
     _thread: threading.Thread | None = None
     _rate_mark: tuple[float, int] = (0.0, 0)
     rate: float = 0.0
@@ -252,7 +353,6 @@ class Offload:
 
     def _run(self) -> None:
         pairing: Pairing | None = None
-        link: CameraLink | None = None
         current = "pair"
         try:
             current = "pair"
@@ -260,7 +360,7 @@ class Offload:
             current = "wifi"
             self._join_wifi(pairing.credentials)
             current = "list"
-            link, media = self._list()
+            media = self._list()
             if self.env.choose:
                 self._wait_for_choice()
             current = "copy"
@@ -276,8 +376,8 @@ class Offload:
             self._set(phase="error", error=str(exc), finished_at=time.time())
             self.log(f"error: {exc}")
         finally:
-            if link:
-                link.close()
+            if self._source is not None:
+                self._source.close()
             if pairing:
                 pairing.close()
 
@@ -336,29 +436,20 @@ class Offload:
             time.sleep(1.0)
         raise RuntimeError(f"This computer never reached the camera on “{creds.ssid}”.")
 
-    def _list(self) -> tuple[CameraLink, list[MediaFile]]:
+    def _list(self) -> list[MediaFile]:
         self._set(phase="listing")
-        self._step("list", "active", "Opening a session with the camera…")
-        model = self.model
-        link = self.env.link(model, self.log)
-        if not link.open():
-            alternate = model.alternate()
-            self.log(f"datalink: retrying on udp/{alternate.datalink_port}")
-            link = self.env.link(alternate, self.log)
-            if not link.open():
-                raise RuntimeError("The camera's Wi-Fi is up but it did not answer the media session.")
-        self._check()
-        self._step("list", "active", "Switching the camera to playback…")
-        link.enter_playback()
-        self._check()
-        media = link.list_media(on_progress=lambda n: self._step("list", "active", f"Found {n} files…"))
-        link.start_keepalive()  # hold the camera's Wi-Fi up for the whole copy
+        self._step("list", "active", "Connecting to the camera's files…")
+        if self.env.source is not None:
+            self._source = self.env.source(self.model, self.log)
+        else:
+            self._source = DjiSource(self.model, self.env.link, self.log)
+        media = self._source.open(self._check, lambda detail: self._step("list", "active", detail))
         with self._lock:
             self.files = [FileState(m) for m in media]
         self._mark_existing()
         new = sum(1 for f in self.files if f.status != "skipped")
         self._step("list", "done", f"{len(media)} files on the card · {new} new")
-        return link, media
+        return media
 
     def _wait_for_choice(self) -> None:
         if not any(f.status == "queued" for f in self.files):
@@ -471,31 +562,9 @@ class Offload:
     def _connection(self) -> http.client.HTTPConnection:
         return http.client.HTTPConnection(self.env.http_host, self.env.http_port, timeout=20)
 
-    def _resolve_storage(self, media: MediaFile) -> int:
-        if media.storage is not None:
-            return media.storage
-        for mount in (0, 1):
-            conn = self._connection()
-            try:
-                conn.request("HEAD", self._url(media, mount))
-                if conn.getresponse().status in (200, 206):
-                    media.storage = mount
-                    return mount
-            except OSError:
-                pass
-            finally:
-                conn.close()
-        media.storage = 0
-        return 0
-
-    @staticmethod
-    def _url(media: MediaFile, mount: int) -> str:
-        return f"/v2?storage={mount}&path={urllib.parse.quote(media.remote_path, safe='/')}"
-
     def _download(self, f: FileState, attempts: int = 6) -> None:
         media = f.media
-        mount = self._resolve_storage(media)
-        switched_mount = False
+        self._source.prepare(media, self._connection)
         folder = self._folder_for(media)
         folder.mkdir(parents=True, exist_ok=True)  # created on first use, reused after
         final = folder / safe_name(media.name)
@@ -507,7 +576,7 @@ class Offload:
         with self._lock:
             f.status, f.stop_requested = "copying", False
         try:
-            self._download_loop(f, media, mount, switched_mount, final, part, started, attempts)
+            self._download_loop(f, media, final, part, started, attempts)
         except FileStopped:
             with self._lock:
                 f.status, f.stop_requested = "stopped", False
@@ -518,7 +587,7 @@ class Offload:
         if f.stop_requested:
             raise FileStopped()
 
-    def _download_loop(self, f, media, mount, switched_mount, final, part, started, attempts) -> None:
+    def _download_loop(self, f, media, final, part, started, attempts) -> None:
         stalls = 0
         while stalls < attempts:
             self._check_file(f)
@@ -528,13 +597,9 @@ class Offload:
                 headers = {"Connection": "close"}
                 if offset:
                     headers["Range"] = f"bytes={offset}-"
-                conn.request("GET", self._url(media, mount), headers=headers)
+                conn.request("GET", self._source.path(media), headers=headers)
                 resp = conn.getresponse()
-                if resp.status == 404 and not switched_mount and not offset:
-                    # The store guess can be wrong on a body we have no capture for.
-                    switched_mount, mount = True, 1 - mount
-                    media.storage = mount
-                    self.log(f"{media.name}: not on storage {1 - mount}; trying storage {mount}")
+                if resp.status == 404 and not offset and self._source.on_not_found(media):
                     continue
                 if resp.status not in (200, 206):
                     raise OSError(f"HTTP {resp.status}")

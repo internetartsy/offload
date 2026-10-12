@@ -115,7 +115,7 @@ def join(ssid: str, password: str, run: Runner = _run, platform: str = sys.platf
     raise JoinError("Automatic Wi-Fi join is not available on this system.")
 
 
-def join_and_wait(ssid: str, password: str, ip: str, attempts: int = 6,
+def join_and_wait(ssid: str, password: str, ip: str, attempts: int = 6, port: int = 80,
                   settle: float = 25.0, log: Callable[[str], None] = lambda _m: None,
                   run: Runner = _run, platform: str = sys.platform,
                   sleep: Callable[[float], None] = time.sleep) -> bool:
@@ -124,7 +124,7 @@ def join_and_wait(ssid: str, password: str, ip: str, attempts: int = 6,
     Returns True when the camera answers. False means the join could not be
     automated; the caller should ask the person to join by hand.
     """
-    if camera_reachable(ip):
+    if camera_reachable(ip, port):
         return True
     last_error = ""
     for attempt in range(attempts):
@@ -139,7 +139,7 @@ def join_and_wait(ssid: str, password: str, ip: str, attempts: int = 6,
             continue
         deadline = time.monotonic() + settle
         while time.monotonic() < deadline:
-            if camera_reachable(ip):
+            if camera_reachable(ip, port):
                 return True
             sleep(0.5)
     log(f"wifi: giving up on automatic join ({last_error or 'camera never answered'})")
