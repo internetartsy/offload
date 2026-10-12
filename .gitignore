@@ -32,3 +32,6 @@ phone/android/local.properties
 phone/ios/OsmoRelayUploader/.build/
 phone/ios/OsmoRelayApp/build/
 phone/ios/OsmoRelayApp/OsmoRelay.xcodeproj/
+
+# Website (Svelte)
+website/node_modules/

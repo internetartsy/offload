@@ -1,0 +1,42 @@
+<script>
+  import SectionHead from "./SectionHead.svelte";
+  import { ways } from "../content.js";
+</script>
+
+<section class="section" id="ways">
+  <div class="wrap">
+    <SectionHead
+      eyebrow="Two apps, one job"
+      title="Straight from the camera, or through your phone"
+      lead="Use whichever matches where your clips are right now. They're separate apps, so you only install what you need."
+    />
+    <div class="grid">
+      {#each ways as way}
+        <article class="card">
+          <div class="route">
+            {#each way.route as stop, i}
+              <span class="stop">{stop}</span>{#if i < way.route.length - 1}<span class="arrow" aria-hidden="true">→</span>{/if}
+            {/each}
+          </div>
+          <h3>{way.name}</h3>
+          <ul>
+            {#each way.points as point}<li>{point}</li>{/each}
+          </ul>
+          <p class="when"><strong>Use it when</strong> {way.when.charAt(0).toLowerCase() + way.when.slice(1)}</p>
+        </article>
+      {/each}
+    </div>
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 30px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .stop { background: var(--bg); border-radius: 999px; padding: 5px 12px; font: 500 13px var(--font); }
+  .arrow { color: var(--faint); }
+  h3 { font-size: 24px; font-weight: 600; }
+  ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--muted); }
+  .when { font-size: 14.5px; padding-top: 16px; border-top: 1px solid var(--line); }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+</style>

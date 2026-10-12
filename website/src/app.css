@@ -1,0 +1,75 @@
+/* Offload site tokens. Sky-to-white hero, soft grey cards, ink-black actions,
+   one red "recording" dot as the only accent. */
+:root {
+  --sky-1: #5ab8ff;
+  --sky-2: #9dd6ff;
+  --sky-3: #e3f3ff;
+  --bg: #ffffff;
+  --card: #f4f5f6;
+  --card-2: #eceef0;
+  --ink: #0e1012;
+  --text: #16181b;
+  --muted: #6b7178;
+  --faint: #8b929b;
+  --line: #e4e6e9;
+  --rec: #ef4444;
+  --ok: #22a06b;
+  --glow: rgb(90 184 255 / 0.45);
+  --hero-ink: #ffffff;
+  --hero-sub: rgb(255 255 255 / 0.86);
+
+  --font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 22px;
+  --max: 1120px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sky-1: #1d5fa8; --sky-2: #12355c; --sky-3: #0d1a2a;
+    --bg: #0b0c0e; --card: #15171a; --card-2: #1c1f23; --ink: #f2f3f5;
+    --text: #e8eaed; --muted: #9aa0a8; --faint: #6f7680; --line: #262a2f;
+    --rec: #ff5a5a; --ok: #4cc38a; --glow: rgb(70 150 230 / 0.35);
+    --hero-ink: #f2f3f5; --hero-sub: #b4bac2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --sky-1: #1d5fa8; --sky-2: #12355c; --sky-3: #0d1a2a;
+  --bg: #0b0c0e; --card: #15171a; --card-2: #1c1f23; --ink: #f2f3f5;
+  --text: #e8eaed; --muted: #9aa0a8; --faint: #6f7680; --line: #262a2f;
+  --rec: #ff5a5a; --ok: #4cc38a; --glow: rgb(70 150 230 / 0.35);
+    --hero-ink: #f2f3f5; --hero-sub: #b4bac2;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { margin: 0; line-height: 1.1; text-wrap: balance; letter-spacing: -0.025em; }
+p { margin: 0; }
+a { color: inherit; }
+code { font-family: var(--mono); font-size: 0.9em; }
+img, svg { max-width: 100%; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+
+.wrap { max-width: var(--max); margin: 0 auto; padding-inline: 20px; }
+.section { padding-block: 96px; }
+.eyebrow {
+  font: 500 13px/1 var(--font);
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.h2 { font-size: clamp(30px, 4.6vw, 48px); font-weight: 600; }
+.lead { color: var(--muted); font-size: 18px; max-width: 58ch; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
