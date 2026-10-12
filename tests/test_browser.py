@@ -221,3 +221,42 @@ def test_back_arrow_during_connect_returns_to_camera_list(live_server, browser, 
         if relay._demo_camera is not None:
             relay._demo_camera.stop()
             relay._demo_camera = None
+
+
+@needs_chrome
+def test_connect_asks_where_to_save_with_recent_folders(live_server, browser, monkeypatch, tmp_path):
+    if not relay.WEB_INDEX.exists():
+        pytest.skip("web bundle not built (cd web && npm run build)")
+    from camera import places, scanner
+    from camera.models import Advert, MODELS
+
+    pocket = Advert("uuid-1", "OsmoPocket4P-6E55", -52, MODELS[0x0022])
+    monkeypatch.setattr(scanner, "scan", lambda seconds=6: [pocket])
+    monkeypatch.setattr(relay, "_offload", None)
+    monkeypatch.setenv("OSMORELAY_DESTINATION", str(tmp_path / "Movies" / "OsmoRelay"))
+    (tmp_path / "ssd").mkdir()
+    relay._places().set_destination(str(tmp_path / "ssd"))  # so there is a recent list
+    monkeypatch.setattr(places, "folder_chooser", lambda start: str(tmp_path / "picked"))
+
+    page = browser.new_page(viewport={"width": 1100, "height": 900})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(authed(live_server, "/"), wait_until="networkidle")
+        page.get_by_role("button", name="Find my camera").click()
+        page.get_by_role("button", name="Connect").first.click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_text("Where should the files go?").wait_for()
+        radios = dialog.get_by_role("radio")
+        radios.first.wait_for()
+        assert radios.count() >= 2, "current folder plus a recent one"
+        dialog.get_by_role("button", name="Choose another folder…").click()
+        dialog.get_by_text(str(tmp_path / "picked").replace(str(Path.home()), "~")).wait_for()
+        page.screenshot(path=str(Path(__file__).parent.parent / "build" / "save-dialog.png"))
+        dialog.get_by_role("button", name="Cancel").click()
+        page.get_by_role("dialog").wait_for(state="detached")
+        assert relay._offload is None, "Cancel must not start a transfer"
+        assert relay._places().destination == (tmp_path / "picked").resolve()
+        assert not errors, errors
+    finally:
+        page.close()

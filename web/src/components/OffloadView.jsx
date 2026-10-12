@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { api } from "../api.js";
 import { bytes, duration, rate } from "../format.js";
 import FileList from "./FileList.jsx";
 import Stepper from "./Stepper.jsx";
@@ -146,11 +147,14 @@ function ManualJoin({ wifi }) {
 
 function Destination({ path }) {
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-lg border border-neutral-100 px-3 py-2.5 dark:border-neutral-800">
+    <div className="mt-4 flex items-center gap-3 rounded-lg border border-neutral-100 py-1.5 pl-3 pr-1.5 dark:border-neutral-800">
       <Folder className="h-4 w-4 shrink-0 text-neutral-500" />
       <code className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-neutral-600 dark:text-neutral-300" title={path}>
         {path}
       </code>
+      <Button variant="secondary" size="sm" onClick={() => api.reveal(path).catch(() => {})}>
+        Show in Finder
+      </Button>
     </div>
   );
 }

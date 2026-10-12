@@ -127,3 +127,12 @@ def test_stops_cleanly_when_the_disk_would_fill(cam, tmp_path, monkeypatch):
     assert "Not enough disk space" in snap["error"]
     assert snap["totals"]["copied"] == 3
     assert not list(tmp_path.glob("*.part")), "no half-written file is left behind"
+
+
+def test_moved_files_are_still_recognised(cam, tmp_path):
+    first_home = tmp_path / "old"
+    _run(_env(cam, first_home))
+    new_home = tmp_path / "new"
+    first_home.rename(new_home)  # the person moves the whole folder
+    snap = _run(_env(cam, new_home))
+    assert snap["totals"]["skipped"] == 45 and snap["totals"]["copied"] == 0

@@ -322,6 +322,9 @@ class Offload:
             for f in self.files:
                 entry = ledger.get(self._ledger_key(f.media))
                 local = Path(entry["local"]) if entry else self.env.destination / safe_name(f.media.name)
+                if entry and not local.exists():
+                    # The folder was moved (or the files were): look for it here by name.
+                    local = self.env.destination / Path(entry["local"]).name
                 size = entry["bytes"] if entry else f.media.size
                 if size and local.exists() and local.stat().st_size == size:
                     f.status, f.received, f.local = "skipped", size, str(local)

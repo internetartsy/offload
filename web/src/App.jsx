@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, boot } from "./api.js";
 import CameraPicker from "./components/CameraPicker.jsx";
 import OffloadView from "./components/OffloadView.jsx";
+import SaveDialog from "./components/SaveDialog.jsx";
 import { Button } from "./components/ui.jsx";
 import { Moon, Phone, Power, Sun } from "./components/icons.jsx";
 
@@ -63,16 +64,23 @@ export default function App() {
     return () => clearTimeout(timer.current);
   }, [offload, poll]);
 
-  const connect = async (cam) => {
+  // Every real transfer starts by asking where to save. The demo camera's fake
+  // files always go to their own demo folder, so it skips the question.
+  const [asking, setAsking] = useState(null);
+
+  const start = async (cam) => {
     setError(null);
     setDismissed(false);
     setLeaving(false);
+    setAsking(null);
     try {
       setOffload(await api.start({ id: cam.id, name: cam.name, model: cam.model }));
     } catch (e) {
       setError(e.message);
     }
   };
+
+  const connect = (cam) => (cam.demo ? start(cam) : setAsking(cam));
 
   const cancel = async () => {
     setCancelling(true);
@@ -172,6 +180,9 @@ export default function App() {
               </div>
             )}
             <CameraPicker capabilities={capabilities} onConnect={connect} busy={busy} />
+            {asking && (
+              <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => setAsking(null)} />
+            )}
           </>
         )}
       </main>

@@ -21,6 +21,12 @@ WIDE_OPEN = Budget(rate=1e9, burst=1e9)
 
 
 @pytest.fixture(autouse=True)
+def isolated_destination(monkeypatch, tmp_path):
+    """Never let a test write into the real ~/Movies/OsmoRelay."""
+    monkeypatch.setenv("OSMORELAY_DESTINATION", str(tmp_path / "Movies" / "OsmoRelay"))
+
+
+@pytest.fixture(autouse=True)
 def isolated_limits(monkeypatch):
     fresh_limiter = RateLimiter()
     fresh_guard = Guard(max_concurrent=10_000, max_pending_bytes=1 << 62)

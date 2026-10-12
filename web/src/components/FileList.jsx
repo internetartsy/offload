@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { api } from "../api.js";
 import { bytes } from "../format.js";
 import { Badge, Card, Progress, cx } from "./ui.jsx";
 
@@ -111,6 +112,17 @@ export default function FileList({ files }) {
                   {bytes(f.size)}
                 </span>
                 <Badge tone={tone} className="w-[88px] justify-center">{label}</Badge>
+                {f.local && (f.status === "done" || f.status === "skipped") ? (
+                  <button
+                    onClick={() => api.reveal(f.local).catch(() => {})}
+                    className="w-10 shrink-0 text-right text-[12px] font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
+                    title="Show in Finder"
+                  >
+                    Show
+                  </button>
+                ) : (
+                  <span className="w-10 shrink-0" />
+                )}
               </div>
               {f.status === "copying" && <Progress value={pct} className="mt-2" />}
               {f.error && <div className="mt-1 text-[12px] text-red-600 dark:text-red-400">{f.error}</div>}

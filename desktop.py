@@ -108,6 +108,17 @@ def announce(message: str) -> None:
     print(message, flush=True)
 
 
+def install_folder_chooser(window, webview) -> None:
+    """Let "Change folder" open the native picker attached to this window."""
+    from camera import places
+
+    def choose(start: str) -> str | None:
+        picked = window.create_file_dialog(webview.FileDialog.FOLDER, directory=start)
+        return picked[0] if picked else None
+
+    places.folder_chooser = choose
+
+
 def run(preferred_port: int | None = None) -> int:
     launch = plan(preferred_port)
 
@@ -130,7 +141,7 @@ def run(preferred_port: int | None = None) -> int:
         thread.join()
         return 0
 
-    webview.create_window(
+    window = webview.create_window(
         WINDOW_TITLE,
         launch.url,
         width=1180,
@@ -139,6 +150,7 @@ def run(preferred_port: int | None = None) -> int:
         background_color="#0b0d10",
         text_select=True,
     )
+    install_folder_chooser(window, webview)
     # Closing the window ends the process, which stops the daemon thread.
     webview.start()
     return 0

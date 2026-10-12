@@ -361,7 +361,7 @@ def _policy_for(path: str) -> Budget:
         return POLICIES["scan"]
     if path == "/api/camera/scan":
         return POLICIES.get("camera_scan", POLICIES["scan"])
-    if path == "/api/camera/offload" and request.method == "GET":
+    if path in ("/api/camera/offload", "/api/settings") and request.method == "GET":
         return POLICIES["read"]  # the UI polls this once a second during a copy
     if path.endswith("/chunk"):
         return POLICIES["chunk"]
@@ -846,6 +846,8 @@ def _camera_file_landed(path: Path, media, elapsed: float, demo: bool = False) -
         "path": str(path),
         "source": "demo" if demo else "camera",
     }
+    # Camera pulls already land in the folder the person chose; only an explicit
+    # OSMORELAY_LIBRARY re-files them by kind.
     destination = None if demo else _auto_import(path, record["kind"], force=True)
     record["imported_to"] = destination
     if destination:
@@ -878,6 +880,79 @@ def _demo_environment():
     )
 
 
+def _places():
+    """The save-folder setting. OSMORELAY_DESTINATION overrides the default (tests, scripts)."""
+    from camera.places import DEFAULT_DESTINATION, Places
+
+    default = Path(os.environ.get("OSMORELAY_DESTINATION") or DEFAULT_DESTINATION).expanduser()
+    return Places(DATA_DIR / "settings.json", default=default)
+
+
+def _offload_running() -> bool:
+    return _offload is not None and not _offload.finished
+
+
+@app.get("/api/settings")
+@require_token
+def api_settings():
+    return jsonify(_places().to_dict())
+
+
+@app.post("/api/settings/destination")
+@require_token
+def api_settings_destination():
+    """Set where camera footage is saved: a typed path or one of the recent folders."""
+    from camera.places import PlaceError
+
+    if _offload_running():
+        return jsonify({"error": "wait for the current copy to finish"}), 409
+    payload = request.get_json(silent=True) or {}
+    places = _places()
+    try:
+        places.set_destination(str(payload.get("path") or ""))
+    except PlaceError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(places.to_dict())
+
+
+@app.post("/api/settings/destination/choose")
+@require_token
+def api_settings_choose():
+    """Open the system folder picker; save the choice unless it was cancelled."""
+    from camera.places import PlaceError, choose_folder
+
+    if _offload_running():
+        return jsonify({"error": "wait for the current copy to finish"}), 409
+    places = _places()
+    try:
+        chosen = choose_folder(places.destination if places.destination.exists() else Path.home())
+        if not chosen:
+            return jsonify(dict(places.to_dict(), cancelled=True))
+        places.set_destination(chosen)
+    except PlaceError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(places.to_dict())
+
+
+@app.post("/api/reveal")
+@require_token
+def api_reveal():
+    """Show the save folder, or one copied file in it, in Finder."""
+    from camera.places import PlaceError, reveal
+
+    places = _places()
+    payload = request.get_json(silent=True) or {}
+    target = Path(str(payload.get("path") or places.destination))
+    roots = [Path(p) for p in places.recent] + [DATA_DIR / "demo-inbox", INBOX]
+    try:
+        if target == places.destination:
+            places.ensure()
+        reveal(target, roots)
+    except PlaceError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"shown": str(target)})
+
+
 @app.get("/api/camera/capabilities")
 @require_token
 def api_camera_capabilities():
@@ -888,7 +963,7 @@ def api_camera_capabilities():
         "bluetooth": bluetooth_allowed(),
         "platform": sys.platform,
         "demo": _demo_enabled(),
-        "destination": str(INBOX),
+        "destination": str(_places().destination),
         "models": [{"name": m.name, "verified": m.verified} for m in MODELS.values()],
     })
 
@@ -946,7 +1021,7 @@ def api_camera_offload_start():
             model = next((m for m in MODELS.values() if m.name == wanted), None) or resolve(None, name)
             if model is None:
                 return jsonify({"error": f"{name} is not a supported camera"}), 400
-            env = real_environment(INBOX, lambda p, m, t: _camera_file_landed(p, m, t))
+            env = real_environment(_places().ensure(), lambda p, m, t: _camera_file_landed(p, m, t))
         _offload = Offload(camera_id, name, model, env)
         _offload.start()
     return jsonify(_offload.snapshot()), 202

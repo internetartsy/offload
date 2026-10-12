@@ -31,6 +31,10 @@ export const api = {
   start: (camera) => call("POST", "/api/camera/offload", camera),
   cancel: () => call("POST", "/api/camera/offload/cancel"),
   status: () => call("GET", "/api/status"),
+  settings: () => call("GET", "/api/settings"),
+  setDestination: (path) => call("POST", "/api/settings/destination", { path }),
+  chooseDestination: () => call("POST", "/api/settings/destination/choose"),
+  reveal: (path) => call("POST", "/api/reveal", path ? { path } : {}),
   shutdown: () => call("POST", "/api/shutdown"),
 };
 

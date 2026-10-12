@@ -63,6 +63,10 @@ ALL_API_ROUTES = [
     ("GET", "/api/camera/offload"),
     ("POST", "/api/camera/offload"),
     ("POST", "/api/camera/offload/cancel"),
+    ("GET", "/api/settings"),
+    ("POST", "/api/settings/destination"),
+    ("POST", "/api/settings/destination/choose"),
+    ("POST", "/api/reveal"),
 ]
 
 ALL_PAGES = [

@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { signal } from "../format.js";
 import { Badge, Button, Card, SignalBars, cx } from "./ui.jsx";
 import { Bluetooth, Camera, Chevron } from "./icons.jsx";
+import SaveFolder from "./SaveFolder.jsx";
 
 export default function CameraPicker({ capabilities, onConnect, busy }) {
   const [scanning, setScanning] = useState(false);
@@ -85,6 +86,7 @@ export default function CameraPicker({ capabilities, onConnect, busy }) {
         </Card>
       )}
 
+      <SaveFolder disabled={busy} />
       <HowItWorks />
     </div>
   );
