@@ -40,7 +40,9 @@ Settings (save folder, recent folders, sorting) are kept in
 sh install.sh                          # venv + Python dependencies (once)
 cd web && npm install && npm run build && cd ..   # the React UI → static/app
 ./venv/bin/python desktop.py           # app window (Bluetooth: packaged app only on macOS)
-./packaging/build.sh                   # tests, then dist/Offload.app
+./packaging/build.sh                   # tests, then dist/Offload.app (macOS) or dist/Offload/ (Ubuntu)
+packaging\build.bat                    # Windows: dist\Offload\Offload.exe
+sh packaging/linux-launcher.sh         # Ubuntu: add Offload to the Applications menu
 ./venv/bin/python -m pytest tests -q   # tests (browser tests need Chrome + playwright)
 ```
 
@@ -58,7 +60,7 @@ described in [LIVE_TEST.md](LIVE_TEST.md).
 | `limits.py` | Rate limiter *(shared copy)* |
 | `camera/duml.py` | DJI DUML frames: checksums, encode, scan |
 | `camera/ble_pair.py` | Bluetooth pairing → Wi-Fi credentials |
-| `camera/wifi.py` | Join the camera's Wi-Fi (`networksetup` / `nmcli`), manual fallback |
+| `camera/wifi.py` | Join the camera's Wi-Fi (`networksetup` / `nmcli` / `netsh`), manual fallback |
 | `camera/datalink.py` | The camera's UDP session: handshake, playback mode, media list |
 | `camera/manifest.py` | Decode the media list: path, size, resolution, fps, quality folder |
 | `camera/offload.py` | One transfer job: pair → join → list → copy, resume, disk guard |

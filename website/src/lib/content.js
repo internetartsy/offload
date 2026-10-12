@@ -1,6 +1,7 @@
 // Everything the site says lives here; components only lay it out.
 
 export const nav = [
+  { label: "Download", href: "#download" },
   { label: "How it works", href: "#how" },
   { label: "Platforms", href: "#platforms" },
   { label: "Connect", href: "#connect" },
@@ -73,7 +74,7 @@ export const platforms = {
       sub: "camera → computer",
       cells: [
         { status: "yes", text: "Live-tested with an Osmo Pocket 4 Pro. Joins the camera's Wi-Fi automatically." },
-        { status: "part", text: "Runs, untested with a camera. You join the camera's Wi-Fi yourself; Offload shows the name and password." },
+        { status: "part", text: "Runs, untested with a camera. Joins the camera's Wi-Fi automatically with netsh." },
         { status: "part", text: "Runs, untested with a camera. Joins the camera's Wi-Fi automatically with NetworkManager." },
       ],
     },
@@ -128,17 +129,17 @@ export const connect = [
     desktop: {
       title: "Camera → Windows PC",
       steps: [
-        { text: "Install Python 3.11+ (tick Add to PATH) and Node.js, then in Command Prompt:", cmd: "cd offload\\desktop && install.bat && cd web && npm install && npm run build && cd .." },
+        { text: "Install Python 3.11+ (tick Add to PATH) and Node.js, then build in Command Prompt. It runs the tests, then makes Offload.exe and a zip to share.", cmd: "cd offload\\desktop && packaging\\build.bat" },
         { text: "Turn Bluetooth on in Settings → Bluetooth & devices." },
-        { text: "Start Offload.", cmd: "venv\\Scripts\\python desktop.py" },
-        { text: "Find my camera → Connect. When Offload shows the camera's network and password, join it from the Wi-Fi icon in the taskbar. Offload carries on by itself." },
+        { text: "Open Offload.", cmd: "dist\\Offload\\Offload.exe" },
+        { text: "Find my camera → Connect. Offload joins the camera's Wi-Fi by itself; if Windows refuses, it shows the network and password to join from the taskbar." },
       ],
     },
     phone: {
       title: "Phone → Windows PC",
       steps: [
-        { text: "Set up the receiver.", cmd: "cd offload\\phone\\receiver && install.bat" },
-        { text: "Start it. If Windows Firewall asks, allow it on private networks so the phone can reach it.", cmd: "venv\\Scripts\\python desktop.py" },
+        { text: "Build the receiver.", cmd: "cd offload\\phone\\receiver && packaging\\build.bat" },
+        { text: "Open it. If Windows Firewall asks, allow it on private networks so the phone can reach it.", cmd: "\"dist\\Offload Receiver\\Offload Receiver.exe\"" },
         { text: "Scan the QR code with the phone app, or open the link in the phone's browser." },
       ],
     },
@@ -149,17 +150,17 @@ export const connect = [
     desktop: {
       title: "Camera → Ubuntu",
       steps: [
-        { text: "Install the system parts once.", cmd: "sudo apt install -y python3 python3-venv bluez network-manager nodejs npm" },
-        { text: "Set up and build the interface.", cmd: "cd offload/desktop && sh install.sh && (cd web && npm install && npm run build)" },
-        { text: "Start Offload. Without a system webview it opens in your browser.", cmd: "./venv/bin/python desktop.py" },
+        { text: "Install the system parts once (the last four give it a native window).", cmd: "sudo apt install -y python3 python3-venv bluez network-manager nodejs npm libgirepository-2.0-dev libcairo2-dev pkg-config gir1.2-webkit2-4.1" },
+        { text: "Build Offload and add it to the Applications menu.", cmd: "cd offload/desktop && ./packaging/build.sh && sh packaging/linux-launcher.sh" },
+        { text: "Open Offload from the Applications menu, or run it directly.", cmd: "./dist/Offload/Offload" },
         { text: "Find my camera → Connect. Offload joins the camera's Wi-Fi with nmcli." },
       ],
     },
     phone: {
       title: "Phone → Ubuntu",
       steps: [
-        { text: "Set up the receiver.", cmd: "cd offload/phone/receiver && sh install.sh" },
-        { text: "Start it. If ufw is on, allow the port it shows (8787 by default).", cmd: "./venv/bin/python desktop.py" },
+        { text: "Build the receiver and add it to the Applications menu.", cmd: "cd offload/phone/receiver && ./packaging/build.sh && sh packaging/linux-launcher.sh" },
+        { text: "Open it. If ufw is on, allow the port it shows (8787 by default).", cmd: "\"./dist/Offload Receiver/Offload Receiver\"" },
         { text: "Scan the QR code with the phone app, or open the link in the phone's browser." },
       ],
     },
@@ -199,4 +200,44 @@ export const footer = {
     { title: "Help", links: [{ label: "FAQ", href: "#faq" }, { label: "Where files go", href: "#files" }] },
   ],
   legal: "DJI, Osmo and Mimo are trademarks of SZ DJI Technology. Offload is not affiliated with DJI. MIT licence; camera protocol from the open-source Osmosis project (MIT).",
+};
+
+// Installers come from the GitHub Actions release (push a tag like v1.0.0).
+// Set `base` to "https://github.com/<owner>/<repo>/releases/latest/download"
+// once the repository exists; until then the buttons say they're coming.
+export const downloads = {
+  base: null,
+  version: "1.0.0",
+  systems: [
+    {
+      id: "mac",
+      name: "macOS",
+      req: "macOS 11 or later · Apple silicon (M1 and newer)",
+      how: "Open the .dmg and drag the app into Applications.",
+      files: [
+        { app: "Offload", file: "Offload.dmg", note: "Camera → Mac" },
+        { app: "Offload Receiver", file: "Offload-Receiver.dmg", note: "Phone → Mac" },
+      ],
+    },
+    {
+      id: "windows",
+      name: "Windows",
+      req: "Windows 10 or 11 · 64-bit",
+      how: "Run the setup and follow the wizard. It adds Start-menu and desktop shortcuts and an uninstaller.",
+      files: [
+        { app: "Offload", file: "Offload-Setup.exe", note: "Camera → PC" },
+        { app: "Offload Receiver", file: "Offload-Receiver-Setup.exe", note: "Phone → PC" },
+      ],
+    },
+    {
+      id: "ubuntu",
+      name: "Ubuntu",
+      req: "Ubuntu 22.04 or later · 64-bit",
+      how: "Double-click the .deb to install it in the App Center, or: sudo apt install ./offload_1.0.0_amd64.deb",
+      files: [
+        { app: "Offload", file: "offload_1.0.0_amd64.deb", note: "Camera → PC" },
+        { app: "Offload Receiver", file: "offload-receiver_1.0.0_amd64.deb", note: "Phone → PC" },
+      ],
+    },
+  ],
 };

@@ -13,7 +13,8 @@ read its file list over UDP, copy over HTTP. Python (Flask API on
 | Build the UI | `cd web && npm install && npm run build` (→ `static/app/`) |
 | Run | `./venv/bin/python desktop.py` |
 | Test | `./venv/bin/python -m pytest tests -q` |
-| Package | `./packaging/build.sh` → `dist/Offload.app` (runs the tests first) |
+| Package | `./packaging/build.sh` → `dist/Offload.app` + zip (macOS) or `dist/Offload/` + tar.gz (Ubuntu); `packaging\build.bat` → `dist\Offload\Offload.exe` + zip (Windows) |
+| All six builds | GitHub Actions, `.github/workflows/build.yml` (macOS, Windows, Ubuntu × both apps) |
 
 ## Where things are
 

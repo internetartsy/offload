@@ -12,7 +12,7 @@
         <a href={item.href}>{item.label}</a>
       {/each}
     </div>
-    <a class="go" href="#connect">Get Offload</a>
+    <a class="go" href="#download">Download</a>
   </nav>
 </div>
 

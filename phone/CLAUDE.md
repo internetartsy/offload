@@ -12,7 +12,7 @@ protocol in `PROTOCOL.md`. Skill: `offload-phone`
 | Receiver (`receiver/`) | Set up | `sh install.sh` |
 | | Run | `./venv/bin/python desktop.py` (QR window) or `./venv/bin/python app.py` |
 | | Test | `./venv/bin/python -m pytest tests -q` |
-| | Package | `./packaging/build.sh` → `dist/Offload Receiver.app` |
+| | Package | `./packaging/build.sh` (macOS / Ubuntu) or `packaging\build.bat` (Windows); archive next to the app |
 | iPhone library (`ios/OsmoRelayUploader/`) | Test | `swift test` |
 | iPhone app (`ios/OsmoRelayApp/`) | Project | `xcodegen` (generated `OsmoRelay.xcodeproj` is not committed) |
 | | Test | `xcodebuild -project OsmoRelay.xcodeproj -scheme OsmoRelay -destination 'platform=iOS Simulator,name=iPhone 16e' test` |

@@ -9,7 +9,7 @@
     <h1>Your clips, off the camera.<br />No cable, no cloud.</h1>
     <p class="sub">Offload pairs with your Osmo, joins its Wi-Fi and copies new footage straight to your computer, sorted the moment it lands.</p>
     <div class="cta">
-      <Button href="#connect">Set up in 2 minutes</Button>
+      <Button href="#download">Download</Button>
       <span class="aside">No camera handy? <a href="#how">See how it works</a></span>
     </div>
     <div class="shot"><TransferMock /></div>

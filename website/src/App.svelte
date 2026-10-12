@@ -5,6 +5,7 @@
   import Ways from "./lib/components/Ways.svelte";
   import Steps from "./lib/components/Steps.svelte";
   import Features from "./lib/components/Features.svelte";
+  import Download from "./lib/components/Download.svelte";
   import Platforms from "./lib/components/Platforms.svelte";
   import Connect from "./lib/components/Connect.svelte";
   import FolderTree from "./lib/components/FolderTree.svelte";
@@ -22,6 +23,7 @@
   <Ways />
   <Steps />
   <Features />
+  <Download />
   <Platforms />
   <Connect />
   <FolderTree />

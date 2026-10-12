@@ -136,18 +136,23 @@ def run(preferred_port: int | None = None) -> int:
         thread.join()
         return 0
 
-    window = webview.create_window(
-        WINDOW_TITLE,
-        launch.url,
-        width=1180,
-        height=800,
-        min_size=(900, 600),
-        background_color="#0b0d10",
-        text_select=True,
-    )
-    install_folder_chooser(window, webview)
-    # Closing the window ends the process, which stops the daemon thread.
-    webview.start()
+    try:
+        window = webview.create_window(
+            WINDOW_TITLE,
+            launch.url,
+            width=1180,
+            height=800,
+            min_size=(900, 600),
+            background_color="#0b0d10",
+            text_select=True,
+        )
+        install_folder_chooser(window, webview)
+        # Closing the window ends the process, which stops the daemon thread.
+        webview.start()
+    except Exception as exc:  # no GUI backend (e.g. Ubuntu without GTK WebKit)
+        announce(f"No native window available ({exc}) — opening your browser instead.")
+        webbrowser.open(launch.url)
+        thread.join()
     return 0
 
 

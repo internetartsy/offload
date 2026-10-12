@@ -180,7 +180,7 @@ def test_wifi_join_macos_reports_failure_despite_exit_zero():
 
 def test_wifi_join_unsupported_platform_falls_back_to_manual(monkeypatch):
     monkeypatch.setattr(wifi, "camera_reachable", lambda *_a, **_k: False)
-    assert wifi.join_and_wait("x", "y", "192.0.2.1", platform="win32", sleep=lambda _s: None) is False
+    assert wifi.join_and_wait("x", "y", "192.0.2.1", platform="plan9", sleep=lambda _s: None) is False
 
 
 @pytest.mark.parametrize("name", ["op4_45", "oa4_45", "nano_45", "op3_29", "xtra_13"])
@@ -213,3 +213,30 @@ def test_resolution_labels(resolution, label):
 def test_quality_category(resolution, fps, ext, expected):
     f = manifest.MediaFile(path="DCIM/DJI_001/DJI_X", ext=ext, resolution=resolution, fps=fps)
     assert f.category == expected
+
+
+def test_wifi_join_windows_adds_a_profile_then_connects():
+    calls, seen_files = [], []
+
+    def run(cmd):
+        calls.append(cmd)
+        if cmd[:4] == ["netsh", "wlan", "add", "profile"]:
+            path = cmd[4].split("=", 1)[1]
+            seen_files.append(path)
+            profile = Path(path).read_text()
+            assert "<name>Osmo &amp; Co</name>" in profile, "SSID is XML-escaped"
+            assert "<keyMaterial>p&lt;w</keyMaterial>" in profile
+            assert "WPA2PSK" in profile and "AES" in profile
+        return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
+
+    wifi.join("Osmo & Co", "p<w", run=run, platform="win32")
+    assert calls[1] == ["netsh", "wlan", "connect", "name=Osmo & Co", "ssid=Osmo & Co"]
+    assert not Path(seen_files[0]).exists(), "the profile file holding the key is deleted"
+
+
+def test_wifi_join_windows_reports_a_refused_profile():
+    def run(cmd):
+        return subprocess.CompletedProcess(cmd, 1, stdout="The parameter is incorrect.", stderr="")
+
+    with pytest.raises(wifi.JoinError, match="parameter is incorrect"):
+        wifi.join("OsmoPocket4P-6E55", "pw", run=run, platform="win32")

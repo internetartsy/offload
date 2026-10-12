@@ -47,7 +47,9 @@ cd desktop && sh install.sh && ./venv/bin/python desktop.py            # V1
 cd phone/receiver && sh install.sh && ./venv/bin/python desktop.py     # V2 receiver
 ```
 
-Each folder's README covers building, testing and the details. For Claude
+Each folder's README covers building, testing and the details. Packaged
+apps for all three systems come from `.github/workflows/build.yml`
+(macOS `.app`, Windows `.exe`, Ubuntu folder + menu launcher, each zipped). For Claude
 Code, each version has a `CLAUDE.md` and a skill under `.claude/skills/`.
 
 ## Licence

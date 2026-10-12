@@ -1,0 +1,97 @@
+# Builds both Offload apps on macOS, Windows and Ubuntu, as installers:
+#   macOS    <App>.dmg              drag to Applications
+#   Windows  <App>-Setup.exe        setup wizard (+ <App>-windows.zip)
+#   Ubuntu   <id>_<version>_amd64.deb   (+ <App>-linux-x86_64.tar.gz)
+# Each job runs the app's own build script (tests first, then PyInstaller).
+# Pushing a tag like v1.0.0 also publishes every installer as a GitHub
+# Release, which gives the website stable download links.
+name: build
+
+on:
+  push:
+    branches: [main, "release/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.app }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-2022, ubuntu-24.04]
+        app: [desktop, receiver]
+        include:
+          - app: desktop
+            dir: desktop
+            name: Offload
+          - app: receiver
+            dir: phone/receiver
+            name: Offload Receiver
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v4
+        if: matrix.app == 'desktop'
+        with:
+          node-version: "24"
+
+      - name: Ubuntu system libraries (native window, Bluetooth, packaging)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgirepository-2.0-dev libcairo2-dev pkg-config \
+            gir1.2-webkit2-4.1 bluez dpkg-dev
+
+      - name: Inno Setup (Windows installer)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Build (macOS / Ubuntu)
+        if: runner.os != 'Windows'
+        run: ./packaging/build.sh release
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: packaging\build.bat release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}-${{ runner.os }}
+          path: |
+            ${{ matrix.dir }}/dist/*.dmg
+            ${{ matrix.dir }}/dist/*-Setup.exe
+            ${{ matrix.dir }}/dist/*.deb
+            ${{ matrix.dir }}/dist/*.zip
+            ${{ matrix.dir }}/dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: publish installers
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: installers/*
+          generate_release_notes: true

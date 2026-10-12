@@ -62,7 +62,7 @@ if sys.platform == "darwin":
             "CFBundleName": "Offload Receiver",
             "CFBundleDisplayName": "Offload Receiver",
             "NSHighResolutionCapable": True,
-            "LSMinimumSystemVersion": "10.14",
+            "LSMinimumSystemVersion": "11.0",
             # Phones on the same Wi-Fi connect to this Mac; macOS asks first.
             "NSLocalNetworkUsageDescription": (
                 "Offload Receiver accepts clips sent from your phone on this Wi-Fi network."

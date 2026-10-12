@@ -107,7 +107,7 @@ if sys.platform == "darwin":
             "CFBundleName": "Offload",
             "CFBundleDisplayName": "Offload",
             "NSHighResolutionCapable": True,
-            "LSMinimumSystemVersion": "10.14",
+            "LSMinimumSystemVersion": "11.0",
             # Needed so the window can reach the network while the user is
             # on the camera's Wi-Fi, and to keep working without focus.
             "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},

@@ -1,9 +1,9 @@
 """Put this computer on the camera's own Wi-Fi network, and tell when it is there.
 
-macOS uses ``networksetup``, Linux ``nmcli``. Anywhere the join cannot be
-automated (Windows, or a refusal), the caller shows the network name and
-password and waits for :func:`camera_reachable` — joining by hand from the
-Wi-Fi menu works just as well.
+macOS uses ``networksetup``, Linux ``nmcli``, Windows ``netsh wlan``. When
+the join is refused, the caller shows the network name and password and waits
+for :func:`camera_reachable`: joining by hand from the Wi-Fi menu works just
+as well.
 """
 
 from __future__ import annotations
@@ -19,7 +19,50 @@ Runner = Callable[[list[str]], subprocess.CompletedProcess]
 
 
 def _run(cmd: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=45)
+    # On Windows a GUI app would flash a console window for every command.
+    flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=45, creationflags=flags)
+
+
+def windows_profile(ssid: str, password: str) -> str:
+    """A WLAN profile for ``netsh wlan add profile``: WPA2-Personal, AES, connect manually."""
+    from xml.sax.saxutils import escape
+
+    name = escape(ssid)
+    return f"""<?xml version="1.0"?>
+<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
+  <name>{name}</name>
+  <SSIDConfig><SSID><name>{name}</name></SSID></SSIDConfig>
+  <connectionType>ESS</connectionType>
+  <connectionMode>manual</connectionMode>
+  <MSM><security>
+    <authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption>
+    <sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>{escape(password)}</keyMaterial></sharedKey>
+  </security></MSM>
+</WLANProfile>
+"""
+
+
+def _join_windows(ssid: str, password: str, run: Runner) -> None:
+    """Add a profile for the camera's network, then connect to it with netsh."""
+    import os
+    import tempfile
+
+    fd, path = tempfile.mkstemp(suffix=".xml", prefix="offload-wlan-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(windows_profile(ssid, password))
+        added = run(["netsh", "wlan", "add", "profile", f"filename={path}", "user=current"])
+    finally:
+        try:
+            os.unlink(path)  # the file holds the camera's Wi-Fi key; never leave it behind
+        except OSError:
+            pass
+    if added.returncode != 0:
+        raise JoinError((added.stdout or added.stderr).strip() or "Windows refused the camera's network profile.")
+    result = run(["netsh", "wlan", "connect", f"name={ssid}", f"ssid={ssid}"])
+    if result.returncode != 0:
+        raise JoinError((result.stdout or result.stderr).strip() or "Windows could not join the camera's network.")
 
 
 def wifi_interface(run: Runner = _run) -> str | None:
@@ -65,6 +108,9 @@ def join(ssid: str, password: str, run: Runner = _run, platform: str = sys.platf
         result = run(["nmcli", "device", "wifi", "connect", ssid, "password", password])
         if result.returncode != 0:
             raise JoinError((result.stderr or result.stdout).strip() or "nmcli could not join.")
+        return
+    if platform == "win32":
+        _join_windows(ssid, password, run)
         return
     raise JoinError("Automatic Wi-Fi join is not available on this system.")
 
