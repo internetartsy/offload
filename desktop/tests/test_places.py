@@ -109,3 +109,14 @@ def test_sorting_is_on_by_default_and_remembered(client):
     assert client.get("/api/settings").get_json()["sort_by_quality"] is True
     assert client.post("/api/settings/sorting", json={"enabled": False}).get_json()["sort_by_quality"] is False
     assert client.get("/api/settings").get_json()["sort_by_quality"] is False
+
+
+def test_reveal_never_opens_a_real_window_in_tests(tmp_path, monkeypatch):
+    """Regression: reveal() once bound the real subprocess.run as a default
+    argument, so the test stub missed it and Finder opened on every run."""
+    calls = []
+    monkeypatch.setattr(places.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    root = tmp_path / "footage"
+    root.mkdir()
+    reveal(root, [root])  # no run= given: must still go through the stub
+    assert calls and calls[0][0] in ("open", "explorer", "xdg-open")

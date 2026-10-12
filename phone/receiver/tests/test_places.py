@@ -90,3 +90,14 @@ def test_phone_upload_stays_in_inbox_if_the_save_folder_is_unusable(client, tmp_
     rec = client.post("/api/upload", data={"file": (__import__("io").BytesIO(b"keep"), "clip.mp4")},
                       content_type="multipart/form-data").get_json()
     assert Path(rec["path"]).read_bytes() == b"keep", "the upload is never lost"
+
+
+def test_reveal_never_opens_a_real_window_in_tests(tmp_path, monkeypatch):
+    """Regression: reveal() once bound the real subprocess.run as a default
+    argument, so the test stub missed it and Finder opened on every run."""
+    calls = []
+    monkeypatch.setattr(places.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    root = tmp_path / "footage"
+    root.mkdir()
+    reveal(root, [root])  # no run= given: must still go through the stub
+    assert calls and calls[0][0] in ("open", "explorer", "xdg-open")

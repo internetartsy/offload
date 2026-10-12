@@ -148,7 +148,7 @@ def _applescript_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def reveal(path: Path, allowed_roots: list[Path], run=subprocess.run) -> None:
+def reveal(path: Path, allowed_roots: list[Path], run=None) -> None:
     """Show a file (selected) or folder in Finder / Explorer / the file manager.
 
     Only paths inside a known save folder are accepted: the request comes over
@@ -166,4 +166,7 @@ def reveal(path: Path, allowed_roots: list[Path], run=subprocess.run) -> None:
         cmd = ["explorer", f"/select,{target}"] if target.is_file() else ["explorer", str(target)]
     else:
         cmd = ["xdg-open", str(target if target.is_dir() else target.parent)]
-    run(cmd, check=False)
+    # Looked up at call time, never bound as a default: a default argument
+    # captured the real subprocess.run once, so tests that stub it still
+    # opened Finder windows on every run.
+    (run or subprocess.run)(cmd, check=False)
