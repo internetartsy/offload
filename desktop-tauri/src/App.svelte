@@ -1,77 +1,115 @@
 <script>
-  // Step 1 shell: the Offload look on Tauri + Svelte + shadcn-svelte.
-  // Screens (camera list, save dialog, file chooser, transfer) come in step 2.
-  import { ModeWatcher, toggleMode, mode } from "mode-watcher";
+  // Offload's screens. Talks to the engine only through $lib/native.js
+  // (the pretend camera in step 2; Rust from step 4).
+  import { ModeWatcher } from "mode-watcher";
   import { toast } from "svelte-sonner";
-  import Bluetooth from "@lucide/svelte/icons/bluetooth";
-  import Moon from "@lucide/svelte/icons/moon";
-  import Sun from "@lucide/svelte/icons/sun";
-  import Settings from "@lucide/svelte/icons/settings";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
-  import * as Tabs from "$lib/components/ui/tabs/index.js";
-  import { appVersion } from "$lib/native.js";
+  import { api, appVersion } from "$lib/native.js";
+  import AppHeader from "$lib/components/offload/AppHeader.svelte";
+  import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
+  import OffloadView from "$lib/components/offload/OffloadView.svelte";
+  import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
+  import PhonePanel from "$lib/components/offload/PhonePanel.svelte";
+
+  const TERMINAL = new Set(["done", "error", "cancelled"]);
 
   let version = $state("");
+  let capabilities = $state(null);
+  let offload = $state({ phase: "idle" });
+  let dismissed = $state(false);
+  let leaving = $state(false);
+  let cancelling = $state(false);
+  let asking = $state(null); // the camera whose save folder is being chosen
+  let phoneEnabled = $state(false);
+
   appVersion().then((v) => (version = v));
+  api.capabilities().then((c) => (capabilities = c)).catch(() => (capabilities = { bluetooth: false }));
+  api.phone().then((p) => (phoneEnabled = Boolean(p.enabled))).catch(() => {});
+
+  async function poll() {
+    try {
+      offload = await api.offload();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
+  poll();
+
+  // Poll while a job runs; stop once it reaches done / error / cancelled.
+  $effect(() => {
+    const running = offload.phase !== "idle" && !TERMINAL.has(offload.phase);
+    if (!running) return;
+    const t = setTimeout(poll, 400);
+    return () => clearTimeout(t);
+  });
+
+  const busy = $derived(offload.phase !== "idle" && !TERMINAL.has(offload.phase));
+  const showOffload = $derived(offload.phase !== "idle" && !leaving && !(dismissed && TERMINAL.has(offload.phase)));
+
+  async function start(cam) {
+    dismissed = false;
+    leaving = false;
+    asking = null;
+    try {
+      offload = await api.start({ id: cam.id, name: cam.name, model: cam.model });
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
+
+  async function cancel() {
+    cancelling = true;
+    try {
+      await api.cancel();
+      await poll();
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      cancelling = false;
+    }
+  }
+
+  // Back from a connect step: show the camera list at once; the job winds down behind it.
+  async function back() {
+    leaving = true;
+    try {
+      await api.cancel();
+    } catch {
+      /* already finished */
+    }
+    poll();
+  }
+
+  async function changePhone(enabled) {
+    const p = await api.setPhone(enabled);
+    phoneEnabled = Boolean(p.enabled);
+  }
 </script>
 
 <ModeWatcher />
 <Toaster position="bottom-center" />
 
 <div class="relative flex min-h-full flex-col">
-  <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[560px]" aria-hidden="true"></div>
+  <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px]" aria-hidden="true"></div>
+  <AppHeader {phoneEnabled} onPhoneChange={changePhone} {busy} {version} />
 
-  <!-- The window's own title bar is hidden; this pill is the drag area. -->
-  <header class="sticky top-3 z-20 px-4" data-tauri-drag-region>
-    <div
-      class="mx-auto flex h-14 max-w-3xl items-center gap-2 rounded-[18px] bg-white/90 px-3 shadow-[0_1px_0_rgb(0_0_0/0.06),0_12px_32px_-14px_rgb(0_0_0/0.3)] backdrop-blur dark:bg-neutral-900/90"
-      data-tauri-drag-region
-    >
-      <div class="flex items-center gap-2.5 pl-1" data-tauri-drag-region>
-        <span class="relative size-7 rounded-lg bg-primary" aria-hidden="true">
-          <span class="absolute right-1.5 top-1.5 size-2 rounded-full bg-rec"></span>
-        </span>
-        <span class="text-[16px] font-semibold tracking-tight">Offload</span>
-        <Badge variant="secondary" class="border-border">Tauri preview</Badge>
-      </div>
-      <div class="flex-1" data-tauri-drag-region></div>
-      <Button variant="ghost" size="icon" aria-label="Settings"><Settings /></Button>
-      <Button variant="ghost" size="icon" aria-label="Toggle dark mode" onclick={toggleMode}>
-        {#if mode.current === "dark"}<Sun />{:else}<Moon />{/if}
-      </Button>
-    </div>
-  </header>
-
-  <main class="relative mx-auto w-full max-w-3xl flex-1 px-4 py-12 text-center">
-    <h1 class="text-[44px] font-semibold leading-[1.05] tracking-[-0.03em] text-white">Bring your footage home</h1>
-    <p class="mx-auto mt-4 max-w-md text-[16px] text-white/85">
-      Switch on your camera and keep it close. Clips copy straight to this computer over the camera's own Wi-Fi.
-    </p>
-    <div class="mt-8 flex justify-center">
-      <Button size="lg" variant="secondary" onclick={() => toast("The camera search arrives in step 4.")}>
-        <Bluetooth /> Find my camera
-      </Button>
-    </div>
-
-    <div class="mx-auto mt-14 max-w-md rounded-xl bg-card p-5 text-left">
-      <Tabs.Root value="camera">
-        <Tabs.List class="w-full">
-          <Tabs.Trigger value="camera">From the camera</Tabs.Trigger>
-          <Tabs.Trigger value="phone">From your phone</Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="camera" class="pt-3 text-[13.5px] text-muted-foreground">
-          Bluetooth pairs, the computer joins the camera's Wi-Fi, and new clips copy at full quality.
-        </Tabs.Content>
-        <Tabs.Content value="phone" class="pt-3 text-[13.5px] text-muted-foreground">
-          Beta: scan a QR code with your phone and send clips over the same Wi-Fi.
-        </Tabs.Content>
-      </Tabs.Root>
-    </div>
+  <main class="relative mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12">
+    {#if showOffload}
+      <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
+    {:else}
+      {#if leaving && busy}
+        <div class="mb-4 text-center text-[13px] text-white/85" role="status">Stopping the last connection…</div>
+      {/if}
+      <CameraPicker {capabilities} onConnect={(cam) => (asking = cam)} {busy} />
+      {#if phoneEnabled}<div class="mt-6"><PhonePanel /></div>{/if}
+    {/if}
   </main>
 
+  {#if asking}
+    <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => (asking = null)} />
+  {/if}
+
   <footer class="relative mx-auto w-full max-w-3xl px-4 pb-6 text-[12px] text-muted-foreground">
-    Offload {version || "…"} · Tauri + Svelte preview. Files are only read from the camera, never changed or deleted.
+    Files are only read from the camera, never changed or deleted. · Offload {version || "…"}
   </footer>
 </div>

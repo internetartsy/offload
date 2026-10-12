@@ -11,6 +11,11 @@
 				outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
 				ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
 				link: "text-primary underline-offset-4 hover:underline",
+				// Offload tones (status chips in the camera list, file rows and settings)
+				success: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
+				warning: "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300",
+				info: "bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300",
+				muted: "bg-muted text-muted-foreground",
 			},
 		},
 		defaultVariants: {

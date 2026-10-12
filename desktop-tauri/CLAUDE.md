@@ -9,8 +9,8 @@ the shipping version until this one matches it on a real camera.
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Tauri 2 + Svelte 5 + Tailwind + shadcn-svelte, Offload red tokens and Geist | done |
-| 2 | Screens as components with a stand-in camera (picker, save dialog, file chooser, transfer, settings) | next |
-| 3 | Protocol in Rust (DUML, manifest, models), checked against `../desktop/tests/fixtures/osmosis/*.golden.txt` | |
+| 2 | Screens as components with a stand-in camera (picker, save dialog, file chooser, transfer, settings, phone beta), storage summary, pause/resume | done |
+| 3 | Protocol in Rust (DUML, manifest, models), checked against `../desktop/tests/fixtures/osmosis/*.golden.txt` | next |
 | 4 | btleplug pairing, Wi-Fi join, datalink, resumable downloads, the transfer job; live test | |
 
 ## Commands (run from `desktop-tauri/`)
@@ -31,11 +31,27 @@ the shipping version until this one matches it on a real camera.
 - `src/lib/components/ui/` — shadcn-svelte components, copied in and owned
   here. Restyle them for Offload (the button is already a pill with the red
   glow); add more with `npx shadcn-svelte@1.7.0 add <name> --no-deps`.
-- `src/lib/native.js` — the only file that calls Rust (`invoke`). Every call
-  has a browser fallback so screens can be designed without the shell.
+- `src/lib/native.js` — the only file the screens use to reach the engine.
+  Same calls as the Python app's `api.js`, plus `pause`/`resume` and
+  `freeSpace`. Camera, settings and phone calls go to the pretend camera
+  (`src/lib/mock/camera.js`) until step 4; the version, free space, folder
+  picker and Show in Finder are already real in the app.
+- `src/lib/mock/camera.js` — the pretend camera: same phases and snapshot
+  shape as `desktop/camera/offload.py`. A scan finds an Osmo Pocket 4 Pro
+  (happy path), a GoPro that never answers (error screen) and an Osmo 360
+  (not supported). Its file list is generated, not captured.
+- `src/lib/components/offload/` — the screens: AppHeader + SettingsMenu,
+  CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
+  StorageSummary, PhonePanel (QR drawn in the app with `qrcode`).
 - `src-tauri/src/lib.rs` — Tauri commands. `Info.plist` carries the macOS
   Bluetooth and Local Network texts; without the Bluetooth one macOS kills
   the app on its first scan.
+
+## Contract the Rust engine must meet (step 4)
+
+The screens rely on two things the Python engine does not have yet: a job-wide
+`paused` flag in the snapshot with `pause()`/`resume()`, and the snapshot's
+`files[].slow_motion`. Everything else matches `Offload.snapshot()`.
 
 ## Rules
 
