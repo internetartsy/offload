@@ -29,7 +29,7 @@
     padding: 6px 14px; border-radius: 999px;
   }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); }
-  h1 { font-size: clamp(38px, 6.2vw, 68px); font-weight: 700; color: var(--hero-ink); text-shadow: 0 2px 30px rgb(0 60 120 / 0.18); }
+  h1 { font-size: clamp(38px, 6.2vw, 68px); font-weight: 700; color: var(--hero-ink); text-shadow: 0 2px 30px rgb(120 20 10 / 0.2); }
   .sub { color: var(--hero-sub); font-size: 18px; max-width: 50ch; }
   .cta { display: grid; justify-items: center; gap: 0; margin-top: 8px; }
   .aside {

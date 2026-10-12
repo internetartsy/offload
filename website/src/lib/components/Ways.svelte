@@ -6,9 +6,9 @@
 <section class="section" id="ways">
   <div class="wrap">
     <SectionHead
-      eyebrow="Two apps, one job"
+      eyebrow="One app, two ways in"
       title="Straight from the camera, or through your phone"
-      lead="Use whichever matches where your clips are right now. They're separate apps, so you only install what you need."
+      lead="Use whichever matches where your clips are right now. Both are in Offload; the phone route is a beta you switch on in Settings."
     />
     <div class="grid">
       {#each ways as way}

@@ -1,18 +1,35 @@
 #!/bin/sh
-# Shared code is copied, not imported: V1 and V2 stay fully independent.
+# Shared code is copied, not imported: each folder builds on its own.
 # These copies must stay byte-identical. Run after editing any of them.
 #
 #   sh tools/check-shared.sh
 set -u
 cd "$(dirname "$0")/.."
 
-SHARED="desktop.py places.py limits.py install.sh install.bat templates/locked.html"
+# "desktop path|phone/receiver path". Offload carries V2's receiver as a beta
+# (desktop/receiver.py is phone/receiver/app.py under another name).
+PAIRS="
+desktop.py|desktop.py
+places.py|places.py
+limits.py|limits.py
+install.sh|install.sh
+install.bat|install.bat
+templates/locked.html|templates/locked.html
+receiver.py|app.py
+tls.py|tls.py
+templates/dashboard.html|templates/dashboard.html
+templates/send.html|templates/send.html
+packaging/make-dmg.sh|packaging/make-dmg.sh
+packaging/make-deb.sh|packaging/make-deb.sh
+"
 status=0
-for f in $SHARED; do
-    if cmp -s "desktop/$f" "phone/receiver/$f"; then
-        echo "  same     $f"
+for pair in $PAIRS; do
+    a="desktop/${pair%%|*}"
+    b="phone/receiver/${pair##*|}"
+    if cmp -s "$a" "$b"; then
+        echo "  same     $a"
     else
-        echo "  DIFFERS  $f   (desktop/$f vs phone/receiver/$f: edit both, identically)"
+        echo "  DIFFERS  $a vs $b  (edit both, identically)"
         status=1
     fi
 done

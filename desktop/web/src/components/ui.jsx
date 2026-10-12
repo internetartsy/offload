@@ -6,24 +6,24 @@ export function cx(...parts) {
 
 const buttonVariants = {
   primary:
-    "bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200",
+    "bg-neutral-900 text-white shadow-[0_10px_24px_-8px_rgb(240_68_58/0.45)] hover:-translate-y-px hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200",
   secondary:
-    "border border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800",
+    "border border-neutral-200 bg-white text-neutral-900 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:border-neutral-600",
   ghost: "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100",
   danger: "border border-red-200 bg-white text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:bg-transparent dark:text-red-400 dark:hover:bg-red-950/40",
 };
 
 const buttonSizes = {
-  sm: "h-8 px-3 text-[13px] gap-1.5",
-  md: "h-9 px-3.5 text-sm gap-2",
-  lg: "h-11 px-5 text-[15px] gap-2",
+  sm: "h-8 px-3.5 text-[13px] gap-1.5",
+  md: "h-10 px-4 text-sm gap-2",
+  lg: "h-12 px-6 text-[15px] gap-2",
 };
 
 export function Button({ variant = "primary", size = "md", loading = false, className, children, ...props }) {
   return (
     <button
       className={cx(
-        "relative inline-flex select-none items-center justify-center rounded-lg font-medium transition-colors",
+        "relative inline-flex select-none items-center justify-center rounded-full font-semibold transition",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950",
         "disabled:pointer-events-none disabled:opacity-50",
         buttonVariants[variant],
@@ -79,7 +79,7 @@ export function Card({ className, children, ...props }) {
   return (
     <div
       className={cx(
-        "rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-neutral-800 dark:bg-neutral-900",
+        "rounded-[22px] bg-neutral-100 dark:bg-neutral-900",
         className,
       )}
       {...props}

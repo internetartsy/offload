@@ -49,6 +49,9 @@ ALL_API_ROUTES = [
     ("POST", "/api/settings/destination/choose"),
     ("POST", "/api/reveal"),
     ("POST", "/api/shutdown"),
+    ("GET", "/api/beta/phone"),
+    ("POST", "/api/beta/phone"),
+    ("GET", "/api/beta/phone/qr.png"),
 ]
 
 ALL_PAGES = [

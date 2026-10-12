@@ -1,7 +1,9 @@
 # Offload — guide for Claude
 
-Two independent versions in one repository. Work inside one at a time; read
-that folder's `CLAUDE.md` first.
+One app, Offload, built from `desktop/`. V2's phone receiver runs inside it
+as a hidden beta (Settings → Receive from phone, `desktop/phone_beta.py`), from
+identical copies of `phone/receiver` files. Work inside one folder at a time;
+read that folder's `CLAUDE.md` first.
 
 | Version | Folder | Read |
 | --- | --- | --- |
@@ -12,7 +14,9 @@ that folder's `CLAUDE.md` first.
 
 1. **Shared code is copied, not imported.** `desktop.py`, `places.py`,
    `limits.py`, `install.sh`, `install.bat`, `templates/locked.html` exist in
-   `desktop/` and `phone/receiver/` as identical copies. Edit both the same way
+   `desktop/` and `phone/receiver/` as identical copies, and so do the beta's
+   `desktop/receiver.py` (= `phone/receiver/app.py`), `tls.py`,
+   `templates/dashboard.html` and `templates/send.html`. Edit both the same way
    in the same change, then run `sh tools/check-shared.sh` (must print `same`
    for every file). Never let one copy drift.
 2. **Never import across versions.** `desktop/` must not import from `phone/`

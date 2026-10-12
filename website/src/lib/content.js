@@ -28,7 +28,7 @@ export const problem =
 export const ways = [
   {
     route: ["Camera", "Computer"],
-    name: "Offload Desktop",
+    name: "From the camera",
     points: [
       "No phone and no cable. The computer talks to the camera directly.",
       "Asks where to save before every transfer, with recent folders one click away.",
@@ -39,12 +39,12 @@ export const ways = [
   },
   {
     route: ["Camera", "Phone", "Computer"],
-    name: "Offload Phone",
+    name: "From your phone · beta",
     points: [
-      "iPhone and Android apps send clips to Offload Receiver on your computer.",
-      "Scan the QR code on the computer once; the phone remembers it.",
+      "Same app: switch on Settings → Receive from phone in Offload.",
+      "Scan the QR code with the phone once; it remembers the computer.",
       "Full quality, original format, resumes after a dropped connection.",
-      "No app? Any phone browser can send from the receiver's page.",
+      "No phone app? Any phone browser can send from the link under the QR code.",
     ],
     when: "The clips are already on your phone, or your camera isn't supported directly.",
   },
@@ -70,7 +70,7 @@ export const platforms = {
   columns: ["macOS", "Windows 10 / 11", "Ubuntu"],
   rows: [
     {
-      label: "Offload Desktop",
+      label: "Offload",
       sub: "camera → computer",
       cells: [
         { status: "yes", text: "Live-tested with an Osmo Pocket 4 Pro. Joins the camera's Wi-Fi automatically." },
@@ -79,17 +79,17 @@ export const platforms = {
       ],
     },
     {
-      label: "Offload Receiver",
-      sub: "phone → computer",
+      label: "Receive from phone",
+      sub: "beta, inside Offload",
       cells: [
-        { status: "yes", text: "Native window with a pairing QR code." },
-        { status: "yes", text: "Native window through WebView2, built into Windows 10 / 11." },
-        { status: "yes", text: "Native window with GTK WebKit, or your browser." },
+        { status: "part", text: "Settings → Receive from phone shows a pairing QR code." },
+        { status: "part", text: "Same switch. Windows Firewall asks once; allow private networks." },
+        { status: "part", text: "Same switch. If ufw is on, allow the port it shows (8788)." },
       ],
     },
     {
       label: "Bluetooth",
-      sub: "Offload Desktop only",
+      sub: "camera only",
       cells: [
         { text: "macOS asks once. Works in the packaged app." },
         { text: "Settings → Bluetooth & devices → on." },
@@ -97,7 +97,7 @@ export const platforms = {
       ],
     },
   ],
-  note: "“Runs, untested” means the code paths exist and the automated tests pass, but nobody has copied from a real camera on that system yet. Phones: iPhone app on iOS 16+, Android app on Android 8+.",
+  note: "“Runs, untested” means the code paths exist and the automated tests pass, but nobody has copied from a real camera on that system yet. Receiving from a phone is a beta in internal testing; it's off until you switch it on. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
 };
 
 export const connect = [
@@ -116,7 +116,7 @@ export const connect = [
     phone: {
       title: "Phone → Mac",
       steps: [
-        { text: "Build and open the receiver.", cmd: 'cd offload/phone/receiver && ./packaging/build.sh && open "dist/Offload Receiver.app"' },
+        { text: "In Offload, open Settings (the gear) and switch on Receive from phone. It's a beta." },
         { text: "Put the phone and the Mac on the same Wi-Fi, or on the phone's hotspot." },
         { text: "Scan the QR code with the Offload app, or open the link under it in the phone's browser." },
         { text: "Pick clips from Photos or Files. They land in ~/Movies/Offload." },
@@ -138,8 +138,8 @@ export const connect = [
     phone: {
       title: "Phone → Windows PC",
       steps: [
-        { text: "Build the receiver.", cmd: "cd offload\\phone\\receiver && packaging\\build.bat" },
-        { text: "Open it. If Windows Firewall asks, allow it on private networks so the phone can reach it.", cmd: "\"dist\\Offload Receiver\\Offload Receiver.exe\"" },
+        { text: "In Offload, open Settings (the gear) and switch on Receive from phone. It's a beta." },
+        { text: "If Windows Firewall asks, allow Offload on private networks so the phone can reach it." },
         { text: "Scan the QR code with the phone app, or open the link in the phone's browser." },
       ],
     },
@@ -159,8 +159,8 @@ export const connect = [
     phone: {
       title: "Phone → Ubuntu",
       steps: [
-        { text: "Build the receiver and add it to the Applications menu.", cmd: "cd offload/phone/receiver && ./packaging/build.sh && sh packaging/linux-launcher.sh" },
-        { text: "Open it. If ufw is on, allow the port it shows (8787 by default).", cmd: "\"./dist/Offload Receiver/Offload Receiver\"" },
+        { text: "In Offload, open Settings (the gear) and switch on Receive from phone. It's a beta." },
+        { text: "If ufw is on, allow the port it shows (8788 by default).", cmd: "sudo ufw allow 8788/tcp" },
         { text: "Scan the QR code with the phone app, or open the link in the phone's browser." },
       ],
     },
@@ -196,7 +196,7 @@ export const faq = [
 export const footer = {
   columns: [
     { title: "Product", links: [{ label: "How it works", href: "#how" }, { label: "Platforms", href: "#platforms" }, { label: "Connect", href: "#connect" }] },
-    { title: "Versions", links: [{ label: "Offload Desktop", href: "#ways" }, { label: "Offload Phone", href: "#ways" }, { label: "Cameras", href: "#cameras" }] },
+    { title: "Ways in", links: [{ label: "From the camera", href: "#ways" }, { label: "From your phone (beta)", href: "#ways" }, { label: "Cameras", href: "#cameras" }] },
     { title: "Help", links: [{ label: "FAQ", href: "#faq" }, { label: "Where files go", href: "#files" }] },
   ],
   legal: "DJI, Osmo and Mimo are trademarks of SZ DJI Technology. Offload is not affiliated with DJI. MIT licence; camera protocol from the open-source Osmosis project (MIT).",
@@ -215,8 +215,7 @@ export const downloads = {
       req: "macOS 11 or later · Apple silicon (M1 and newer)",
       how: "Open the .dmg and drag the app into Applications.",
       files: [
-        { app: "Offload", file: "Offload.dmg", note: "Camera → Mac" },
-        { app: "Offload Receiver", file: "Offload-Receiver.dmg", note: "Phone → Mac" },
+        { app: "Offload", file: "Offload.dmg", note: "Camera, plus phone beta" },
       ],
     },
     {
@@ -225,8 +224,7 @@ export const downloads = {
       req: "Windows 10 or 11 · 64-bit",
       how: "Run the setup and follow the wizard. It adds Start-menu and desktop shortcuts and an uninstaller.",
       files: [
-        { app: "Offload", file: "Offload-Setup.exe", note: "Camera → PC" },
-        { app: "Offload Receiver", file: "Offload-Receiver-Setup.exe", note: "Phone → PC" },
+        { app: "Offload", file: "Offload-Setup.exe", note: "Camera, plus phone beta" },
       ],
     },
     {
@@ -235,8 +233,7 @@ export const downloads = {
       req: "Ubuntu 22.04 or later · 64-bit",
       how: "Double-click the .deb to install it in the App Center, or: sudo apt install ./offload_1.0.0_amd64.deb",
       files: [
-        { app: "Offload", file: "offload_1.0.0_amd64.deb", note: "Camera → PC" },
-        { app: "Offload Receiver", file: "offload-receiver_1.0.0_amd64.deb", note: "Phone → PC" },
+        { app: "Offload", file: "offload_1.0.0_amd64.deb", note: "Camera, plus phone beta" },
       ],
     },
   ],

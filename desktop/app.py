@@ -119,7 +119,7 @@ def client_key() -> str:
 def _policy_for(path: str) -> Budget:
     if path == "/api/camera/scan":
         return POLICIES.get("camera_scan", POLICIES["write"])
-    if path in ("/api/camera/offload", "/api/settings") and request.method == "GET":
+    if path in ("/api/camera/offload", "/api/settings", "/api/beta/phone") and request.method == "GET":
         return POLICIES["read"]  # the UI polls these once a second during a copy
     if path.startswith("/api/"):
         return POLICIES["write"]
@@ -432,6 +432,58 @@ def api_camera_offload_cancel():
     return jsonify({"cancelling": True})
 
 
+# --------------------------------------------------------------------------
+# beta: receive from phone (V2's receiver inside Offload, off by default)
+# --------------------------------------------------------------------------
+
+
+def _beta_phone_enabled() -> bool:
+    return bool(_places()._load().get("beta_phone", False))
+
+
+def _set_beta_phone(enabled: bool) -> None:
+    places = _places()
+    data = places._load()
+    data["beta_phone"] = bool(enabled)
+    places._save(data)
+
+
+@app.get("/api/beta/phone")
+@require_token
+def api_beta_phone():
+    import phone_beta
+
+    return jsonify({"enabled": _beta_phone_enabled(), **phone_beta.status()})
+
+
+@app.post("/api/beta/phone")
+@require_token
+def api_beta_phone_toggle():
+    """Turn phone receiving on (opens a port on the local network) or off."""
+    import phone_beta
+
+    enabled = bool((request.get_json(silent=True) or {}).get("enabled"))
+    try:
+        phone_beta.start() if enabled else phone_beta.stop()
+    except OSError as exc:
+        return jsonify({"error": f"Couldn't start phone receiving: {exc}"}), 503
+    _set_beta_phone(enabled)
+    return jsonify({"enabled": enabled, **phone_beta.status()})
+
+
+@app.get("/api/beta/phone/qr.png")
+@require_token
+def api_beta_phone_qr():
+    import phone_beta
+
+    if not phone_beta.running():
+        return jsonify({"error": "phone receiving is off"}), 409
+    resp = make_response(phone_beta.qr_png())
+    resp.headers["Content-Type"] = "image/png"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.post("/api/shutdown")
 @require_token
 def api_shutdown():
@@ -505,6 +557,13 @@ def server_kwargs() -> dict:
 def prepare() -> None:
     """Start-up housekeeping before serving (shared entry point for desktop.py)."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if _beta_phone_enabled():  # the beta switch was left on last time
+        import phone_beta
+
+        try:
+            phone_beta.start()
+        except OSError as exc:
+            print(f"  Phone receiving (beta) didn't start: {exc}", flush=True)
 
 
 def serve() -> None:

@@ -28,6 +28,9 @@ BLEAK_BACKENDS = [f"bleak.backends.{_PREFERRED}"] if _PREFERRED in _AVAILABLE el
 # Keep it on for releases, off for iteration.
 USE_UPX = os.environ.get("OSMORELAY_NO_UPX") != "1"
 
+# One version number for every installer (DMG, .deb, Setup.exe).
+VERSION = (pathlib.Path(SPECPATH).parent / "VERSION").read_text().strip()
+
 block_cipher = None
 
 a = Analysis(
@@ -55,6 +58,14 @@ a = Analysis(
         "camera.scanner",
         "camera.simulator",
         "camera.wifi",
+        # Phone beta (Settings → Receive from phone): V2's receiver, in-process.
+        "phone_beta",
+        "receiver",
+        "limits",
+        "qrcode",
+        "qrcode.image.pil",
+        "PIL.Image",
+        "PIL.PngImagePlugin",
     ],
     hookspath=[],
     hooksconfig={},
@@ -106,6 +117,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleName": "Offload",
             "CFBundleDisplayName": "Offload",
+            "CFBundleShortVersionString": VERSION,
+            "CFBundleVersion": VERSION,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
             # Needed so the window can reach the network while the user is

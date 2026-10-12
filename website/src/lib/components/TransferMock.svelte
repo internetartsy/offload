@@ -41,7 +41,7 @@
   .frame {
     padding: 14px; border-radius: 30px;
     background: color-mix(in srgb, var(--bg) 55%, transparent);
-    box-shadow: 0 30px 80px -30px rgb(0 40 90 / 0.45);
+    box-shadow: 0 30px 80px -30px rgb(120 20 10 / 0.45);
     max-width: 920px; margin: 0 auto;
   }
   .window { background: var(--bg); border-radius: 20px; overflow: hidden; border: 1px solid var(--line); text-align: left; }

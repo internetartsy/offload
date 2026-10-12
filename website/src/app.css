@@ -1,9 +1,9 @@
-/* Offload site tokens. Sky-to-white hero, soft grey cards, ink-black actions,
-   one red "recording" dot as the only accent. */
+/* Offload site tokens. Record-red-to-white hero, soft grey cards, ink-black
+   actions. The red is the camera's REC light. */
 :root {
-  --sky-1: #5ab8ff;
-  --sky-2: #9dd6ff;
-  --sky-3: #e3f3ff;
+  --sky-1: #f0443a;
+  --sky-2: #ff8a7a;
+  --sky-3: #ffe6e1;
   --bg: #ffffff;
   --card: #f4f5f6;
   --card-2: #eceef0;
@@ -12,9 +12,9 @@
   --muted: #6b7178;
   --faint: #8b929b;
   --line: #e4e6e9;
-  --rec: #ef4444;
+  --rec: #e5352b;
   --ok: #22a06b;
-  --glow: rgb(90 184 255 / 0.45);
+  --glow: rgb(240 68 58 / 0.4);
   --hero-ink: #ffffff;
   --hero-sub: rgb(255 255 255 / 0.86);
 
@@ -26,19 +26,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --sky-1: #1d5fa8; --sky-2: #12355c; --sky-3: #0d1a2a;
+    --sky-1: #8f1d17; --sky-2: #4a1210; --sky-3: #1f0c0b;
     --bg: #0b0c0e; --card: #15171a; --card-2: #1c1f23; --ink: #f2f3f5;
     --text: #e8eaed; --muted: #9aa0a8; --faint: #6f7680; --line: #262a2f;
-    --rec: #ff5a5a; --ok: #4cc38a; --glow: rgb(70 150 230 / 0.35);
+    --rec: #ff5a5a; --ok: #4cc38a; --glow: rgb(230 70 60 / 0.35);
     --hero-ink: #f2f3f5; --hero-sub: #b4bac2;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --sky-1: #1d5fa8; --sky-2: #12355c; --sky-3: #0d1a2a;
+  --sky-1: #8f1d17; --sky-2: #4a1210; --sky-3: #1f0c0b;
   --bg: #0b0c0e; --card: #15171a; --card-2: #1c1f23; --ink: #f2f3f5;
   --text: #e8eaed; --muted: #9aa0a8; --faint: #6f7680; --line: #262a2f;
-  --rec: #ff5a5a; --ok: #4cc38a; --glow: rgb(70 150 230 / 0.35);
+  --rec: #ff5a5a; --ok: #4cc38a; --glow: rgb(230 70 60 / 0.35);
     --hero-ink: #f2f3f5; --hero-sub: #b4bac2;
   color-scheme: dark;
 }

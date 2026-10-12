@@ -18,7 +18,7 @@
     <SectionHead
       eyebrow="Download · version {downloads.version}"
       title="Install it like any other app"
-      lead="A .dmg for Mac, a setup wizard for Windows, a .deb for Ubuntu. Get Offload to copy from the camera, Offload Receiver to send from your phone, or both."
+      lead="A .dmg for Mac, a setup wizard for Windows, a .deb for Ubuntu. One app: it copies from the camera, and receiving from your phone is a switch in Settings."
     />
     <div class="grid">
       {#each downloads.systems as sys}

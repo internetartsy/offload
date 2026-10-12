@@ -8,7 +8,7 @@
     <SectionHead
       eyebrow="Cameras"
       title="Works with these Osmo models"
-      lead="For copying straight from the camera. Offload Phone works with anything that can get files onto your phone."
+      lead="For copying straight from the camera. Receiving from your phone (beta) works with anything that can get files onto it."
     />
     <div class="cams">
       {#each cameras.supported as cam}<span class="cam">{cam}</span>{/each}

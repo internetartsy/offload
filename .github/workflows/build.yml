@@ -1,8 +1,10 @@
-# Builds both Offload apps on macOS, Windows and Ubuntu, as installers:
-#   macOS    <App>.dmg              drag to Applications
-#   Windows  <App>-Setup.exe        setup wizard (+ <App>-windows.zip)
-#   Ubuntu   <id>_<version>_amd64.deb   (+ <App>-linux-x86_64.tar.gz)
-# Each job runs the app's own build script (tests first, then PyInstaller).
+# Builds Offload on macOS, Windows and Ubuntu, as installers:
+#   macOS    Offload.dmg              drag to Applications
+#   Windows  Offload-Setup.exe        setup wizard (+ Offload-windows.zip)
+#   Ubuntu   offload_<version>_amd64.deb   (+ Offload-linux-x86_64.tar.gz)
+# Each job runs desktop/packaging's build script (tests first, then PyInstaller).
+# Receiving from a phone is a beta switch inside Offload, so there is one app.
+# phone/receiver keeps its tests, run here too, but ships no installer.
 # Pushing a tag like v1.0.0 also publishes every installer as a GitHub
 # Release, which gives the website stable download links.
 name: build
@@ -16,23 +18,15 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.app }} · ${{ matrix.os }}
+    name: Offload · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-14, windows-2022, ubuntu-24.04]
-        app: [desktop, receiver]
-        include:
-          - app: desktop
-            dir: desktop
-            name: Offload
-          - app: receiver
-            dir: phone/receiver
-            name: Offload Receiver
     defaults:
       run:
-        working-directory: ${{ matrix.dir }}
+        working-directory: desktop
     steps:
       - uses: actions/checkout@v4
 
@@ -41,7 +35,6 @@ jobs:
           python-version: "3.14"
 
       - uses: actions/setup-node@v4
-        if: matrix.app == 'desktop'
         with:
           node-version: "24"
 
@@ -70,14 +63,31 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}-${{ runner.os }}
+          name: Offload-${{ runner.os }}
           path: |
-            ${{ matrix.dir }}/dist/*.dmg
-            ${{ matrix.dir }}/dist/*-Setup.exe
-            ${{ matrix.dir }}/dist/*.deb
-            ${{ matrix.dir }}/dist/*.zip
-            ${{ matrix.dir }}/dist/*.tar.gz
+            desktop/dist/*.dmg
+            desktop/dist/*-Setup.exe
+            desktop/dist/*.deb
+            desktop/dist/*.zip
+            desktop/dist/*.tar.gz
           if-no-files-found: error
+
+  phone-receiver-tests:
+    name: phone receiver tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: phone/receiver
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: |
+          python -m pip install -r requirements.txt pytest
+          python -m pytest tests -q
+      - run: sh tools/check-shared.sh
+        working-directory: .
 
   release:
     name: publish installers

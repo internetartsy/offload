@@ -2,9 +2,28 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Bundled: the app runs on the camera's Wi-Fi, which has no internet. */
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* The website's palette: record red fading to white, ink actions. */
+  --color-rec: #e5352b;
+  --color-rec-1: #f0443a;
+  --color-rec-2: #ff8a7a;
+  --color-rec-3: #ffe6e1;
   --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
 
   @keyframes pulse-ring {
@@ -16,8 +35,15 @@
 html, body, #root { height: 100%; }
 
 body {
-  @apply bg-neutral-50 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
-  font-feature-settings: "cv11", "ss01";
+  @apply bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
+}
+
+/* The red sky behind the top of the main screen (the website's hero). */
+.hero-sky {
+  background: linear-gradient(180deg, var(--color-rec-1) 0%, var(--color-rec-2) 52%, var(--color-rec-3) 84%, #ffffff 100%);
+}
+.dark .hero-sky {
+  background: linear-gradient(180deg, #8f1d17 0%, #4a1210 34%, #1f0c0b 66%, var(--color-neutral-950) 100%);
 }
 
 ::selection { @apply bg-neutral-900 text-white dark:bg-white dark:text-neutral-900; }

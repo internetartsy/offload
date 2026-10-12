@@ -30,20 +30,20 @@ export default function CameraPicker({ capabilities, onConnect, busy }) {
 
   return (
     <div className="space-y-6">
-      <section className="pt-2 text-center">
+      <section className="pt-6 pb-4 text-center">
         <div className="relative mx-auto mb-6 flex h-16 w-16 items-center justify-center">
           {scanning && (
             <>
-              <span className="absolute inset-0 rounded-full bg-neutral-900/10 animate-pulse-ring dark:bg-white/10" />
-              <span className="absolute inset-0 rounded-full bg-neutral-900/10 animate-pulse-ring [animation-delay:0.8s] dark:bg-white/10" />
+              <span className="absolute inset-0 rounded-full bg-white/40 animate-pulse-ring dark:bg-white/15" />
+              <span className="absolute inset-0 rounded-full bg-white/40 animate-pulse-ring [animation-delay:0.8s] dark:bg-white/15" />
             </>
           )}
-          <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+          <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-white shadow-[0_12px_30px_-12px_rgb(120_20_10/0.45)] dark:bg-neutral-900">
             <Camera className="h-7 w-7" />
           </span>
         </div>
-        <h1 className="text-balance text-[26px] font-semibold tracking-tight sm:text-3xl">Bring your footage home</h1>
-        <p className="mx-auto mt-2 max-w-md text-pretty text-[15px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+        <h1 className="text-balance text-[34px] font-bold leading-tight tracking-tight text-white [text-shadow:0_2px_30px_rgb(120_20_10/0.2)] sm:text-[44px]">Bring your footage home</h1>
+        <p className="mx-auto mt-3 max-w-md text-pretty text-[16px] leading-relaxed text-white/85 dark:text-neutral-300">
           Switch on your camera and keep it close. Clips copy straight to this computer over the camera's own
           Wi-Fi: no cable, no phone, no cloud.
         </p>
@@ -95,7 +95,7 @@ export default function CameraPicker({ capabilities, onConnect, busy }) {
 function CameraRow({ cam, onConnect, disabled }) {
   return (
     <div className="flex items-center gap-3 px-4 py-3">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-neutral-800">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-neutral-800">
         <Camera className="h-[18px] w-[18px]" />
       </span>
       <div className="min-w-0 flex-1">
@@ -129,9 +129,9 @@ function HowItWorks() {
     ["Copy", "New clips land in your save folder, full quality."],
   ];
   return (
-    <div className="grid gap-px overflow-hidden rounded-xl border border-neutral-200 bg-neutral-200 sm:grid-cols-3 dark:border-neutral-800 dark:bg-neutral-800">
+    <div className="grid gap-3 sm:grid-cols-3">
       {steps.map(([title, text], i) => (
-        <div key={title} className="bg-white p-4 dark:bg-neutral-900">
+        <div key={title} className="rounded-[22px] bg-neutral-100 p-5 dark:bg-neutral-900">
           <div className="flex items-center gap-2">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-semibold text-white dark:bg-white dark:text-neutral-900">
               {i + 1}

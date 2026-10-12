@@ -2,15 +2,17 @@
 
 Gets DJI Osmo footage onto your computer over Wi-Fi. No cloud, no cables.
 
-It comes as **two separate versions** that share no code at runtime. Pick the
-one that matches how the footage travels:
+You install **one app, Offload**. It copies straight from the camera (V1).
+Receiving from a phone (V2) is a **beta switch inside it**, Settings → Receive
+from phone, off by default and in internal testing. The code still lives in two
+folders:
 
 | | V1 Desktop | V2 Phone |
 | --- | --- | --- |
 | Folder | [`desktop/`](desktop/) | [`phone/`](phone/) |
 | Path of the footage | camera → computer | camera → phone → computer |
 | Needs a phone | No | Yes |
-| What you run | `Offload.app` on the computer | the iPhone/Android app + `Offload Receiver.app` on the computer |
+| What you run | `Offload.app` | the iPhone/Android app (or a phone browser) + the beta switch in `Offload.app` |
 | How it connects | Bluetooth pairing, then the camera's own Wi-Fi | phone and computer on the same Wi-Fi |
 | Use it when | the camera is supported (Osmo Action 4/5 Pro/6, Nano, Pocket 3/4/4 Pro) | clips are already on the phone, or the camera isn't supported directly |
 | Footage lands in | `~/Movies/Offload` (chosen per transfer, sorted by quality) | `~/Movies/Offload` |
@@ -34,7 +36,10 @@ Each version builds and ships on its own. The few files both need are kept as
 
 `desktop.py` · `places.py` · `limits.py` · `install.sh` · `install.bat` · `templates/locked.html`
 
-(`desktop/<file>` and `phone/receiver/<file>`.) After touching any of them:
+(`desktop/<file>` and `phone/receiver/<file>`.) For the phone beta, Offload
+also carries copies of V2's receiver: `desktop/receiver.py` (= `phone/receiver/app.py`),
+`tls.py`, `templates/dashboard.html`, `templates/send.html`; `desktop/phone_beta.py`
+starts it on the local network while the switch is on. After touching any of them:
 
 ```bash
 sh tools/check-shared.sh
@@ -44,12 +49,13 @@ sh tools/check-shared.sh
 
 ```bash
 cd desktop && sh install.sh && ./venv/bin/python desktop.py            # V1
-cd phone/receiver && sh install.sh && ./venv/bin/python desktop.py     # V2 receiver
+cd phone/receiver && sh install.sh && ./venv/bin/python desktop.py     # V2 receiver alone (development)
 ```
 
-Each folder's README covers building, testing and the details. Packaged
-apps for all three systems come from `.github/workflows/build.yml`
-(macOS `.app`, Windows `.exe`, Ubuntu folder + menu launcher, each zipped). For Claude
+Each folder's README covers building, testing and the details. Installers
+for all three systems come from `.github/workflows/build.yml`: `Offload.dmg`,
+`Offload-Setup.exe` and `offload_<version>_amd64.deb` (a `v*` tag publishes
+them as a release). The phone receiver ships inside Offload, not on its own. For Claude
 Code, each version has a `CLAUDE.md` and a skill under `.claude/skills/`.
 
 ## Licence

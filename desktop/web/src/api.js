@@ -37,6 +37,8 @@ export const api = {
   setSorting: (enabled) => call("POST", "/api/settings/sorting", { enabled }),
   reveal: (path) => call("POST", "/api/reveal", path ? { path } : {}),
   shutdown: () => call("POST", "/api/shutdown"),
+  phone: () => call("GET", "/api/beta/phone"),
+  setPhone: (enabled) => call("POST", "/api/beta/phone", { enabled }),
 };
 
 export const boot = window.__OSMO__ || { allow_shutdown: false };

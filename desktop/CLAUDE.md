@@ -13,12 +13,17 @@ read its file list over UDP, copy over HTTP. Python (Flask API on
 | Build the UI | `cd web && npm install && npm run build` (→ `static/app/`) |
 | Run | `./venv/bin/python desktop.py` |
 | Test | `./venv/bin/python -m pytest tests -q` |
-| Package | `./packaging/build.sh` → `dist/Offload.app` + zip (macOS) or `dist/Offload/` + tar.gz (Ubuntu); `packaging\build.bat` → `dist\Offload\Offload.exe` + zip (Windows) |
-| All six builds | GitHub Actions, `.github/workflows/build.yml` (macOS, Windows, Ubuntu × both apps) |
+| Package | `./packaging/build.sh` → `dist/Offload.app` + `Offload.dmg` (macOS) or `dist/Offload/` + `.deb` + tar.gz (Ubuntu); `packaging\build.bat` → `dist\Offload\Offload.exe` + `Offload-Setup.exe` (Windows) |
+| All three installers | GitHub Actions, `.github/workflows/build.yml` (macOS, Windows, Ubuntu) |
 
 ## Where things are
 
-- `app.py` — every HTTP route; no phone routes exist here.
+- `app.py` — every HTTP route. The only phone routes are `/api/beta/phone`
+  (status / switch, stored as `beta_phone` in settings) and its QR image.
+- `phone_beta.py` — the beta: runs `receiver.py` (identical copy of
+  `../phone/receiver/app.py`) on `0.0.0.0:8788` only while switched on.
+  Uploads land in the same save folder. Plain HTTP, so the Android app
+  (cleartext disallowed) can't use it yet; iPhone and phone browsers can.
 - `camera/` — the protocol (`duml`, `ble_pair`, `datalink`, `manifest`), the
   job (`offload`), Wi-Fi join, models, scanner, demo camera.
 - `web/src/` — `App.jsx` (screens), `components/` (`CameraPicker`,
