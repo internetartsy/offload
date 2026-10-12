@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Without this, macOS kills the app the moment it touches Bluetooth. -->
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Offload pairs with your camera over Bluetooth to switch on its Wi-Fi.</string>
+  <!-- The camera is a local-network device (192.168.2.1, GoPro 10.5.5.9). -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Offload copies clips from your camera over its Wi-Fi network.</string>
+</dict>
+</plist>

@@ -9,6 +9,7 @@ read that folder's `CLAUDE.md` first.
 | --- | --- | --- |
 | V1 Desktop — camera → computer, no phone | `desktop/` | `desktop/CLAUDE.md`, skill `offload-desktop` |
 | V2 Phone — phone apps → receiver on the computer | `phone/` | `phone/CLAUDE.md`, skill `offload-phone` |
+| Rebuild — Tauri 2 + Rust + Svelte (in progress, `tauri` branch) | `desktop-tauri/` | `desktop-tauri/CLAUDE.md` |
 
 ## Rules that apply to both
 

@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* State variants the shadcn-svelte components use, matched to how Bits UI
+   marks state (data-state="open", data-orientation="horizontal", …). */
+@custom-variant data-open (&:is([data-state="open"], [data-open]:not([data-open="false"])));
+@custom-variant data-closed (&:is([data-state="closed"], [data-closed]:not([data-closed="false"])));
+@custom-variant data-checked (&:is([data-state="checked"], [data-checked]:not([data-checked="false"])));
+@custom-variant data-unchecked (&:is([data-state="unchecked"], [data-unchecked]:not([data-unchecked="false"])));
+@custom-variant data-active (&:is([data-state="active"], [data-active]:not([data-active="false"])));
+@custom-variant data-horizontal (&:is([data-orientation="horizontal"], [data-horizontal]));
+@custom-variant data-vertical (&:is([data-orientation="vertical"], [data-vertical]));
+
+/* Geist ships with the app: the window must look right offline. */
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/*
+ * Offload tokens, the same palette as the website (website/src/app.css):
+ * record-red sky fading to white, soft grey cards, ink-black actions.
+ * The shadcn-svelte slots (background, primary, muted …) point at them, so
+ * every copied-in component picks up the Offload look without edits.
+ */
+:root {
+  --sky-1: #f0443a;
+  --sky-2: #ff8a7a;
+  --sky-3: #ffe6e1;
+  --rec: #e5352b;
+  --ok: #22a06b;
+  --glow: rgb(240 68 58 / 0.4);
+
+  --background: #ffffff;
+  --foreground: #16181b;
+  --card: #f4f5f6;
+  --card-foreground: #16181b;
+  --popover: #ffffff;
+  --popover-foreground: #16181b;
+  --primary: #0e1012;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #16181b;
+  --muted: #eceef0;
+  --muted-foreground: #6b7178;
+  --accent: #eceef0;
+  --accent-foreground: #16181b;
+  --destructive: #e5352b;
+  --border: #e4e6e9;
+  --input: #e4e6e9;
+  --ring: #0e1012;
+
+  --radius: 22px;
+}
+
+.dark {
+  --sky-1: #8f1d17;
+  --sky-2: #4a1210;
+  --sky-3: #1f0c0b;
+  --rec: #ff5a5a;
+  --ok: #4cc38a;
+  --glow: rgb(230 70 60 / 0.35);
+
+  --background: #0b0c0e;
+  --foreground: #e8eaed;
+  --card: #15171a;
+  --card-foreground: #e8eaed;
+  --popover: #15171a;
+  --popover-foreground: #e8eaed;
+  --primary: #f2f3f5;
+  --primary-foreground: #0b0c0e;
+  --secondary: #1c1f23;
+  --secondary-foreground: #e8eaed;
+  --muted: #1c1f23;
+  --muted-foreground: #9aa0a8;
+  --accent: #1c1f23;
+  --accent-foreground: #e8eaed;
+  --destructive: #ff5a5a;
+  --border: #262a2f;
+  --input: #262a2f;
+  --ring: #f2f3f5;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-rec: var(--rec);
+  --color-ok: var(--ok);
+  --color-sky-1: var(--sky-1);
+  --color-sky-2: var(--sky-2);
+  --color-sky-3: var(--sky-3);
+
+  --radius-sm: calc(var(--radius) - 12px);
+  --radius-md: calc(var(--radius) - 8px);
+  --radius-lg: calc(var(--radius) - 4px);
+  --radius-xl: var(--radius);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    /* A desktop window, not a page: no rubber-band scroll or text selection on chrome. */
+    overscroll-behavior: none;
+    user-select: none;
+  }
+  input,
+  textarea,
+  code,
+  pre {
+    user-select: text;
+  }
+}
+
+/* The website's hero: record red fading to white behind the top of the window. */
+.hero-sky {
+  background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 52%, var(--sky-3) 84%, var(--background) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

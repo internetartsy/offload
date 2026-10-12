@@ -35,3 +35,7 @@ phone/ios/OsmoRelayApp/OsmoRelay.xcodeproj/
 
 # Website (Svelte)
 website/node_modules/
+
+# Tauri rebuild (desktop-tauri/)
+desktop-tauri/node_modules/
+desktop-tauri/dist/
