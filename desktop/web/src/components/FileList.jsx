@@ -23,7 +23,9 @@ const STATUS = {
 // Resolution and frame rate come from the camera's own file list. Colour
 // profile (Normal / D-Log …) is not in it, so it is not offered as a filter.
 function formatOf(f) {
-  return [f.resolution_label, f.fps ? `${f.fps} fps` : null].filter(Boolean).join(" · ");
+  return [f.slow_motion ? "Slow motion" : null, f.resolution_label, f.fps ? `${f.fps} fps` : null]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function facetValues(files, key, order) {

@@ -63,10 +63,21 @@ class MediaFile:
         return self.ext in VIDEO_EXTS
 
     @property
+    def slow_motion(self) -> bool:
+        """Recorded at 100 fps or more (100/120/200/240): DJI's slow-motion rates.
+
+        Only as reliable as the file list: a camera that stores slow motion
+        already conformed to 30 fps reports 30, and the clip sorts as normal.
+        """
+        return bool(self.is_video and self.fps and self.fps >= 100)
+
+    @property
     def category(self) -> str:
         """The quality folder this file is sorted into, e.g. "1080p 30fps Portrait"."""
         if self.is_video:
             parts = [resolution_label(self.resolution) or "Video"]
+            if self.slow_motion:
+                parts.insert(0, "Slow motion")
             if self.fps:
                 parts.append(f"{self.fps}fps")
             shape = orientation(self.resolution)
@@ -87,6 +98,7 @@ class MediaFile:
             "path": self.remote_path,
             "ext": self.ext,
             "kind": "video" if self.is_video else "photo" if self.ext in PHOTO_EXTS else "other",
+            "slow_motion": self.slow_motion,
             "size": self.size,
             "storage": self.storage,
             "handle": self.handle,

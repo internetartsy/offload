@@ -38,6 +38,9 @@ read its file list over UDP, copy over HTTP. Python (Flask API on
 - The protocol is reverse-engineered (Osmosis, MIT). Match
   `camera/manifest.py` changes against `tests/fixtures/osmosis/*.golden.txt`.
 - Quality folders use `MediaFile.category` (e.g. `1080p 30fps Portrait`).
+  Clips at 100 fps or more get a `Slow motion` prefix (`Slow motion 1080p
+  120fps Landscape`); a camera that stores slow motion conformed to 30 fps
+  reports 30, so those sort as normal clips.
   Colour profile (D-Log) is not in the file list; don't invent it.
 - A real camera test needs the packaged app, the camera next to the Mac, and
   DJI Mimo closed. Ask the person; see `LIVE_TEST.md`.
