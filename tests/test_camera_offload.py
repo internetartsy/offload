@@ -107,3 +107,23 @@ def test_wrong_storage_guess_falls_back_to_the_other_mount(cam, tmp_path, monkey
     assert snap["phase"] == "done", snap["error"]
     assert snap["totals"]["copied"] == 45
     assert any("trying storage 1" in line for line in snap["log"])
+
+
+def test_stops_cleanly_when_the_disk_would_fill(cam, tmp_path, monkeypatch):
+    import shutil as _shutil
+    from collections import namedtuple
+
+    usage = namedtuple("usage", "total used free")
+    calls = {"n": 0}
+
+    def fake_usage(_path):
+        calls["n"] += 1
+        # room for the first three files only
+        return usage(10**12, 0, (2 * 1024**3) if calls["n"] <= 3 else 1024**3 + 1000)
+
+    monkeypatch.setattr(_shutil, "disk_usage", fake_usage)
+    snap = _run(_env(cam, tmp_path))
+    assert snap["phase"] == "error"
+    assert "Not enough disk space" in snap["error"]
+    assert snap["totals"]["copied"] == 3
+    assert not list(tmp_path.glob("*.part")), "no half-written file is left behind"

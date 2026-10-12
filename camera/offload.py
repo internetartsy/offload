@@ -15,6 +15,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import threading
 import time
 import urllib.parse
@@ -59,6 +60,7 @@ class Environment:
     http_port: int = 80
     on_file: Callable[[Path, MediaFile, float], str | None] = lambda _p, _f, _t: None
     pair_timeout: float = 90.0
+    reserve_bytes: int = 1024 ** 3  # never fill the disk to the last byte
     manual_join_timeout: float = 240.0
 
 
@@ -334,6 +336,7 @@ class Offload:
         self.env.destination.mkdir(parents=True, exist_ok=True)
         for index, f in enumerate(todo, 1):
             self._check()
+            self._ensure_space(f, remaining=len(todo) - index + 1)
             self._step("copy", "active", f"{index} of {len(todo)} · {f.media.name}")
             self._download(f)
         failed = sum(1 for f in todo if f.status == "error")
@@ -342,6 +345,24 @@ class Offload:
             self._step("copy", "error", f"{copied} copied · {failed} failed (connect again to retry)")
         else:
             self._step("copy", "done", f"{copied} copied to {self.env.destination}")
+
+    def _ensure_space(self, f: FileState, remaining: int) -> None:
+        """Stop cleanly before a file that would fill the disk.
+
+        Files already copied stay, and the ledger means the next connect
+        carries on from here, so stopping costs nothing but a re-run.
+        """
+        free = shutil.disk_usage(self.env.destination).free
+        part = self.env.destination / (safe_name(f.media.name) + ".part")
+        already = part.stat().st_size if part.exists() else 0
+        needed = max(0, f.media.size - already) + self.env.reserve_bytes
+        if free < needed:
+            gib = 1024 ** 3
+            raise RuntimeError(
+                f"Not enough disk space: {f.media.name} needs {f.media.size / gib:.1f} GB and "
+                f"{free / gib:.1f} GB is free (keeping {self.env.reserve_bytes / gib:.0f} GB spare). "
+                f"{remaining} file(s) left on the camera; free some space and connect again."
+            )
 
     # ---- HTTP ------------------------------------------------------------
 
