@@ -34,7 +34,7 @@ STEPS = [
     ("pair", "Pair over Bluetooth"),
     ("wifi", "Join camera Wi-Fi"),
     ("list", "Read the card"),
-    ("copy", "Copy new files"),
+    ("copy", "Copy chosen files"),
 ]
 TERMINAL = {"done", "error", "cancelled"}
 
@@ -63,6 +63,9 @@ class Environment:
     reserve_bytes: int = 1024 ** 3  # never fill the disk to the last byte
     sort_by_quality: bool = False  # 4K 60fps Landscape/, 1080p 30fps Portrait/, Photos/ …
     manual_join_timeout: float = 240.0
+    # Wait after reading the card for the person to pick files (select()).
+    # Off for tests and scripted runs: everything new is copied.
+    choose: bool = False
 
 
 def real_environment(destination: Path, on_file: Callable[[Path, MediaFile, float], str | None],
@@ -85,13 +88,20 @@ class Cancelled(Exception):
     pass
 
 
+class FileStopped(Exception):
+    """The person stopped this one file; the job carries on with the next."""
+
+
 @dataclass
 class FileState:
     media: MediaFile
-    status: str = "queued"  # queued | copying | done | skipped | error
+    # queued | copying | done | skipped | error | stopped (by the person) |
+    # unselected (left out when choosing)
+    status: str = "queued"
     received: int = 0
     local: str | None = None
     error: str | None = None
+    stop_requested: bool = False
 
     def to_dict(self) -> dict:
         d = self.media.to_dict()
@@ -117,6 +127,8 @@ class Offload:
     finished_at: float | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _cancel: threading.Event = field(default_factory=threading.Event)
+    _chosen: threading.Event = field(default_factory=threading.Event)
+    _queue_closed: bool = False  # set once the copy loop has taken its last file
     _thread: threading.Thread | None = None
     _rate_mark: tuple[float, int] = (0.0, 0)
     rate: float = 0.0
@@ -130,6 +142,51 @@ class Offload:
     def cancel(self) -> None:
         self._cancel.set()
 
+    def select(self, paths: list[str]) -> int:
+        """While choosing: copy these files (by camera path), leave the rest. Returns how many."""
+        wanted = set(paths)
+        with self._lock:
+            if self.phase != "choosing" or self._chosen.is_set():
+                raise ValueError("not waiting for a choice")
+            count = 0
+            for f in self.files:
+                if f.status in ("queued", "unselected"):
+                    f.status = "queued" if f.media.remote_path in wanted else "unselected"
+                    count += f.status == "queued"
+            self._chosen.set()  # under the lock, so a second click can't re-choose
+        return count
+
+    def stop_file(self, path: str) -> bool:
+        """Stop one file: a waiting one is dropped, the one copying stops mid-way.
+
+        A stopped file keeps its .part, so resuming (now or on the next
+        connect) carries on from the last byte.
+        """
+        with self._lock:
+            f = self._file(path)
+            if f is None:
+                return False
+            if f.status == "queued":
+                f.status = "stopped"
+                return True
+            if f.status == "copying":
+                f.stop_requested = True
+                return True
+            return False
+
+    def resume_file(self, path: str) -> bool:
+        """Put a stopped or left-out file back in the queue while the camera is still connected."""
+        with self._lock:
+            f = self._file(path)
+            if f is None or f.status not in ("stopped", "unselected", "error") \
+                    or self.phase != "copying" or self._queue_closed:
+                return False
+            f.status, f.error, f.stop_requested = "queued", None, False
+            return True
+
+    def _file(self, path: str) -> FileState | None:
+        return next((f for f in self.files if f.media.remote_path == path), None)
+
     def join(self, timeout: float | None = None) -> None:
         if self._thread:
             self._thread.join(timeout)
@@ -141,8 +198,9 @@ class Offload:
     def snapshot(self) -> dict:
         with self._lock:
             files = [f.to_dict() for f in self.files]
-            total = sum(f["size"] for f in files if f["status"] != "skipped")
-            done = sum(f["received"] for f in files if f["status"] != "skipped")
+            wanted = [f for f in files if f["status"] in ("queued", "copying", "done", "error")]
+            total = sum(f["size"] for f in wanted)
+            done = sum(f["received"] for f in wanted)
             return {
                 "phase": self.phase,
                 "error": self.error,
@@ -153,7 +211,9 @@ class Offload:
                 "files": files,
                 "totals": {
                     "files": len(files),
-                    "new": sum(1 for f in files if f["status"] != "skipped"),
+                    "new": len(wanted),
+                    "stopped": sum(1 for f in files if f["status"] == "stopped"),
+                    "unselected": sum(1 for f in files if f["status"] == "unselected"),
                     "copied": sum(1 for f in files if f["status"] == "done"),
                     "skipped": sum(1 for f in files if f["status"] == "skipped"),
                     "failed": sum(1 for f in files if f["status"] == "error"),
@@ -201,6 +261,8 @@ class Offload:
             self._join_wifi(pairing.credentials)
             current = "list"
             link, media = self._list()
+            if self.env.choose:
+                self._wait_for_choice()
             current = "copy"
             self._copy(media)
             self._set(phase="done", finished_at=time.time())
@@ -298,6 +360,16 @@ class Offload:
         self._step("list", "done", f"{len(media)} files on the card · {new} new")
         return link, media
 
+    def _wait_for_choice(self) -> None:
+        if not any(f.status == "queued" for f in self.files):
+            return  # nothing new: no question to ask
+        self._set(phase="choosing")
+        self._step("copy", "active", "Choose the files to download")
+        self.log("waiting for the file choice")
+        while not self._chosen.wait(0.5):
+            self._check()
+        self._check()
+
     # A small ledger in the destination remembers what each camera already
     # handed over, so a second connect copies only what is new.
     LEDGER = ".osmorelay-copied.json"
@@ -344,22 +416,37 @@ class Offload:
 
     def _copy(self, media: list[MediaFile]) -> None:
         self._set(phase="copying")
-        todo = [f for f in self.files if f.status == "queued"]
-        if not todo:
-            self._step("copy", "done", "Nothing new to copy")
+        if not any(f.status == "queued" for f in self.files):
+            self._step("copy", "done", "Nothing chosen" if self.env.choose else "Nothing new to copy")
             return
         self.env.destination.mkdir(parents=True, exist_ok=True)
-        for index, f in enumerate(todo, 1):
+        handled: list[FileState] = []
+        while True:
             self._check()
-            self._ensure_space(f, remaining=len(todo) - index + 1)
-            self._step("copy", "active", f"{index} of {len(todo)} · {f.media.name}")
+            # Re-read the queue each time: files can be stopped or resumed meanwhile.
+            with self._lock:
+                f = next((x for x in self.files if x.status == "queued"), None)
+                remaining = sum(1 for x in self.files if x.status == "queued")
+                if f is None:
+                    self._queue_closed = True
+            if f is None:
+                break
+            if f not in handled:
+                handled.append(f)
+            index = len([x for x in handled if x.status != "queued"]) + 1
+            self._ensure_space(f, remaining=remaining)
+            self._step("copy", "active", f"{index} of {index + remaining - 1} · {f.media.name}")
             self._download(f)
-        failed = sum(1 for f in todo if f.status == "error")
-        copied = len(todo) - failed
+        copied = sum(1 for f in handled if f.status == "done")
+        failed = sum(1 for f in handled if f.status == "error")
+        stopped = sum(1 for f in handled if f.status == "stopped")
+        detail = f"{copied} copied"
+        if stopped:
+            detail += f" · {stopped} stopped"
         if failed:
-            self._step("copy", "error", f"{copied} copied · {failed} failed (connect again to retry)")
+            self._step("copy", "error", f"{detail} · {failed} failed (connect again to retry)")
         else:
-            self._step("copy", "done", f"{copied} copied to {self.env.destination}")
+            self._step("copy", "done", f"{detail} to {self.env.destination}" if not stopped else detail)
 
     def _ensure_space(self, f: FileState, remaining: int) -> None:
         """Stop cleanly before a file that would fill the disk.
@@ -418,10 +505,23 @@ class Offload:
             loose.replace(part)  # a transfer started before sorting was on: resume it here
         started = time.time()
         with self._lock:
-            f.status = "copying"
+            f.status, f.stop_requested = "copying", False
+        try:
+            self._download_loop(f, media, mount, switched_mount, final, part, started, attempts)
+        except FileStopped:
+            with self._lock:
+                f.status, f.stop_requested = "stopped", False
+            self.log(f"{media.name}: stopped at {f.received} bytes; resume picks up from there")
+
+    def _check_file(self, f: FileState) -> None:
+        self._check()
+        if f.stop_requested:
+            raise FileStopped()
+
+    def _download_loop(self, f, media, mount, switched_mount, final, part, started, attempts) -> None:
         stalls = 0
         while stalls < attempts:
-            self._check()
+            self._check_file(f)
             offset = part.stat().st_size if part.exists() else 0
             conn = self._connection()
             try:
@@ -450,7 +550,7 @@ class Offload:
                     out.truncate()
                     received = offset
                     while True:
-                        self._check()
+                        self._check_file(f)
                         chunk = resp.read(256 * 1024)
                         if not chunk:
                             break
@@ -480,7 +580,7 @@ class Offload:
                         f.local = str(final)
                 self._remember(media, final, received)
                 return
-            except Cancelled:
+            except (Cancelled, FileStopped):
                 raise
             except (OSError, http.client.HTTPException, ValueError) as exc:
                 progressed = part.exists() and part.stat().st_size > offset

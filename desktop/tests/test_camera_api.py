@@ -26,6 +26,17 @@ def client(monkeypatch, tmp_path):
         relay._demo_camera = None
 
 
+def _wait_phase(client, phase, timeout=30):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        state = client.get("/api/camera/offload").get_json()
+        if state["phase"] == phase:
+            return state
+        assert state["phase"] not in ("done", "error", "cancelled"), state
+        time.sleep(0.1)
+    raise AssertionError(f"never reached {phase}")
+
+
 def _wait(client, timeout=90):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -73,6 +84,11 @@ def test_demo_offload_end_to_end(client, tmp_path):
     res = client.post("/api/camera/offload", json={"id": relay.DEMO_CAMERA_ID})
     assert res.status_code == 202
     assert client.post("/api/camera/offload", json={"id": relay.DEMO_CAMERA_ID}).status_code == 409
+    state = _wait_phase(client, "choosing")
+    assert client.post("/api/camera/offload/select", json={"paths": "nope"}).status_code == 400
+    everything = [f["path"] for f in state["files"]]
+    assert client.post("/api/camera/offload/select", json={"paths": everything}).get_json() == {"selected": 45}
+    assert client.post("/api/camera/offload/select", json={"paths": []}).status_code == 409  # already chosen
     state = _wait(client)
     assert state["phase"] == "done", state["error"]
     assert state["totals"]["copied"] == 45
@@ -82,6 +98,16 @@ def test_demo_offload_end_to_end(client, tmp_path):
 
 def test_cancel_when_idle_is_a_conflict(client):
     assert client.post("/api/camera/offload/cancel").status_code == 409
+    assert client.post("/api/camera/offload/select", json={"paths": []}).status_code == 409
+    assert client.post("/api/camera/offload/file/stop", json={"path": "/x"}).status_code == 409
+    assert client.post("/api/camera/offload/file/resume", json={"path": "/x"}).status_code == 409
+
+
+def test_file_stop_needs_a_known_path(client):
+    client.post("/api/camera/offload", json={"id": relay.DEMO_CAMERA_ID})
+    _wait_phase(client, "choosing")
+    assert client.post("/api/camera/offload/file/stop", json={}).status_code == 400
+    assert client.post("/api/camera/offload/file/stop", json={"path": "/nope.MP4"}).status_code == 409
 
 
 def test_home_serves_the_web_app_with_boot_config(client):

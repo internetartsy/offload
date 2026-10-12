@@ -13,6 +13,7 @@ const PHASE_TITLE = {
   joining: "Joining the camera's Wi-Fi",
   manual_join: "One step for you",
   listing: "Reading the card",
+  choosing: "Choose what to download",
   copying: "Copying",
   done: "All done",
   error: "That didn't work",
@@ -20,7 +21,7 @@ const PHASE_TITLE = {
 };
 
 // Before any file moves, backing out is free: nothing is half-copied yet.
-const CONNECT_PHASES = new Set(["starting", "pairing", "approve", "joining", "manual_join", "listing"]);
+const CONNECT_PHASES = new Set(["starting", "pairing", "approve", "joining", "manual_join", "listing", "choosing"]);
 
 export default function OffloadView({ state, onCancel, onReset, onBack, cancelling }) {
   const { phase, camera, steps, files, totals, wifi } = state;
@@ -83,9 +84,12 @@ export default function OffloadView({ state, onCancel, onReset, onBack, cancelli
           <div className="mt-5 rounded-lg border border-neutral-100 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-950">
             <div className="flex items-baseline justify-between gap-3">
               <div className="text-sm font-medium tabular-nums">
-                {totals.copied} of {totals.new} new files
+                {totals.copied} of {totals.new} chosen files
                 {totals.skipped > 0 && (
                   <span className="font-normal text-neutral-500"> · {totals.skipped} already here</span>
+                )}
+                {totals.stopped > 0 && (
+                  <span className="font-normal text-neutral-500"> · {totals.stopped} stopped</span>
                 )}
               </div>
               <div className="text-[13px] tabular-nums text-neutral-500">
@@ -108,7 +112,7 @@ export default function OffloadView({ state, onCancel, onReset, onBack, cancelli
         {phase === "error" && state.error && <ErrorHelp error={state.error} />}
       </Card>
 
-      {files.length > 0 && <FileList files={files} />}
+      {files.length > 0 && <FileList files={files} phase={phase} />}
       <TechLog lines={state.log} />
     </div>
   );

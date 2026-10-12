@@ -258,6 +258,7 @@ def _demo_environment():
         http_port=cam.http_port,
         on_file=lambda p, m, t: _camera_file_landed(p, m, t, demo=True),
         sort_by_quality=_places().sort_by_quality,
+        choose=True,
     )
 
 
@@ -418,6 +419,7 @@ def api_camera_offload_start():
             places = _places()
             env = real_environment(places.ensure(), lambda p, m, t: _camera_file_landed(p, m, t),
                                    sort_by_quality=places.sort_by_quality)
+            env.choose = True  # after reading the card, wait for the person to pick files
         _offload = Offload(camera_id, name, model, env)
         _offload.start()
     return jsonify(_offload.snapshot()), 202
@@ -430,6 +432,56 @@ def api_camera_offload_cancel():
         return jsonify({"error": "nothing is running"}), 409
     _offload.cancel()
     return jsonify({"cancelling": True})
+
+
+def _running_offload():
+    if _offload is None or _offload.finished:
+        return None
+    return _offload
+
+
+@app.post("/api/camera/offload/select")
+@require_token
+def api_camera_offload_select():
+    """The files to download, by camera path. Everything else on the card is left alone."""
+    job = _running_offload()
+    paths = (request.get_json(silent=True) or {}).get("paths")
+    if job is None:
+        return jsonify({"error": "nothing is running"}), 409
+    if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+        return jsonify({"error": "paths must be a list of camera paths"}), 400
+    try:
+        count = job.select(paths)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 409
+    return jsonify({"selected": count})
+
+
+def _file_action(action: str):
+    job = _running_offload()
+    path = (request.get_json(silent=True) or {}).get("path")
+    if job is None:
+        return jsonify({"error": "nothing is running"}), 409
+    if not isinstance(path, str) or not path:
+        return jsonify({"error": "path is required"}), 400
+    ok = job.stop_file(path) if action == "stop" else job.resume_file(path)
+    if not ok:
+        message = ("That file has already finished." if action == "stop"
+                   else "That file can't be resumed now; connect again to get it.")
+        return jsonify({"error": message}), 409
+    return jsonify({action: path})
+
+
+@app.post("/api/camera/offload/file/stop")
+@require_token
+def api_camera_offload_file_stop():
+    return _file_action("stop")
+
+
+@app.post("/api/camera/offload/file/resume")
+@require_token
+def api_camera_offload_file_resume():
+    return _file_action("resume")
 
 
 # --------------------------------------------------------------------------

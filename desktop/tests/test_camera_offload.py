@@ -1,5 +1,6 @@
 """A full offload against the stand-in camera: pair, list, copy, resume, skip."""
 
+import time
 from pathlib import Path
 
 import pytest
@@ -162,3 +163,96 @@ def test_unfinished_loose_file_resumes_inside_its_folder(cam, tmp_path):
     assert not loose.exists()
     done = tmp_path / "4K 60fps Landscape" / name
     assert done.read_bytes() == cam.content(f"DCIM/DJI_001/{name}")
+
+
+def _wait_for(job, predicate, timeout=30):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        state = job.snapshot()
+        if predicate(state):
+            return state
+        time.sleep(0.02)
+    raise AssertionError(f"timed out in phase {job.snapshot()['phase']}")
+
+
+def _choosing_job(cam, dest):
+    env = _env(cam, dest)
+    env.choose = True
+    job = Offload("demo", "Demo camera", MODELS[0x0022], env)
+    job.start()
+    state = _wait_for(job, lambda s: s["phase"] == "choosing")
+    return job, state
+
+
+def test_choosing_copies_only_the_picked_files(cam, tmp_path):
+    job, state = _choosing_job(cam, tmp_path)
+    assert not list(tmp_path.glob("*.MP4")), "nothing moves before the choice"
+    picked = [f["path"] for f in state["files"][:3]]
+    assert job.select(picked) == 3
+    job.join(60)
+    done = job.snapshot()
+    assert done["phase"] == "done", done["error"]
+    assert done["totals"]["copied"] == 3 and done["totals"]["unselected"] == 42
+    assert sorted(p.name for p in tmp_path.glob("*.MP4")) == sorted(f["name"] for f in done["files"][:3])
+
+
+def test_choosing_nothing_copies_nothing(cam, tmp_path):
+    job, _ = _choosing_job(cam, tmp_path)
+    assert job.select([]) == 0
+    job.join(30)
+    done = job.snapshot()
+    assert done["phase"] == "done" and done["totals"]["copied"] == 0
+    assert not list(tmp_path.glob("*.MP4"))
+
+
+def test_cancel_while_choosing(cam, tmp_path):
+    job, _ = _choosing_job(cam, tmp_path)
+    job.cancel()
+    job.join(10)
+    assert job.snapshot()["phase"] == "cancelled"
+
+
+def test_select_is_refused_outside_choosing(cam, tmp_path):
+    job = Offload("demo", "Demo camera", MODELS[0x0022], _env(cam, tmp_path))
+    with pytest.raises(ValueError):
+        job.select([])
+
+
+def test_stop_one_file_mid_copy_then_resume_it(tmp_path):
+    camera = FakeCamera(file_size=6 * 1024 * 1024).start()  # slow enough to stop mid-way
+    try:
+        job, state = _choosing_job(camera, tmp_path)
+        first, second = state["files"][0], state["files"][1]
+        job.select([first["path"], second["path"]])
+        _wait_for(job, lambda s: s["files"][0]["status"] == "copying" and s["files"][0]["received"] > 0)
+        assert job.stop_file(first["path"])
+        state = _wait_for(job, lambda s: s["files"][0]["status"] == "stopped")
+        partial = state["files"][0]["received"]
+        assert 0 < partial < first["size"]
+        assert list(tmp_path.glob("*.part")), "a stopped file keeps its partial copy"
+        # The job carries on with the next file, and the stopped one can come back.
+        assert job.resume_file(first["path"])
+        job.join(60)
+        done = job.snapshot()
+        assert done["phase"] == "done", done["error"]
+        assert [f["status"] for f in done["files"][:2]] == ["done", "done"]
+        assert Path(tmp_path, first["name"]).read_bytes() == camera.content(first["path"])
+        assert any("stopped at" in line for line in done["log"])
+    finally:
+        camera.stop()
+
+
+def test_stop_a_waiting_file_skips_it(tmp_path):
+    camera = FakeCamera(file_size=3 * 1024 * 1024).start()
+    try:
+        job, state = _choosing_job(camera, tmp_path)
+        paths = [f["path"] for f in state["files"][:3]]
+        job.select(paths)
+        assert job.stop_file(paths[2])
+        job.join(60)
+        done = job.snapshot()
+        assert [f["status"] for f in done["files"][:3]] == ["done", "done", "stopped"]
+        assert done["totals"]["stopped"] == 1
+        assert not Path(tmp_path, done["files"][2]["name"]).exists()
+    finally:
+        camera.stop()
