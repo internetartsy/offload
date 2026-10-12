@@ -41,6 +41,7 @@ a = Analysis(
         ("../templates", "templates"),
         ("../static", "static"),  # the React app, built by `npm run build` in web/
         ("../camera/demo_manifest.bin", "camera"),
+        ("../VERSION", "."),  # shown in Settings (app.VERSION)
     ],
     # Imported lazily inside functions, so PyInstaller cannot see them.
     hiddenimports=[

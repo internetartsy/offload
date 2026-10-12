@@ -3,7 +3,7 @@ import { Badge, cx } from "./ui.jsx";
 import { Gear } from "./icons.jsx";
 
 /** Header menu with the Beta switches. Phone receiving is off until turned on here. */
-export default function Settings({ phoneEnabled, onPhoneChange, busy }) {
+export default function Settings({ phoneEnabled, onPhoneChange, busy, version }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -89,6 +89,11 @@ export default function Settings({ phoneEnabled, onPhoneChange, busy }) {
           </label>
           {busy && <p className="mt-2 text-[12px] text-neutral-500">Finish the current copy to change this.</p>}
           {error && <p className="mt-2 text-[12px] text-red-600 dark:text-red-400" role="alert">{error}</p>}
+          {version && (
+            <p className="mt-3 border-t border-neutral-100 pt-3 text-[12px] tabular-nums text-neutral-500 dark:border-neutral-800">
+              Offload {version}
+            </p>
+          )}
         </div>
       )}
     </div>

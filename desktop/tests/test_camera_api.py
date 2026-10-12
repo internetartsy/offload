@@ -55,6 +55,7 @@ def test_capabilities_list_models(client):
     caps = client.get("/api/camera/capabilities").get_json()
     assert "Osmo Pocket 4 Pro" in {m["name"] for m in caps["models"]}
     assert caps["demo"] is True
+    assert caps["version"] == (relay.BASE_DIR / "VERSION").read_text().strip()
 
 
 def test_scan_offers_the_demo_camera(client):

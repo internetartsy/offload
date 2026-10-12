@@ -28,6 +28,17 @@ BASE_DIR = Path(__file__).resolve().parent
 FROZEN = getattr(sys, "frozen", False)  # True inside a PyInstaller bundle
 
 
+def _read_version() -> str:
+    """desktop/VERSION, bundled next to app.py in packaged builds."""
+    try:
+        return (BASE_DIR / "VERSION").read_text(encoding="utf-8").strip() or "dev"
+    except OSError:
+        return "dev"
+
+
+VERSION = _read_version()
+
+
 def _user_data_dir() -> Path:
     """Where a packaged build keeps its settings (never next to the executable)."""
     if sys.platform == "darwin":
@@ -357,6 +368,7 @@ def api_camera_capabilities():
     return jsonify({
         "bluetooth": bluetooth_allowed(),
         "platform": sys.platform,
+        "version": VERSION,
         "demo": _demo_enabled(),
         "destination": str(_places().destination),
         "models": [{"name": m.name, "verified": m.verified} for m in MODELS.values()],

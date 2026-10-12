@@ -155,7 +155,7 @@ export default function App() {
             </span>
           )}
           <div className="flex-1" />
-          <Settings phoneEnabled={phoneEnabled} onPhoneChange={changePhone} busy={busy} />
+          <Settings phoneEnabled={phoneEnabled} onPhoneChange={changePhone} busy={busy} version={capabilities?.version} />
           <Button variant="ghost" size="sm" onClick={() => setDark((d) => !d)} aria-label="Toggle dark mode" className="w-9 px-0">
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
