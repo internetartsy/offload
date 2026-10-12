@@ -49,9 +49,9 @@ the shipping version until this one matches it on a real camera.
 
 ## Contract the Rust engine must meet (step 4)
 
-The screens rely on two things the Python engine does not have yet: a job-wide
-`paused` flag in the snapshot with `pause()`/`resume()`, and the snapshot's
-`files[].slow_motion`. Everything else matches `Offload.snapshot()`.
+The screens rely on one thing the Python engine does not have: a job-wide
+`paused` flag in the snapshot with `pause()`/`resume()`. Everything else,
+including `files[].slow_motion`, matches `Offload.snapshot()`.
 
 ## Rules
 
