@@ -12,3 +12,6 @@ if security find-identity -p codesigning 2>/dev/null | grep -q '"Offload Local D
 else
   echo "no \"Offload Local Dev\" certificate; $APP stays ad-hoc signed"
 fi
+# Keep the build output out of Launch Services, so Spotlight, Launchpad and
+# "Open With" only list the installed /Applications/Offload.app.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" 2>/dev/null || true
