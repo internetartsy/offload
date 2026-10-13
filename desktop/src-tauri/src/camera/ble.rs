@@ -30,6 +30,10 @@ const NO_PAIRING_REPLY_AFTER: Duration = Duration::from_secs(60); // the camera'
 const KEEPALIVE_EVERY: Duration = Duration::from_secs(1);
 const ASK_CREDENTIALS_EVERY: Duration = Duration::from_secs(4);
 const CONNECT_ATTEMPTS: usize = 3;
+/// After the Wi-Fi details arrive, the Bluetooth link is the lease on the
+/// camera's access point: a Pocket 4 Pro dropped its network ~10 s after the
+/// link went (seen live). Reconnect this many times to keep it on.
+const LEASE_RECONNECTS: usize = 5;
 
 /// One runtime for all Bluetooth work, so peripherals found in a scan stay usable for pairing.
 static RUNTIME: LazyLock<tokio::runtime::Runtime> =
@@ -182,13 +186,26 @@ async fn session(address: &str, identity: &str, on_event: &EventFn, log: &Log, s
         return Err("Bluetooth needs the packaged Offload.app on macOS.".into());
     }
     let peripheral = FOUND.lock().unwrap().get(address).cloned().ok_or("That camera is no longer in range; search again.")?;
-    for attempt in 1..=CONNECT_ATTEMPTS {
+    let mut attempt = 0;
+    let mut lease_reconnects = 0;
+    while attempt < CONNECT_ATTEMPTS {
+        attempt += 1;
         match attempt_once(&peripheral, attempt, identity, on_event, log, shared, stop).await? {
             Outcome::Silent if !stop.load(Ordering::SeqCst) => {
                 if attempt < CONNECT_ATTEMPTS {
                     log(&format!("ble: camera silent for {}s; reconnecting ({} of {CONNECT_ATTEMPTS})", SILENT_RECONNECT_AFTER.as_secs(), attempt + 1));
                     tokio::time::sleep(Duration::from_secs(1)).await;
                 }
+            }
+            _ if stop.load(Ordering::SeqCst) => return Ok(()),
+            _ if shared.lock().unwrap().credentials.is_some() && lease_reconnects < LEASE_RECONNECTS => {
+                // The job is still using the camera's Wi-Fi: hold the lease.
+                lease_reconnects += 1;
+                attempt = 0;
+                log(&format!(
+                    "ble: link dropped after the Wi-Fi details; reconnecting to keep the camera's Wi-Fi on ({lease_reconnects} of {LEASE_RECONNECTS})"
+                ));
+                tokio::time::sleep(Duration::from_secs(1)).await;
             }
             _ => return Ok(()),
         }

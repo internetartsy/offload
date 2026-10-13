@@ -119,19 +119,34 @@ pub fn quote_path(path: &str) -> String {
         .collect()
 }
 
+/// How long to keep retrying the datalink handshake after joining the camera's network.
+pub const HANDSHAKE_WINDOW: Duration = Duration::from_secs(45);
+
 impl MediaSource for DjiSource {
     fn open(&mut self, check: &dyn Fn() -> Result<(), Stop>, progress: &dyn Fn(String)) -> Result<Vec<MediaFile>, Stop> {
         progress("Opening a session with the camera…".into());
-        let mut link = (self.link)(&self.model, self.log.clone());
-        if !link.open() {
-            let alternate = self.model.alternate();
-            (self.log)(&format!("datalink: retrying on udp/{}", alternate.datalink_port));
+        // The handshake is the real "camera is responding" signal: joining its
+        // network says nothing about whether its services are up yet, so keep
+        // trying (alternating the model's two datalink ports) for a while.
+        let started = Instant::now();
+        let mut tries = 0;
+        let mut link = loop {
+            let model = if tries % 2 == 0 { self.model.clone() } else { self.model.alternate() };
+            tries += 1;
+            if tries > 1 {
+                (self.log)(&format!("datalink: retrying on udp/{} (try {tries})", model.datalink_port));
+                progress(format!("Waiting for the camera to answer… (try {tries})"));
+            }
+            let mut link = (self.link)(&model, self.log.clone());
+            if link.open() {
+                break link;
+            }
             link.close();
-            link = (self.link)(&alternate, self.log.clone());
-            if !link.open() {
+            check()?;
+            if tries >= 2 && started.elapsed() >= HANDSHAKE_WINDOW {
                 return Err(Stop::Failed("The camera's Wi-Fi is up but it did not answer the media session.".into()));
             }
-        }
+        };
         check()?;
         progress("Switching the camera to playback…".into());
         link.enter_playback();

@@ -215,3 +215,34 @@ fn moved_files_are_still_recognised() {
     assert_eq!((snap["totals"]["skipped"].as_u64(), snap["totals"]["copied"].as_u64()), (Some(45), Some(0)));
     std::fs::remove_dir_all(&base).unwrap();
 }
+
+#[test]
+fn waits_for_a_camera_slow_to_answer_the_media_session() {
+    // Live Pocket 4 Pro: on its network well before its services answered.
+    // The first handshake goes nowhere; the next one reaches the camera.
+    use offload_lib::camera::datalink::CameraLink;
+    use offload_lib::camera::job::DjiSource;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let cam = FakeCamera::start(64 * 1024, None).unwrap();
+    let dest = temp("slow-handshake");
+    let mut e = env(&cam, &dest, false, false);
+    let dead = std::net::UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let (udp, poke) = (cam.udp_port, cam.poke_port);
+    let opened = Arc::new(AtomicUsize::new(0));
+    let seen = opened.clone();
+    e.source = Box::new(move |model, log| {
+        let seen = seen.clone();
+        Box::new(DjiSource::new(
+            model.clone(),
+            Box::new(move |m, l| {
+                let port = if seen.fetch_add(1, Ordering::SeqCst) == 0 { dead } else { udp };
+                CameraLink::with_poke_port(port, m.tcp_poke, "127.0.0.1", poke, l)
+            }),
+            log,
+        ))
+    });
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert!(opened.load(Ordering::SeqCst) >= 2);
+    assert!(!files_named(&dest, "MP4").is_empty());
+}
