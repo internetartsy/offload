@@ -1,14 +1,14 @@
-// The one place the interface talks to the engine. Same calls as the Python
-// app's api.js (plus pause/resume and freeSpace), so the screens port one to one.
-//
-// Inside the app every call goes to the Rust engine (src-tauri/src/lib.rs).
-// In a plain browser (`npm run dev`) the pretend camera answers instead
-// (mock/camera.js), so the screens can be designed without the native shell.
-import { mock } from "./mock/camera.js";
+// The one place the interface talks to the engine: every call is a Tauri
+// command in src-tauri/src/lib.rs, working on real cameras and real folders.
+// There is no stand-in data; outside the app (a plain browser) calls fail
+// with a message saying so.
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+export const OUTSIDE_APP = "Offload's screens only work inside the Offload app.";
+
 async function invoke(command, args) {
+  if (!inTauri) throw new Error(OUTSIDE_APP);
   const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
   try {
     return await tauriInvoke(command, args);
@@ -33,22 +33,19 @@ const native = {
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   phone: () => invoke("phone"),
   setPhone: (enabled) => invoke("set_phone", { enabled }),
+  openBluetoothSettings: () => invoke("open_bluetooth_settings"),
 };
 
-const engine = inTauri ? native : mock;
+const engine = native;
 
 export const api = {
   ...engine,
 
   /** The system folder picker; resolves to the new settings, or {cancelled: true}. */
   async chooseDestination() {
-    let path = null;
-    if (inTauri) {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      path = await open({ directory: true, multiple: false, title: "Where should the files go?" });
-    } else {
-      path = window.prompt("Folder path (browser preview)", "/Users/you/Movies/Offload/Trips");
-    }
+    if (!inTauri) throw new Error(OUTSIDE_APP);
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const path = await open({ directory: true, multiple: false, title: "Where should the files go?" });
     if (!path) return { ...(await engine.settings()), cancelled: true };
     return engine.setDestination(String(path));
   },
@@ -56,23 +53,17 @@ export const api = {
   /** Show a folder or a file in Finder / Explorer / Files. */
   async reveal(path) {
     const target = path || (await engine.settings()).destination;
-    if (!inTauri) throw new Error(`Show in Finder works in the app (${target})`);
     const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
     await revealItemInDir(target);
   },
 };
 
-/**
- * Free bytes where the files will land. Real in the app (Rust, fs4); the
- * browser preview pretends to be a nearly full Mac to show the warning.
- */
+/** Free bytes on the disk the files will land on (Rust, fs4). */
 export async function freeSpace(path) {
-  if (!inTauri) return 4.4e9;
   return invoke("free_space", { path });
 }
 
-/** The app's version from Cargo.toml (the browser preview says so instead). */
+/** The app's version from Cargo.toml. */
 export async function appVersion() {
-  if (!inTauri) return "browser preview";
   return invoke("app_version");
 }

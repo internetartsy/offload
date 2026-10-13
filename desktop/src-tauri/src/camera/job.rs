@@ -4,8 +4,8 @@
 //! polls. Nothing on the camera is modified; files are only read.
 //!
 //! Every outside dependency (Bluetooth pairing, Wi-Fi join, media source, HTTP
-//! base, free space) comes in through [`Environment`], which is how the demo
-//! camera and the tests drive a full run without hardware. Brands differ only
+//! base, free space) comes in through [`Environment`], which is how the tests
+//! drive a full run against a stand-in camera. Brands differ only
 //! in how they pair and in their media source; everything else here (choosing,
 //! stop/resume per file, pause, quality folders, the ledger, the disk guard)
 //! is shared. Port of `desktop/camera/offload.py`, plus job-wide pause.

@@ -1,5 +1,5 @@
-//! A stand-in DJI camera for the demo and the tests: datalink over UDP plus
-//! the HTTP file API, on localhost.
+//! A stand-in DJI camera for the tests only (it is not part of the app):
+//! datalink over UDP plus the HTTP file API, on localhost.
 //!
 //! It speaks just enough of the protocol for [`CameraLink`](super::datalink::CameraLink)
 //! to run unchanged (handshake, heartbeats, playback status, and a media list
@@ -18,10 +18,10 @@ use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 
-use super::datalink::udp_header;
-use super::duml::{self, Frame};
-use super::manifest::{self, INTERNAL_QUERY_CTR};
-use super::pairing::WifiCredentials;
+use offload_lib::camera::datalink::udp_header;
+use offload_lib::camera::duml::{self, Frame};
+use offload_lib::camera::manifest::{self, INTERNAL_QUERY_CTR};
+use offload_lib::camera::pairing::WifiCredentials;
 
 pub const DEMO_MANIFEST: &[u8] = include_bytes!("../../fixtures/osmosis/op4_45.bin");
 const CHUNK: usize = 400;
@@ -302,7 +302,7 @@ impl FakePairing {
     }
 }
 
-impl super::job::Pairing for FakePairing {
+impl offload_lib::camera::job::Pairing for FakePairing {
     fn start(&mut self) {
         let (on_event, after, creds, closed) = (self.on_event.clone(), self.approve_after, self.credentials.clone(), self.closed.clone());
         std::thread::spawn(move || {
@@ -343,11 +343,11 @@ impl super::job::Pairing for FakePairing {
     }
 }
 
-/// A complete offload environment backed by a [`FakeCamera`]: the app's demo
-/// camera, and what the end-to-end tests run against.
-pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, sort_by_quality: bool, choose: bool, approve_after: Duration) -> super::job::Environment {
-    use super::datalink::CameraLink;
-    use super::job::{DjiSource, Environment};
+/// A complete offload environment backed by a [`FakeCamera`]: what the
+/// end-to-end tests run against.
+pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, sort_by_quality: bool, choose: bool, approve_after: Duration) -> offload_lib::camera::job::Environment {
+    use offload_lib::camera::datalink::CameraLink;
+    use offload_lib::camera::job::{DjiSource, Environment};
     let (udp, poke, http) = (cam.udp_port, cam.poke_port, cam.http_port);
     Environment {
         destination,
@@ -359,7 +359,7 @@ pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, 
         }),
         http_host: "127.0.0.1".into(),
         http_port: http,
-        free_space: Box::new(super::job::disk_free),
+        free_space: Box::new(offload_lib::camera::job::disk_free),
         pair_timeout: Duration::from_secs(30),
         reserve_bytes: 0,
         sort_by_quality,

@@ -1,7 +1,7 @@
 //! The Rust media-list decoder against the captured camera file lists in
 //! `fixtures/osmosis/` (from the Osmosis project, MIT). The golden files are
 //! the authority; the same checks the Python app ran. The Pocket 4 Pro
-//! capture (`op4_45.bin`) is also the demo camera's card.
+//! capture (`op4_45.bin`) is also the card of the tests' stand-in camera.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

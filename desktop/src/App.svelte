@@ -1,10 +1,9 @@
 <script>
-  // Offload's screens. Talks to the engine only through $lib/native.js
-  // (the pretend camera in step 2; Rust from step 4).
+  // Offload's screens. Talks to the Rust engine only through $lib/native.js.
   import { ModeWatcher } from "mode-watcher";
   import { toast } from "svelte-sonner";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
-  import { api, appVersion } from "$lib/native.js";
+  import { api, appVersion, inTauri, OUTSIDE_APP } from "$lib/native.js";
   import AppHeader from "$lib/components/offload/AppHeader.svelte";
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
@@ -23,14 +22,22 @@
   let phoneEnabled = $state(false);
   let phoneAvailable = $state(true);
 
-  appVersion().then((v) => (version = v));
-  api.capabilities().then((c) => (capabilities = c)).catch(() => (capabilities = { bluetooth: false }));
+  appVersion().then((v) => (version = v)).catch(() => {});
+  async function refreshCapabilities() {
+    try {
+      capabilities = await api.capabilities();
+    } catch {
+      capabilities = { bluetooth: false, bluetooth_permission: "unavailable" };
+    }
+  }
+  refreshCapabilities();
   api.phone().then((p) => {
     phoneEnabled = Boolean(p.enabled);
     phoneAvailable = p.available !== false;
   }).catch(() => {});
 
   async function poll() {
+    if (!inTauri) return;
     try {
       offload = await api.offload();
     } catch (e) {
@@ -104,7 +111,10 @@
       {#if leaving && busy}
         <div class="mb-4 text-center text-[13px] text-white/85" role="status">Stopping the last connection…</div>
       {/if}
-      <CameraPicker {capabilities} onConnect={(cam) => (cam.demo ? start(cam) : (asking = cam))} {busy} />
+      {#if !inTauri}
+        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900" role="alert">{OUTSIDE_APP}</div>
+      {/if}
+      <CameraPicker {capabilities} onConnect={(cam) => (asking = cam)} onScanned={refreshCapabilities} {busy} />
       {#if phoneEnabled}<div class="mt-6"><PhonePanel /></div>{/if}
     {/if}
   </main>

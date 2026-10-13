@@ -41,14 +41,58 @@ pub fn bluetooth_allowed() -> bool {
     std::env::current_exe().map(|p| p.to_string_lossy().contains(".app/Contents/MacOS/")).unwrap_or(false)
 }
 
+/// This app's Bluetooth permission, read without asking for it:
+/// `granted`, `not_determined` (macOS asks on the first search), `denied`,
+/// `restricted` (blocked by a device policy), or `unavailable` (a macOS
+/// development build, which macOS would stop if it touched Bluetooth).
+/// Windows and Linux have no per-app Bluetooth permission: `granted`.
+pub fn permission() -> &'static str {
+    if !bluetooth_allowed() {
+        return "unavailable";
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_core_bluetooth::{CBManager, CBManagerAuthorization};
+        // SAFETY: a class property read; it allocates no manager and shows no prompt.
+        let state = unsafe { CBManager::authorization_class() };
+        return match state {
+            CBManagerAuthorization::AllowedAlways => "granted",
+            CBManagerAuthorization::Denied => "denied",
+            CBManagerAuthorization::Restricted => "restricted",
+            _ => "not_determined",
+        };
+    }
+    #[cfg(not(target_os = "macos"))]
+    "granted"
+}
+
+/// Open the system's Bluetooth settings (on macOS, the privacy page where
+/// Offload is switched on).
+pub fn open_settings() -> Result<(), String> {
+    let result = if cfg!(target_os = "macos") {
+        std::process::Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth").status()
+    } else if cfg!(windows) {
+        std::process::Command::new("cmd").args(["/C", "start", "", "ms-settings:bluetooth"]).status()
+    } else {
+        std::process::Command::new("gnome-control-center").arg("bluetooth").status()
+    };
+    result.map(|_| ()).map_err(|e| format!("Couldn't open Bluetooth settings: {e}"))
+}
+
 /// Supported cameras nearby, best first.
 pub fn scan(seconds: f64) -> Result<Vec<AdvertInfo>, String> {
-    if !bluetooth_allowed() {
-        return Err("Bluetooth needs the packaged Offload.app on macOS; a development build would be stopped by macOS.".into());
+    match permission() {
+        "unavailable" => return Err("Bluetooth needs the packaged Offload.app on macOS; a development build would be stopped by macOS.".into()),
+        "denied" => return Err("Offload isn't allowed to use Bluetooth. Switch it on in System Settings → Privacy & Security → Bluetooth.".into()),
+        "restricted" => return Err("Bluetooth is blocked on this Mac by a device policy.".into()),
+        _ => {}
     }
     RUNTIME.block_on(async move {
         let manager = Manager::new().await.map_err(|e| format!("Bluetooth: {e}"))?;
-        let adapter = manager.adapters().await.map_err(|e| format!("Bluetooth: {e}"))?.into_iter().next().ok_or("No Bluetooth adapter found.")?;
+        let adapter = manager.adapters().await.map_err(|e| format!("Bluetooth: {e}"))?.into_iter().next().ok_or("No Bluetooth adapter found on this computer.")?;
+        if adapter.adapter_state().await.ok() == Some(btleplug::api::CentralState::PoweredOff) {
+            return Err("Bluetooth is off. Turn it on, then search again.".to_string());
+        }
         adapter.start_scan(ScanFilter::default()).await.map_err(|e| format!("Bluetooth: {e}"))?;
         tokio::time::sleep(Duration::from_secs_f64(seconds.clamp(2.0, 15.0))).await;
         let _ = adapter.stop_scan().await;

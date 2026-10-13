@@ -11,7 +11,17 @@
   import SaveFolder from "./SaveFolder.svelte";
 
   /** Home screen: find cameras over Bluetooth, pick one, see where files go. */
-  let { capabilities = null, onConnect, busy = false } = $props();
+  let { capabilities = null, onConnect, onScanned = () => {}, busy = false } = $props();
+  const permission = $derived(capabilities?.bluetooth_permission);
+  const blocked = $derived(permission === "denied" || permission === "restricted");
+
+  async function openSettings() {
+    try {
+      await api.openBluetoothSettings();
+    } catch (e) {
+      error = e.message;
+    }
+  }
   let scanning = $state(false);
   let cameras = $state(null);
   let error = $state(null);
@@ -27,6 +37,7 @@
       error = e.message;
     } finally {
       scanning = false;
+      onScanned(); // the first search is when macOS asks; pick up the answer
     }
   }
 
@@ -63,14 +74,33 @@
     </div>
   </section>
 
-  {#if capabilities?.bluetooth === false}
+  {#if blocked}
+    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200" role="alert">
+      <span class="min-w-0 flex-1">
+        <strong class="font-semibold">Offload needs Bluetooth.</strong>
+        {permission === "restricted"
+          ? "Bluetooth is blocked on this computer by a device policy."
+          : "Switch Offload on in System Settings → Privacy & Security → Bluetooth, then search again."}
+      </span>
+      {#if permission === "denied"}<Button size="sm" variant="outline" onclick={openSettings}>Open Bluetooth settings</Button>{/if}
+    </div>
+  {:else if permission === "not_determined"}
+    <p class="text-center text-[13px] text-muted-foreground">
+      The first search asks to let Offload use Bluetooth; click <strong class="font-medium text-foreground">Allow</strong>. Connecting
+      also asks for Local Network, so it can reach the camera's Wi-Fi.
+    </p>
+  {:else if permission === "unavailable" && capabilities?.bluetooth_reason}
     <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200">
-      <strong class="font-semibold">Bluetooth is off.</strong>
-      {capabilities.bluetooth_reason || "Allow Offload in System Settings → Privacy & Security → Bluetooth, then search again."}
+      <strong class="font-semibold">Bluetooth is off.</strong> {capabilities.bluetooth_reason}
     </div>
   {/if}
 
-  {#if error && capabilities?.bluetooth !== false}<p class="text-center text-[13px] text-rec" role="alert">{error}</p>{/if}
+  {#if error && !blocked}
+    <div class="flex flex-wrap items-center justify-center gap-3 text-center text-[13px] text-rec" role="alert">
+      <span>{error}</span>
+      {#if /Bluetooth is off|Privacy/.test(error)}<Button size="sm" variant="outline" onclick={openSettings}>Open Bluetooth settings</Button>{/if}
+    </div>
+  {/if}
 
   {#if cameras}
     <div class="divide-y overflow-hidden rounded-xl bg-card">
@@ -93,15 +123,14 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <span class="truncate text-sm font-medium">{cam.model || cam.name}</span>
-              {#if cam.demo}<Badge variant="info">Simulated</Badge>
-              {:else if !cam.supported}<Badge variant="destructive">Not supported</Badge>
+              {#if !cam.supported}<Badge variant="destructive">Not supported</Badge>
               {:else if cam.verified}<Badge variant="success">Tested</Badge>
               {:else}<Badge variant="warning">Untested</Badge>{/if}
             </div>
-            <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{cam.demo ? "Built-in stand-in for trying the flow" : cam.name}</div>
+            <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{cam.name}</div>
           </div>
-          {#if !cam.demo}<SignalBars level={signal(cam.rssi)} />{/if}
-          <Button size="sm" variant={cam.supported && !cam.demo ? "default" : "outline"} onclick={() => onConnect(cam)} disabled={busy || !cam.supported}>
+          <SignalBars level={signal(cam.rssi)} />
+          <Button size="sm" variant={cam.supported ? "default" : "outline"} onclick={() => onConnect(cam)} disabled={busy || !cam.supported}>
             Connect <ChevronRight />
           </Button>
         </div>

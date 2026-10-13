@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 
 use offload_lib::camera::job::{Environment, Offload, LEDGER};
 use offload_lib::camera::models::model_by_id;
-use offload_lib::camera::simulator::{demo_environment, FakeCamera};
+#[path = "support/simulator.rs"]
+mod simulator;
+use simulator::{demo_environment, FakeCamera};
 use serde_json::Value;
 
 fn temp(name: &str) -> PathBuf {

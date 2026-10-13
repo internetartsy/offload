@@ -6,8 +6,7 @@
 pub mod camera;
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Mutex;
 
 use serde_json::{json, Value};
 use tauri::{Manager, State};
@@ -15,16 +14,10 @@ use tauri::{Manager, State};
 use camera::job::{real_environment, Offload};
 use camera::models::{self, find_model, resolve};
 use camera::places::Places;
-use camera::simulator::{demo_environment, FakeCamera};
-
-const DEMO_CAMERA_ID: &str = "demo-camera";
-const DEMO_FILE_BYTES: usize = 6 * 1024 * 1024;
 
 struct AppState {
     job: Option<Offload>,
-    demo: Option<Arc<FakeCamera>>,
     places: Places,
-    data_dir: PathBuf,
 }
 
 type Shared<'a> = State<'a, Mutex<AppState>>;
@@ -51,32 +44,32 @@ fn free_space(path: String) -> Result<u64, String> {
 #[tauri::command]
 fn capabilities(state: Shared) -> Value {
     let st = state.lock().unwrap();
-    let allowed = camera::ble::bluetooth_allowed();
+    let permission = camera::ble::permission();
     json!({
-        "bluetooth": allowed,
-        "bluetooth_reason": if allowed { Value::Null } else { json!("This is a development build: macOS only lets the packaged Offload.app use Bluetooth. The demo camera runs the full flow.") },
+        "bluetooth": permission != "unavailable",
+        "bluetooth_permission": permission,
+        "bluetooth_reason": if permission == "unavailable" { json!("This is a development build: macOS only lets the packaged Offload.app use Bluetooth.") } else { Value::Null },
         "platform": std::env::consts::OS,
-        "demo": true,
         "destination": st.places.destination().to_string_lossy(),
         "models": models::models().iter().map(|m| json!({"name": m.name, "verified": m.verified})).collect::<Vec<_>>(),
     })
 }
 
-/// Cameras nearby (blocking Bluetooth scan, so it runs off the main thread),
-/// plus the built-in demo camera.
+/// Cameras nearby (a blocking Bluetooth scan, so it runs off the main thread).
 #[tauri::command]
 async fn scan(seconds: Option<f64>) -> Value {
     let found = tauri::async_runtime::spawn_blocking(move || camera::ble::scan(seconds.unwrap_or(6.0))).await;
-    let (mut cameras, error) = match found {
+    let (cameras, error) = match found {
         Ok(Ok(list)) => (list.into_iter().map(|c| serde_json::to_value(c).unwrap()).collect::<Vec<_>>(), Value::Null),
         Ok(Err(e)) => (Vec::new(), json!(e)),
         Err(e) => (Vec::new(), json!(e.to_string())),
     };
-    cameras.push(json!({
-        "id": DEMO_CAMERA_ID, "name": "Demo camera", "rssi": null,
-        "model": "Osmo Pocket 4 Pro (simulated)", "supported": true, "verified": true, "demo": true, "brand": "dji",
-    }));
     json!({"cameras": cameras, "error": error})
+}
+
+#[tauri::command]
+fn open_bluetooth_settings() -> Result<(), String> {
+    camera::ble::open_settings()
 }
 
 #[tauri::command]
@@ -94,20 +87,10 @@ fn start(state: Shared, id: String, name: Option<String>, model: Option<String>)
     if st.job.as_ref().is_some_and(|j| !j.finished()) {
         return Err("an offload is already running".into());
     }
-    let (camera_model, label, env) = if id == DEMO_CAMERA_ID {
-        if st.demo.is_none() {
-            st.demo = Some(FakeCamera::start(DEMO_FILE_BYTES, None).map_err(|e| e.to_string())?);
-        }
-        let cam = st.demo.clone().unwrap();
-        let env = demo_environment(&cam, st.data_dir.join("demo-inbox"), st.places.sort_by_quality(), true, Duration::from_secs(2));
-        (models::model_by_id(0x0022).unwrap(), "Demo camera".to_string(), env)
-    } else {
-        let label: String = name.unwrap_or_else(|| "DJI camera".into()).chars().take(80).collect();
-        let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
-        let dest = st.places.ensure()?;
-        (camera_model, label, real_environment(dest, st.places.sort_by_quality()))
-    };
-    let job = Offload::new(&id, &label, camera_model, env);
+    let label: String = name.unwrap_or_else(|| "DJI camera".into()).chars().take(80).collect();
+    let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
+    let dest = st.places.ensure()?;
+    let job = Offload::new(&id, &label, camera_model, real_environment(dest, st.places.sort_by_quality()));
     job.start();
     let snap = job.snapshot();
     st.job = Some(job);
@@ -197,7 +180,7 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
-            app.manage(Mutex::new(AppState { job: None, demo: None, places, data_dir }));
+            app.manage(Mutex::new(AppState { job: None, places }));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -205,6 +188,7 @@ pub fn run() {
             free_space,
             capabilities,
             scan,
+            open_bluetooth_settings,
             offload_state,
             start,
             cancel,

@@ -35,3 +35,7 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# Read macOS's Bluetooth permission without triggering the prompt (already in the tree via btleplug).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std", "CBManager"] }
