@@ -67,6 +67,28 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 - Bluetooth refuses to start outside a packaged `.app` on macOS (a dev build
   would be killed by macOS); test cameras with the packaged app.
 
+## Live camera test (verified 2026-10-13, Osmo Pocket 4 Pro)
+
+The whole workflow ran on hardware: pair → Wi-Fi details → access point on →
+join → datalink up (3 s) → 112 files listed → 3 clips copied (~37 MB/s).
+
+- Install a local build signed with a stable identity, or macOS resets Bluetooth
+  and Local Network permission on every build and then silently blocks the
+  camera traffic ("No route to host", os error 65):
+  `npm run tauri build -- --bundles app && sh scripts/sign-local.sh`, then
+  replace `/Applications/Offload.app` in place (never via the Trash).
+  The self-signed "Offload Local Dev" certificate lives in the login keychain.
+- First run after a new identity: allow Bluetooth and Local Network when asked.
+  A stuck Bluetooth request: `tccutil reset BluetoothAlways app.offload.desktop`.
+- Pocket 4 Pro specifics the code handles: pairing status 8 = already paired,
+  9 = not yet (open Settings → Pairing on the camera); Wi-Fi mode `00 06`/`00 ff`
+  = access point off, switched on with `0x07/0x48 00`; the Bluetooth link is the
+  lease on the access point (keepalive `0x00/0x2B 01 01` every second).
+- `cargo run --example probe_camera` opens the media session and lists files
+  from Terminal while Offload holds the camera's Wi-Fi: it tells a camera
+  problem from a macOS permission problem.
+- The connection log is `~/Library/Application Support/app.offload.desktop/logs/last-connection.log`.
+
 ## Rules
 
 - Package versions are pinned exactly in `package.json`; Cargo.lock pins crates.
