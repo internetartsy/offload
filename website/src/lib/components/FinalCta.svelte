@@ -1,11 +1,12 @@
 <script>
   import Button from "./Button.svelte";
+  import { finalCta } from "../content.js";
 </script>
 
 <section class="final">
   <div class="wrap inner">
-    <h2>Next shoot, skip the cable.</h2>
-    <p>Two minutes of setup, then it's Find my camera → Connect every time.</p>
+    <h2>{finalCta.title}</h2>
+    <p>{finalCta.text}</p>
     <div class="row">
       <Button href="#connect">Set it up</Button>
       <Button href="#platforms" variant="ghost">Check your system</Button>

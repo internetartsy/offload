@@ -2,6 +2,7 @@
   import Nav from "./lib/components/Nav.svelte";
   import Hero from "./lib/components/Hero.svelte";
   import FillText from "./lib/components/FillText.svelte";
+  import Audience from "./lib/components/Audience.svelte";
   import Ways from "./lib/components/Ways.svelte";
   import Steps from "./lib/components/Steps.svelte";
   import Features from "./lib/components/Features.svelte";
@@ -20,6 +21,7 @@
 <main>
   <Hero />
   <section class="section problem"><div class="wrap"><FillText text={problem} /></div></section>
+  <Audience />
   <Ways />
   <Steps />
   <Features />

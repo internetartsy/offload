@@ -8,6 +8,33 @@ export const nav = [
   { label: "FAQ", href: "#faq" },
 ];
 
+// The hook: who it's for, the job it does, and proof it does it.
+export const hero = {
+  tag: "For action cameras · Mac, Windows, Ubuntu",
+  lead: "Your clips, off any action camera and onto your computer.",
+  leadEnd: "No cable, no phone, no cloud.",
+  sub: "Pairs over Bluetooth, copies over Wi-Fi at full quality, sorts by resolution as it lands. DJI today, GoPro next, every other camera through your phone.",
+};
+
+// Measured on a live Osmo Pocket 4 Pro → MacBook (2026-10-13).
+export const proof = [
+  { value: "37 MB/s", label: "full-quality copy over the camera's own Wi-Fi" },
+  { value: "15 s", label: "to list 112 clips from the card" },
+  { value: "Once", label: "you approve the computer on the camera, then it just connects" },
+  { value: "4 MB", label: "native app for Mac, Windows and Ubuntu" },
+];
+
+export const audience = {
+  eyebrow: "Who it's for",
+  title: "Shoot on an action camera, edit on a laptop",
+  lead: "If the end of a shoot means the phone app, a cloud folder and finally a cable, Offload is for you.",
+  people: [
+    { who: "Vloggers and YouTubers", why: "Today's clips on the editing machine before the coffee's done." },
+    { who: "Travel and outdoor shooters", why: "Empty the card at the hotel, with no cable in the bag and no signal needed." },
+    { who: "Small production crews", why: "Every camera's footage straight to the edit drive, sorted by resolution." },
+  ],
+};
+
 export const transfer = {
   camera: "Osmo Pocket 4 Pro",
   steps: [
@@ -23,7 +50,7 @@ export const transfer = {
 };
 
 export const problem =
-  "Getting clips off a camera shouldn't take three apps. Usually it's the phone app, then a cloud folder, then a cable when the cloud gives up. Offload skips all of it and copies straight to your computer.";
+  "Finish shooting, start editing. The camera's own app backs up to your phone; Offload goes straight to your editing machine, with no phone app, cloud folder or cable in between.";
 
 export const ways = [
   {
@@ -209,6 +236,11 @@ export const cameras = {
     },
   ],
   note: "The DJI protocol comes from the open-source Osmosis project, which tested these models on hardware. Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",
+};
+
+export const finalCta = {
+  title: "Finish shooting, start editing.",
+  text: "Two minutes of setup, then it's Find my camera → Connect every time.",
 };
 
 export const faq = [
