@@ -1,0 +1,4 @@
+# The email Worker (api/download-link.js) deploys to Cloudflare, not Vercel.
+api
+node_modules
+dist
