@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import SectionHead from "./SectionHead.svelte";
   import OsGuide from "./OsGuide.svelte";
-  import { connect } from "../content.js";
+  import { connect, source } from "../content.js";
 
   let active = $state("mac");
 
@@ -35,7 +35,7 @@
     <SectionHead
       eyebrow="Connect"
       title="Set it up on your computer"
-      lead="Pick your system. Each guide covers copying from the camera and receiving from a phone."
+      lead="Pick your system. Install the app, allow Bluetooth, and connect your camera."
     />
     <div class="tabs" role="tablist" aria-label="Operating system">
       {#each connect as os, i}
@@ -50,6 +50,10 @@
       <OsGuide guide={current.desktop} />
       <OsGuide guide={current.phone} />
     </div>
+    <p class="source">
+      {source.text}
+      <a href={source.repo} target="_blank" rel="noopener">Offload on GitHub →</a>
+    </p>
   </div>
 </section>
 
@@ -57,6 +61,8 @@
   .tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--card); border-radius: 999px; margin-bottom: 22px; }
   button { border: 0; background: transparent; color: var(--muted); font: 600 14px var(--font); padding: 9px 20px; border-radius: 999px; cursor: pointer; }
   button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+  .source { margin-top: 18px; color: var(--muted); font-size: 14.5px; }
+  .source a { color: var(--text); font-weight: 600; margin-left: 4px; }
   .guides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
   @media (max-width: 860px) { .guides { grid-template-columns: 1fr; } }
 </style>

@@ -1,6 +1,5 @@
 <script>
-  /** One app's setup steps for one system, with copyable commands. */
-  import CommandBlock from "./CommandBlock.svelte";
+  /** One app's setup steps for one system. */
   let { guide } = $props();
 </script>
 
@@ -8,10 +7,7 @@
   <h3>{guide.title}</h3>
   <ol>
     {#each guide.steps as step}
-      <li>
-        <p>{step.text}</p>
-        {#if step.cmd}<CommandBlock cmd={step.cmd} />{/if}
-      </li>
+      <li><p>{step.text}</p></li>
     {/each}
   </ol>
 </div>

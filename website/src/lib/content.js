@@ -107,19 +107,18 @@ export const connect = [
     desktop: {
       title: "Camera → Mac",
       steps: [
-        { text: "Install Node.js and Rust once.", cmd: "brew install node rust" },
-        { text: "Build Offload. It makes Offload.app and a .dmg; drag the app into Applications.", cmd: "cd offload/desktop && npm install && npm run package" },
-        { text: "Allow Bluetooth and Local Network when macOS asks." },
+        { text: "Get the download link by email (Download, below), open Offload.dmg and drag Offload into Applications." },
+        { text: "Open Offload. Allow Bluetooth and Local Network when macOS asks." },
         { text: "Close DJI Mimo on your phone, wake the camera, then Find my camera → Connect." },
-        { text: "Choose where to save, and tap ✓ on the camera the first time." },
+        { text: "Choose where to save, tap ✓ on the camera the first time, then pick the clips to copy." },
       ],
     },
     phone: {
       title: "Phone → Mac",
       steps: [
-        { text: "Start the receiver (Python 3.11+). Receiving from a phone isn't inside Offload 2.0 yet.", cmd: "cd offload/phone/receiver && sh install.sh && ./venv/bin/python desktop.py" },
+        { text: "Receiving from a phone is coming to Offload 2. Until then it runs as a separate receiver." },
         { text: "Put the phone and the Mac on the same Wi-Fi, or on the phone's hotspot." },
-        { text: "Scan the QR code with the Offload app, or open the link under it in the phone's browser." },
+        { text: "Scan the receiver's QR code with the Offload phone app, or open its link in the phone's browser." },
         { text: "Pick clips from Photos or Files. They land in ~/Movies/Offload." },
       ],
     },
@@ -130,18 +129,18 @@ export const connect = [
     desktop: {
       title: "Camera → Windows PC",
       steps: [
-        { text: "Install Node.js and Rust (rustup.rs), then build in a terminal. It makes a setup wizard.", cmd: "cd offload\\desktop && npm install && npm run tauri build -- --bundles nsis" },
-        { text: "Run the setup from src-tauri\\target\\release\\bundle\\nsis, then turn Bluetooth on in Settings → Bluetooth & devices." },
-        { text: "Open Offload from the Start menu." },
+        { text: "Get the download link by email (Download, below) and run Offload-Setup.exe." },
+        { text: "Turn Bluetooth on in Settings → Bluetooth & devices, then open Offload from the Start menu." },
         { text: "Find my camera → Connect. Offload joins the camera's Wi-Fi by itself; if Windows refuses, it shows the network and password to join from the taskbar." },
+        { text: "Choose where to save, then pick the clips to copy." },
       ],
     },
     phone: {
       title: "Phone → Windows PC",
       steps: [
-        { text: "Start the receiver (Python 3.11+); it isn't inside Offload 2.0 yet.", cmd: "cd offload\\phone\\receiver && install.bat && venv\\Scripts\\python desktop.py" },
+        { text: "Receiving from a phone is coming to Offload 2. Until then it runs as a separate receiver." },
         { text: "If Windows Firewall asks, allow it on private networks so the phone can reach it." },
-        { text: "Scan the QR code with the phone app, or open the link in the phone's browser." },
+        { text: "Scan the receiver's QR code with the phone app, or open its link in the phone's browser." },
       ],
     },
   },
@@ -151,22 +150,28 @@ export const connect = [
     desktop: {
       title: "Camera → Ubuntu",
       steps: [
-        { text: "Install the system parts and Rust once.", cmd: "sudo apt install -y bluez network-manager nodejs npm libwebkit2gtk-4.1-dev librsvg2-dev patchelf libdbus-1-dev build-essential && curl https://sh.rustup.rs -sSf | sh" },
-        { text: "Build Offload as a .deb and install it.", cmd: "cd offload/desktop && npm install && npm run tauri build -- --bundles deb && sudo apt install ./src-tauri/target/release/bundle/deb/*.deb" },
-        { text: "Open Offload from the Applications menu." },
-        { text: "Find my camera → Connect. Offload joins the camera's Wi-Fi with nmcli." },
+        { text: "Get the download link by email (Download, below). Double-click offload_amd64.deb to install it, or run Offload.AppImage." },
+        { text: "Make sure Bluetooth is on (Settings → Bluetooth), then open Offload from the Applications menu." },
+        { text: "Find my camera → Connect. Offload joins the camera's Wi-Fi with NetworkManager." },
+        { text: "Choose where to save, then pick the clips to copy." },
       ],
     },
     phone: {
       title: "Phone → Ubuntu",
       steps: [
-        { text: "Start the receiver (Python 3.11+); it isn't inside Offload 2.0 yet.", cmd: "cd offload/phone/receiver && sh install.sh && ./venv/bin/python desktop.py" },
-        { text: "If ufw is on, allow the port it shows (8787 by default).", cmd: "sudo ufw allow 8787/tcp" },
-        { text: "Scan the QR code with the phone app, or open the link in the phone's browser." },
+        { text: "Receiving from a phone is coming to Offload 2. Until then it runs as a separate receiver." },
+        { text: "If ufw is on, allow the port the receiver shows (8787 by default)." },
+        { text: "Scan the receiver's QR code with the phone app, or open its link in the phone's browser." },
       ],
     },
   },
 ];
+
+// Building from source, the phone receiver and the code all live on GitHub.
+export const source = {
+  repo: "https://github.com/internetartsy/offload",
+  text: "Want to build it yourself or run the phone receiver? The code and build guides are on GitHub.",
+};
 
 export const tree = [
   { depth: 0, name: "Offload/", dim: "~/Movies/" },
@@ -224,11 +229,12 @@ export const footer = {
   legal: "DJI, Osmo and Mimo are trademarks of SZ DJI Technology. Offload is not affiliated with DJI. MIT licence; camera protocol from the open-source Osmosis project (MIT).",
 };
 
-// Installers come from the GitHub Actions release (push a tag like v1.0.0).
-// Set `base` to "https://github.com/<owner>/<repo>/releases/latest/download"
-// once the repository exists; until then the buttons say they're coming.
+// Downloads go out by email: the visitor enters an address and the mail
+// service (website/api/download-link.js) sends a link to the installer for
+// their system. Set `mailEndpoint` to that service's URL once it is deployed;
+// until then the form says email delivery isn't set up yet.
 export const downloads = {
-  base: null,
+  mailEndpoint: null,
   version: "2.0.0",
   systems: [
     {

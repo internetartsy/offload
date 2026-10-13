@@ -3,76 +3,102 @@
   import SectionHead from "./SectionHead.svelte";
   import { downloads } from "../content.js";
 
-  // Lead with the visitor's own system; the others stay one glance away.
-  let mine = $state("mac");
+  // Lead with the visitor's own system (Mac unless the browser says otherwise).
+  let system = $state("mac");
+  let email = $state("");
+  let status = $state("idle"); // idle | sending | sent | error
+  let message = $state("");
+
   onMount(() => {
     const ua = navigator.userAgent;
-    mine = /Windows/i.test(ua) ? "windows" : /Linux/i.test(ua) && !/Android/i.test(ua) ? "ubuntu" : "mac";
+    system = /Windows/i.test(ua) ? "windows" : /Linux/i.test(ua) && !/Android/i.test(ua) ? "ubuntu" : "mac";
   });
 
-  const href = (file) => (downloads.base ? `${downloads.base}/${file}` : null);
+  const chosen = $derived(downloads.systems.find((s) => s.id === system));
+  const valid = $derived(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()));
+
+  async function send(e) {
+    e.preventDefault();
+    if (!valid || !downloads.mailEndpoint) return;
+    status = "sending";
+    message = "";
+    try {
+      const res = await fetch(downloads.mailEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), system }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "That didn't send. Try again in a minute.");
+      status = "sent";
+    } catch (err) {
+      status = "error";
+      message = err.message;
+    }
+  }
 </script>
 
 <section class="section" id="download">
   <div class="wrap">
     <SectionHead
       eyebrow="Download · version {downloads.version}"
-      title="Install it like any other app"
-      lead="A .dmg for Mac, a setup wizard for Windows, a .deb or AppImage for Ubuntu. Offload 2.0 is a small native app: about 4 MB on a Mac."
+      title="Get the download link in your inbox"
+      lead="Enter your email and we'll send the installer for your computer straight away. Offload 2.0 is a small native app: about 4 MB on a Mac."
     />
-    <div class="grid">
-      {#each downloads.systems as sys}
-        <article class="card" class:mine={sys.id === mine}>
-          <div class="top">
-            <h3>{sys.name}</h3>
-            {#if sys.id === mine}<span class="you">Your system</span>{/if}
-          </div>
-          <p class="req">{sys.req}</p>
-          <div class="files">
-            {#each sys.files as f}
-              {#if href(f.file)}
-                <a class="file" href={href(f.file)}>
-                  <span class="app">{f.app}<small>{f.note}</small></span>
-                  <code>{f.file}</code>
-                </a>
-              {:else}
-                <span class="file off" aria-disabled="true">
-                  <span class="app">{f.app}<small>{f.note}</small></span>
-                  <code>{f.file}</code>
-                </span>
-              {/if}
+    <div class="card">
+      {#if status === "sent"}
+        <div class="sent" role="status">
+          <h3>Check your inbox</h3>
+          <p>We sent the {chosen.name} download link to <strong>{email.trim()}</strong>. It can take a minute; look in spam if it doesn't show up.</p>
+          <button class="link" onclick={() => (status = "idle")}>Send to another address</button>
+        </div>
+      {:else}
+        <form onsubmit={send}>
+          <div class="systems" role="radiogroup" aria-label="Your computer">
+            {#each downloads.systems as s}
+              <button type="button" role="radio" aria-checked={system === s.id} class:on={system === s.id} onclick={() => (system = s.id)}>
+                {s.name}
+              </button>
             {/each}
           </div>
-          <p class="how">{sys.how}</p>
-        </article>
-      {/each}
+          <p class="req">{chosen.req} · {chosen.files.map((f) => f.file).join(" or ")}</p>
+          <div class="row">
+            <label class="sr" for="dl-email">Email</label>
+            <input id="dl-email" type="email" placeholder="you@example.com" autocomplete="email" bind:value={email} required />
+            <button type="submit" class="go" disabled={!valid || status === "sending" || !downloads.mailEndpoint}>
+              {status === "sending" ? "Sending…" : `Email me the ${chosen.name} link`}
+            </button>
+          </div>
+          {#if status === "error"}<p class="err" role="alert">{message}</p>{/if}
+          {#if !downloads.mailEndpoint}
+            <p class="soon">Email delivery isn't switched on yet. It opens with the first public release.</p>
+          {/if}
+          <p class="how">{chosen.how}</p>
+          <p class="fine">We only use your email to send this link.</p>
+        </form>
+      {/if}
     </div>
-    {#if !downloads.base}
-      <p class="soon">Downloads go live with the first release. Until then, <a href="#connect">build it yourself</a> in a couple of commands.</p>
-    {/if}
   </div>
 </section>
 
 <style>
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .card { background: var(--card); border-radius: var(--radius); padding: 24px; display: grid; gap: 12px; align-content: start; border: 2px solid transparent; }
-  .mine { border-color: var(--ink); }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  h3 { font-size: 22px; font-weight: 600; }
-  .you { font: 600 12px var(--font); background: var(--ink); color: var(--bg); padding: 4px 10px; border-radius: 999px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 28px; max-width: 720px; }
+  form { display: grid; gap: 14px; }
+  .systems { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--bg); border-radius: 999px; justify-self: start; }
+  .systems button { border: 0; background: transparent; color: var(--muted); font: 600 14px var(--font); padding: 8px 18px; border-radius: 999px; cursor: pointer; }
+  .systems button.on { background: var(--ink); color: var(--bg); }
   .req { color: var(--muted); font-size: 13.5px; }
-  .files { display: grid; gap: 8px; margin-top: 4px; }
-  .file {
-    display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--bg);
-    text-decoration: none; border: 1px solid var(--line); min-width: 0;
-  }
-  a.file:hover { border-color: var(--ink); }
-  .app { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 15px; }
-  small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
-  code { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-  .off { opacity: 0.6; cursor: not-allowed; }
-  .how { color: var(--muted); font-size: 13.5px; }
-  .soon { margin-top: 18px; color: var(--muted); font-size: 14.5px; }
-  .soon a { color: var(--text); font-weight: 600; }
-  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  input { flex: 1 1 240px; min-width: 0; font: 500 16px var(--font); padding: 13px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .go { flex: 0 0 auto; border: 0; cursor: pointer; font: 600 15px var(--font); padding: 13px 22px; border-radius: 999px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 28px -10px var(--glow); }
+  .go:disabled { opacity: 0.45; cursor: not-allowed; }
+  .err { color: var(--rec); font-size: 14px; }
+  .soon { color: var(--muted); font-size: 14px; }
+  .how, .fine { color: var(--muted); font-size: 13.5px; }
+  .sent h3 { font-size: 22px; font-weight: 600; }
+  .sent p { color: var(--muted); margin-top: 8px; }
+  .link { margin-top: 14px; border: 0; background: none; padding: 0; color: var(--text); font: 600 14px var(--font); cursor: pointer; text-decoration: underline; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (max-width: 560px) { .go { flex: 1 1 100%; } }
 </style>
