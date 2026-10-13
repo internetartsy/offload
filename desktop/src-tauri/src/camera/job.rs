@@ -185,7 +185,7 @@ pub fn real_environment(destination: PathBuf, sort_by_quality: bool, identity: S
             let say = |m: &str| log(m);
             wifi::join_and_wait(&creds.ssid, &creds.password, CAMERA_IP, 80, &say, &wifi::run)
         }),
-        reachable: Box::new(|| wifi::camera_reachable(CAMERA_IP, 80, Duration::from_secs(1))),
+        reachable: Box::new(|| wifi::camera_answers(CAMERA_IP, 80)),
         source: Box::new(move |model, log| {
             let identity = identity.clone();
             Box::new(DjiSource::new(

@@ -140,6 +140,27 @@ pub fn join(ssid: &str, password: &str, run: &Runner, platform: &str) -> Result<
 /// How long to keep retrying a join while the camera's network is not found.
 pub const JOIN_WINDOW: Duration = Duration::from_secs(90);
 
+/// TCP 7001 is the datalink poke port; a Pocket 4 Pro can be on its own access
+/// point with the HTTP server (port 80) not yet up, so either one counts.
+pub const POKE_PORT: u16 = 7001;
+
+pub fn camera_answers(ip: &str, http_port: u16) -> bool {
+    camera_reachable(ip, http_port, Duration::from_secs(1)) || camera_reachable(ip, POKE_PORT, Duration::from_secs(1))
+}
+
+/// For the log: the Wi-Fi interface's IPv4 address (`192.168.2.x` once on a
+/// DJI camera's access point), or why it isn't known.
+pub fn wifi_address(run: &Runner) -> String {
+    if std::env::consts::OS != "macos" {
+        return "not checked on this system".into();
+    }
+    let Some(iface) = wifi_interface(run) else { return "no Wi-Fi interface".into() };
+    match run(&["ipconfig", "getifaddr", &iface]) {
+        Ok(out) if out.ok && !out.stdout.trim().is_empty() => format!("{} on {iface}", out.stdout.trim()),
+        _ => format!("none yet on {iface}"),
+    }
+}
+
 pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
     match format!("{ip}:{port}").parse::<SocketAddr>() {
         Ok(addr) => TcpStream::connect_timeout(&addr, timeout).is_ok(),
@@ -151,7 +172,7 @@ pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
 /// Returns true when the camera answers. False means the join could not be
 /// automated; the caller asks the person to join by hand.
 pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn Fn(&str), run: &Runner) -> bool {
-    let reachable = || camera_reachable(ip, port, Duration::from_secs(1));
+    let reachable = || camera_answers(ip, port);
     if reachable() {
         return true;
     }
@@ -172,6 +193,7 @@ pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn 
             std::thread::sleep(Duration::from_secs(3));
             continue;
         }
+        log(&format!("wifi: join attempt {attempt} accepted; this computer's Wi-Fi address: {}", wifi_address(run)));
         let deadline = Instant::now() + Duration::from_secs(25);
         while Instant::now() < deadline {
             if reachable() {
