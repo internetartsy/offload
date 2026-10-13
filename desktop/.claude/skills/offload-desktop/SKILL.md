@@ -1,61 +1,55 @@
 ---
 name: offload-desktop
-description: Work on Offload V1 Desktop, the camera-to-computer importer (Bluetooth pairing, camera Wi-Fi, UDP media list, HTTP copy, React UI). Use when changing, running, testing, packaging or live-testing anything under desktop/, adding a camera model, or changing how footage is saved or sorted.
+description: Work on Offload, the Tauri desktop app (Rust camera engine + Svelte screens) that copies DJI Osmo footage over Bluetooth and the camera's Wi-Fi. Use when changing, running, testing, packaging or live-testing anything under desktop/.
 ---
 
-# Offload V1 Desktop
+# Offload desktop (Tauri)
 
-Camera → computer, no phone. Everything lives in `desktop/`; never import
-from `phone/`.
+Everything lives in `desktop/`; never import from `phone/`. Read
+`desktop/CLAUDE.md` first.
 
-## 1. Before changing code
-
-- Read `desktop/CLAUDE.md` and the module you are changing.
-- If the change touches a shared copy (`desktop.py`, `places.py`,
-  `limits.py`, `install.sh`, `install.bat`, `templates/locked.html`), make
-  the identical edit in `phone/receiver/` too.
-
-## 2. Make the change
+## 1. Make the change
 
 | Change | Where | Check against |
 | --- | --- | --- |
-| HTTP route | `app.py` | `tests/test_camera_api.py`, `tests/test_auth.py` route list |
-| Camera protocol / file-list decoding | `camera/duml.py`, `camera/datalink.py`, `camera/manifest.py` | `tests/fixtures/osmosis/*.golden.txt` (exact match) |
-| Pairing / Wi-Fi join | `camera/ble_pair.py`, `camera/wifi.py` | `tests/test_camera_protocol.py` (pure state machine, no radio) |
-| Transfer behaviour (resume, skip, sort, disk guard) | `camera/offload.py` | `tests/test_camera_offload.py` against `camera/simulator.py` |
-| New camera model | `camera/models.py` (id, port, poke) | an advert test in `tests/test_camera_protocol.py` |
-| Save folder / picker / reveal | `places.py` *(shared)* | `tests/test_places.py` |
-| UI | `web/src/`, then `npm run build` | `tests/test_browser.py` |
+| Command the window calls | `src-tauri/src/lib.rs` + `src/lib/native.js` (+ `src/lib/mock/camera.js` for the browser preview) | `cargo test`, the screen in the app |
+| DJI frames / file-list decoding | `src-tauri/src/camera/duml.rs`, `manifest.rs` | `tests/golden.rs` on `fixtures/osmosis/*.golden.txt` (exact) |
+| Camera models, adverts | `camera/models.rs` | unit tests in the file |
+| Pairing | `camera/pairing.rs` (pure state machine), `camera/ble.rs` (btleplug driver) | pairing unit tests; Bluetooth only live |
+| Wi-Fi join | `camera/wifi.rs` (runner is injectable) | unit tests with the fake runner |
+| Transfer (choose, stop/resume, pause, folders, ledger, disk guard) | `camera/job.rs`, `camera/datalink.rs`, `camera/http.rs` | `tests/job.rs` against `camera/simulator.rs` |
+| Save folder settings | `camera/places.rs` | unit tests in the file |
+| Screens | `src/lib/components/offload/`, `src/App.svelte`; shadcn parts in `src/lib/components/ui/` | `npm run dev` (pretend camera) and the app |
 
-## 3. Test
-
-```bash
-cd desktop
-./venv/bin/python -m pytest tests -q
-sh ../tools/check-shared.sh
-```
-
-Tests run against temp folders and refuse `osascript`/`open`. If a test needs
-a folder pick, monkeypatch `places.folder_chooser`, never the real dialog.
-
-## 4. Package and run
-
-Ask the person to quit Offload first, then:
+## 2. Test
 
 ```bash
-./packaging/build.sh     # tests, then dist/Offload.app
-open dist/Offload.app
+cd desktop/src-tauri && cargo test
+cd desktop && npm run build
 ```
 
-## 5. Live camera test
+Tests use temp folders, the demo camera on localhost and a fake Wi-Fi
+runner. Never call a real folder picker, Bluetooth or network join in a test.
 
-Needs the packaged app (macOS gives Bluetooth only to it), the camera awake
-next to the Mac, and DJI Mimo closed. Follow `LIVE_TEST.md`. To watch
-progress, poll `GET /api/camera/offload` with the token from the app's log.
-Never cancel or close a transfer the person started unless they ask.
+## 3. Run and package
+
+```bash
+cd desktop && npm run tauri dev     # Bluetooth is off in dev on macOS; use the demo camera
+cd desktop && npm run package       # Offload.app + dmg in src-tauri/target/release/bundle/
+```
+
+Ask the person to quit Offload before installing a new build, and replace
+`/Applications/Offload.app` in place (never via the Trash: AppCleaner's
+SmartDelete would wipe its settings).
+
+## 4. Live camera test
+
+Needs the packaged app, the camera awake next to the computer, and DJI Mimo
+closed. The technical log (Show technical log) has the Bluetooth handshake
+line by line. Never cancel or close a transfer the person started.
 
 ## Don't
 
-- Don't run anything that opens a window during tests.
 - Don't delete or overwrite files in a save folder.
 - Don't guess colour profile (D-Log); it isn't in the camera's file list.
+- Don't move captured camera data out of `src-tauri/fixtures/osmosis/` or copy it.

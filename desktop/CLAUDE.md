@@ -1,46 +1,79 @@
-# V1 Desktop — guide for Claude
+# Offload desktop (Tauri) — guide for Claude
 
-Camera → computer with no phone: Bluetooth pairing, join the camera's Wi-Fi,
-read its file list over UDP, copy over HTTP. Python (Flask API on
-`127.0.0.1`) + React/Tailwind UI in a native window. Skill:
-`offload-desktop` (`.claude/skills/offload-desktop/SKILL.md`).
+Offload 2.0: a Rust camera engine in a Tauri 2 window, with a Svelte 5 +
+Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
+(1.x, now on the `python` branch). Skill: `offload-desktop`.
+
+## How it was built
+
+| Step | What | State |
+| --- | --- | --- |
+| 1 | Tauri 2 + Svelte 5 + Tailwind + shadcn-svelte, Offload red tokens and Geist | done |
+| 2 | Screens as components with a stand-in camera (picker, save dialog, file chooser, transfer, settings, phone beta), storage summary, pause/resume | done |
+| 3 | Protocol in Rust (DUML, manifest, models, pairing state machine): golden tests pass, and every decoded field matches Python on all 5 captures | done |
+| 4 | Rust engine: btleplug pairing, Wi-Fi join, UDP datalink, resumable HTTP, the transfer job (choose, stop/resume, pause), save folders, demo camera; screens wired to it | done (live camera test pending) |
 
 ## Commands (run from `desktop/`)
 
 | Task | Command |
 | --- | --- |
-| Set up | `sh install.sh` |
-| Build the UI | `cd web && npm install && npm run build` (→ `static/app/`) |
-| Run | `./venv/bin/python desktop.py` |
-| Test | `./venv/bin/python -m pytest tests -q` |
-| Package | `./packaging/build.sh` → `dist/Offload.app` + `Offload.dmg` (macOS) or `dist/Offload/` + `.deb` + tar.gz (Ubuntu); `packaging\build.bat` → `dist\Offload\Offload.exe` + `Offload-Setup.exe` (Windows) |
-| All three installers | GitHub Actions, `.github/workflows/build.yml` (macOS, Windows, Ubuntu) |
+| Install | `npm install` |
+| Design in a browser (pretend camera) | `npm run dev` → http://localhost:1420 |
+| Run the app | `npm run tauri dev` |
+| Rust tests | `cd src-tauri && cargo test` |
+| Package (.app + .dmg) | `npm run package` (Tauri builds the .app; `scripts/make-dmg.sh` wraps it with hdiutil) |
 
 ## Where things are
 
-- `app.py` — every HTTP route. The only phone routes are `/api/beta/phone`
-  (status / switch, stored as `beta_phone` in settings) and its QR image.
-- `phone_beta.py` — the beta: runs `receiver.py` (identical copy of
-  `../phone/receiver/app.py`) on `0.0.0.0:8788` only while switched on.
-  Uploads land in the same save folder. Plain HTTP, so the Android app
-  (cleartext disallowed) can't use it yet; iPhone and phone browsers can.
-- `camera/` — the protocol (`duml`, `ble_pair`, `datalink`, `manifest`), the
-  job (`offload`), Wi-Fi join, models, scanner, demo camera.
-- `web/src/` — `App.jsx` (screens), `components/` (`CameraPicker`,
-  `SaveDialog`, `OffloadView`, `FileList`, `SaveFolder`, `Stepper`, `ui`).
-- Shared copies (identical to `../phone/receiver/`): `desktop.py`,
-  `places.py`, `limits.py`, `install.*`, `templates/locked.html`.
+- `src/app.css` — Offload tokens (same palette as `../website/src/app.css`),
+  mapped onto the shadcn-svelte slots, plus the Bits UI state variants
+  (`data-open`, `data-checked`, `data-horizontal` …) the components use.
+- `src/lib/components/ui/` — shadcn-svelte components, copied in and owned
+  here. Restyle them for Offload (the button is already a pill with the red
+  glow); add more with `npx shadcn-svelte@1.7.0 add <name> --no-deps`.
+- `src/lib/native.js` — the only file the screens use to reach the engine.
+  Same calls as the Python app's `api.js`, plus `pause`/`resume` and
+  `freeSpace`. Inside the app every call is a Tauri command (Rust); in a
+  plain browser the pretend camera (`src/lib/mock/camera.js`) answers.
+- `src/lib/mock/camera.js` — the pretend camera: same phases and snapshot
+  shape as `desktop/camera/offload.py`. A scan finds an Osmo Pocket 4 Pro
+  (happy path), a GoPro that never answers (error screen) and an Osmo 360
+  (not supported). Its file list is generated, not captured.
+- `src/lib/components/offload/` — the screens: AppHeader + SettingsMenu,
+  CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
+  StorageSummary, PhonePanel (QR drawn in the app with `qrcode`).
+- `src-tauri/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
+  (media-list decoder, quality folders), `models` (DJI bodies, adverts),
+  `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
+  silent-camera reconnect), `wifi` (networksetup / nmcli / netsh behind a
+  swappable runner), `datalink` (UDP session, paged list, keep-alive),
+  `http` (GET with Range, HEAD), `job` (the transfer; ledger
+  `.osmorelay-copied.json` in the same format as the Python app), `places`
+  (settings.json in the app data folder), `simulator` (demo camera).
+  `tests/job.rs` runs the whole job against the simulator.
+  `tests/golden.rs` checks the captures in `src-tauri/fixtures/osmosis/`.
+  To compare with Python field by field:
+  `cargo run --example dump_manifest -- <capture.bin>`.
+- `src-tauri/src/lib.rs` — Tauri commands, one per Python API route
+  (`scan`, `start`, `offload_state`, `select`, `stop_file`, `resume_file`,
+  `pause`, `resume`, `cancel`, `settings`, `set_destination`, `set_sorting`). `Info.plist` carries the macOS
+  Bluetooth and Local Network texts; without the Bluetooth one macOS kills
+  the app on its first scan.
 
-## Facts that are easy to get wrong
+## Differences from the Python app
 
-- On macOS, Bluetooth works only in the packaged app; from source the scan
-  says so and only the demo camera appears. Don't "fix" that.
-- The protocol is reverse-engineered (Osmosis, MIT). Match
-  `camera/manifest.py` changes against `tests/fixtures/osmosis/*.golden.txt`.
-- Quality folders use `MediaFile.category` (e.g. `1080p 30fps Portrait`).
-  Clips at 100 fps or more get a `Slow motion` prefix (`Slow motion 1080p
-  120fps Landscape`); a camera that stores slow motion conformed to 30 fps
-  reports 30, so those sort as normal clips.
-  Colour profile (D-Log) is not in the file list; don't invent it.
-- A real camera test needs the packaged app, the camera next to the Mac, and
-  DJI Mimo closed. Ask the person; see `LIVE_TEST.md`.
+- New: job-wide Pause / Resume (`paused` in the snapshot).
+- Not here yet: receiving from a phone (the Python app's beta) and the GoPro
+  driver (Python `dev` branch). The Settings switch says so.
+- Bluetooth refuses to start outside a packaged `.app` on macOS (a dev build
+  would be killed by macOS); the demo camera works everywhere.
+
+## Rules
+
+- Package versions are pinned exactly in `package.json`; Cargo.lock pins crates.
+- Bundle id is `app.offload.desktop` (the Python app was
+  `dev.osmorelay.receiver`). On first start the app copies the Python app's
+  save folder, recent folders and sorting switch if it has no settings yet
+  (`places::adopt_legacy_settings`).
+- Never move an installed Offload.app to the Trash to update it: AppCleaner's
+  SmartDelete then deletes its settings. Replace it in place.

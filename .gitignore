@@ -20,9 +20,9 @@ settings.json
 *.part
 .osmorelay-copied.json
 
-# V1 Desktop: web UI dependencies and its generated bundle
-desktop/web/node_modules/
-desktop/static/app/
+# Desktop app (Tauri): npm dependencies; Rust output is src-tauri/target/
+desktop/node_modules/
+desktop/src-tauri/target/
 
 # V2 Phone: generated and machine-specific
 phone/android/build/
@@ -35,7 +35,3 @@ phone/ios/OsmoRelayApp/OsmoRelay.xcodeproj/
 
 # Website (Svelte)
 website/node_modules/
-
-# Tauri rebuild (desktop-tauri/)
-desktop-tauri/node_modules/
-desktop-tauri/dist/

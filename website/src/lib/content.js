@@ -39,12 +39,12 @@ export const ways = [
   },
   {
     route: ["Camera", "Phone", "Computer"],
-    name: "From your phone · beta",
+    name: "From your phone · coming to 2.0",
     points: [
-      "Same app: switch on Settings → Receive from phone in Offload.",
-      "Scan the QR code with the phone once; it remembers the computer.",
+      "The iPhone and Android apps send to a receiver on your computer.",
+      "Scan its QR code with the phone once; it remembers the computer.",
       "Full quality, original format, resumes after a dropped connection.",
-      "No phone app? Any phone browser can send from the link under the QR code.",
+      "Not inside Offload 2.0 yet: for now the receiver runs on its own (see Connect).",
     ],
     when: "The clips are already on your phone, or your camera isn't supported directly.",
   },
@@ -53,15 +53,15 @@ export const ways = [
 export const steps = [
   { title: "Pair", text: "Offload finds the camera over Bluetooth. The first time, tap ✓ on the camera's screen.", tech: "Bluetooth LE" },
   { title: "Join", text: "The camera hands over its Wi-Fi name and password. The computer joins the camera's own network.", tech: "192.168.2.1" },
-  { title: "Read", text: "The camera lists its card: names, sizes, resolution and frame rate. Nothing is copied yet.", tech: "UDP 9004" },
-  { title: "Copy", text: "New files download at full quality into the folder you picked. Files you already have are skipped.", tech: "HTTP, resumable" },
+  { title: "Choose", text: "The camera lists its card and Offload shows what fits on your computer. Tick the clips you want; nothing is copied yet.", tech: "UDP 9004" },
+  { title: "Copy", text: "Chosen clips download at full quality into the folder you picked. Pause, stop or resume any time; files you already have are skipped.", tech: "HTTP, resumable" },
 ];
 
 export const features = [
   { title: "Pick the folder, every time", text: "Before each transfer, choose where it goes. Your last-used and recent folders are right there.", art: "folders" },
-  { title: "Sorted by quality", text: "Clips land in folders named for their resolution, frame rate and orientation, read from the camera before copying.", art: "sort" },
+  { title: "Sorted by quality", text: "Clips land in folders named for their resolution, frame rate and orientation, like 4K 60fps Landscape. Slow-motion clips get their own.", art: "sort" },
   { title: "Never copies twice", text: "A small record in the folder remembers what came over. Move the folder and it still knows.", art: "check" },
-  { title: "Picks up where it stopped", text: "Wi-Fi drops mid-clip? The next connect resumes that file from the last byte.", art: "resume" },
+  { title: "Pause, stop, resume", text: "Pause the whole copy or stop one clip, and carry on from the last byte. Wi-Fi drops mid-clip? It resumes by itself.", art: "resume" },
   { title: "Stops before the disk fills", text: "Offload checks the free space before each file and stops cleanly, keeping everything copied so far.", art: "disk" },
   { title: "Show in Finder", text: "Jump to the folder or straight to one clip from the finished screen.", art: "reveal" },
 ];
@@ -80,11 +80,11 @@ export const platforms = {
     },
     {
       label: "Receive from phone",
-      sub: "beta, inside Offload",
+      sub: "separate receiver for now",
       cells: [
-        { status: "part", text: "Settings → Receive from phone shows a pairing QR code." },
-        { status: "part", text: "Same switch. Windows Firewall asks once; allow private networks." },
-        { status: "part", text: "Same switch. If ufw is on, allow the port it shows (8788)." },
+        { status: "part", text: "Run the receiver from phone/receiver; it shows a pairing QR code." },
+        { status: "part", text: "Same receiver. Windows Firewall asks once; allow private networks." },
+        { status: "part", text: "Same receiver. If ufw is on, allow the port it shows (8787)." },
       ],
     },
     {
@@ -97,7 +97,7 @@ export const platforms = {
       ],
     },
   ],
-  note: "“Runs, untested” means the code paths exist and the automated tests pass, but nobody has copied from a real camera on that system yet. Receiving from a phone is a beta in internal testing; it's off until you switch it on. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
+  note: "“Runs, untested” means the code paths exist and the automated tests pass, but nobody has copied from a real camera on that system yet. Receiving from a phone moves into Offload in a later 2.x; until then the receiver runs on its own. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
 };
 
 export const connect = [
@@ -107,7 +107,8 @@ export const connect = [
     desktop: {
       title: "Camera → Mac",
       steps: [
-        { text: "Build and open Offload. The build installs what it needs, runs the tests and makes Offload.app (needs Node.js: brew install node).", cmd: "cd offload/desktop && ./packaging/build.sh && open dist/Offload.app" },
+        { text: "Install Node.js and Rust once.", cmd: "brew install node rust" },
+        { text: "Build Offload. It makes Offload.app and a .dmg; drag the app into Applications.", cmd: "cd offload/desktop && npm install && npm run package" },
         { text: "Allow Bluetooth and Local Network when macOS asks." },
         { text: "Close DJI Mimo on your phone, wake the camera, then Find my camera → Connect." },
         { text: "Choose where to save, and tap ✓ on the camera the first time." },
@@ -116,7 +117,7 @@ export const connect = [
     phone: {
       title: "Phone → Mac",
       steps: [
-        { text: "In Offload, open Settings (the gear) and switch on Receive from phone. It's a beta." },
+        { text: "Start the receiver (Python 3.11+). Receiving from a phone isn't inside Offload 2.0 yet.", cmd: "cd offload/phone/receiver && sh install.sh && ./venv/bin/python desktop.py" },
         { text: "Put the phone and the Mac on the same Wi-Fi, or on the phone's hotspot." },
         { text: "Scan the QR code with the Offload app, or open the link under it in the phone's browser." },
         { text: "Pick clips from Photos or Files. They land in ~/Movies/Offload." },
@@ -129,17 +130,17 @@ export const connect = [
     desktop: {
       title: "Camera → Windows PC",
       steps: [
-        { text: "Install Python 3.11+ (tick Add to PATH) and Node.js, then build in Command Prompt. It runs the tests, then makes Offload.exe and a zip to share.", cmd: "cd offload\\desktop && packaging\\build.bat" },
-        { text: "Turn Bluetooth on in Settings → Bluetooth & devices." },
-        { text: "Open Offload.", cmd: "dist\\Offload\\Offload.exe" },
+        { text: "Install Node.js and Rust (rustup.rs), then build in a terminal. It makes a setup wizard.", cmd: "cd offload\\desktop && npm install && npm run tauri build -- --bundles nsis" },
+        { text: "Run the setup from src-tauri\\target\\release\\bundle\\nsis, then turn Bluetooth on in Settings → Bluetooth & devices." },
+        { text: "Open Offload from the Start menu." },
         { text: "Find my camera → Connect. Offload joins the camera's Wi-Fi by itself; if Windows refuses, it shows the network and password to join from the taskbar." },
       ],
     },
     phone: {
       title: "Phone → Windows PC",
       steps: [
-        { text: "In Offload, open Settings (the gear) and switch on Receive from phone. It's a beta." },
-        { text: "If Windows Firewall asks, allow Offload on private networks so the phone can reach it." },
+        { text: "Start the receiver (Python 3.11+); it isn't inside Offload 2.0 yet.", cmd: "cd offload\\phone\\receiver && install.bat && venv\\Scripts\\python desktop.py" },
+        { text: "If Windows Firewall asks, allow it on private networks so the phone can reach it." },
         { text: "Scan the QR code with the phone app, or open the link in the phone's browser." },
       ],
     },
@@ -150,17 +151,17 @@ export const connect = [
     desktop: {
       title: "Camera → Ubuntu",
       steps: [
-        { text: "Install the system parts once (the last four give it a native window).", cmd: "sudo apt install -y python3 python3-venv bluez network-manager nodejs npm libgirepository-2.0-dev libcairo2-dev pkg-config gir1.2-webkit2-4.1" },
-        { text: "Build Offload and add it to the Applications menu.", cmd: "cd offload/desktop && ./packaging/build.sh && sh packaging/linux-launcher.sh" },
-        { text: "Open Offload from the Applications menu, or run it directly.", cmd: "./dist/Offload/Offload" },
+        { text: "Install the system parts and Rust once.", cmd: "sudo apt install -y bluez network-manager nodejs npm libwebkit2gtk-4.1-dev librsvg2-dev patchelf libdbus-1-dev build-essential && curl https://sh.rustup.rs -sSf | sh" },
+        { text: "Build Offload as a .deb and install it.", cmd: "cd offload/desktop && npm install && npm run tauri build -- --bundles deb && sudo apt install ./src-tauri/target/release/bundle/deb/*.deb" },
+        { text: "Open Offload from the Applications menu." },
         { text: "Find my camera → Connect. Offload joins the camera's Wi-Fi with nmcli." },
       ],
     },
     phone: {
       title: "Phone → Ubuntu",
       steps: [
-        { text: "In Offload, open Settings (the gear) and switch on Receive from phone. It's a beta." },
-        { text: "If ufw is on, allow the port it shows (8788 by default).", cmd: "sudo ufw allow 8788/tcp" },
+        { text: "Start the receiver (Python 3.11+); it isn't inside Offload 2.0 yet.", cmd: "cd offload/phone/receiver && sh install.sh && ./venv/bin/python desktop.py" },
+        { text: "If ufw is on, allow the port it shows (8787 by default).", cmd: "sudo ufw allow 8787/tcp" },
         { text: "Scan the QR code with the phone app, or open the link in the phone's browser." },
       ],
     },
@@ -196,7 +197,7 @@ export const faq = [
 export const footer = {
   columns: [
     { title: "Product", links: [{ label: "How it works", href: "#how" }, { label: "Platforms", href: "#platforms" }, { label: "Connect", href: "#connect" }] },
-    { title: "Ways in", links: [{ label: "From the camera", href: "#ways" }, { label: "From your phone (beta)", href: "#ways" }, { label: "Cameras", href: "#cameras" }] },
+    { title: "Ways in", links: [{ label: "From the camera", href: "#ways" }, { label: "From your phone (soon)", href: "#ways" }, { label: "Cameras", href: "#cameras" }] },
     { title: "Help", links: [{ label: "FAQ", href: "#faq" }, { label: "Where files go", href: "#files" }] },
   ],
   legal: "DJI, Osmo and Mimo are trademarks of SZ DJI Technology. Offload is not affiliated with DJI. MIT licence; camera protocol from the open-source Osmosis project (MIT).",
@@ -207,7 +208,7 @@ export const footer = {
 // once the repository exists; until then the buttons say they're coming.
 export const downloads = {
   base: null,
-  version: "1.0.0",
+  version: "2.0.0",
   systems: [
     {
       id: "mac",
@@ -215,7 +216,7 @@ export const downloads = {
       req: "macOS 11 or later · Apple silicon (M1 and newer)",
       how: "Open the .dmg and drag the app into Applications.",
       files: [
-        { app: "Offload", file: "Offload.dmg", note: "Camera, plus phone beta" },
+        { app: "Offload", file: "Offload.dmg", note: "Camera → Mac" },
       ],
     },
     {
@@ -224,16 +225,17 @@ export const downloads = {
       req: "Windows 10 or 11 · 64-bit",
       how: "Run the setup and follow the wizard. It adds Start-menu and desktop shortcuts and an uninstaller.",
       files: [
-        { app: "Offload", file: "Offload-Setup.exe", note: "Camera, plus phone beta" },
+        { app: "Offload", file: "Offload-Setup.exe", note: "Camera → PC" },
       ],
     },
     {
       id: "ubuntu",
       name: "Ubuntu",
       req: "Ubuntu 22.04 or later · 64-bit",
-      how: "Double-click the .deb to install it in the App Center, or: sudo apt install ./offload_1.0.0_amd64.deb",
+      how: "Double-click the .deb to install it in the App Center (or: sudo apt install ./offload_amd64.deb), or run the AppImage.",
       files: [
-        { app: "Offload", file: "offload_1.0.0_amd64.deb", note: "Camera, plus phone beta" },
+        { app: "Offload", file: "offload_amd64.deb", note: "Camera → PC" },
+        { app: "Offload", file: "Offload.AppImage", note: "Any distro" },
       ],
     },
   ],

@@ -18,7 +18,7 @@
     <SectionHead
       eyebrow="Download · version {downloads.version}"
       title="Install it like any other app"
-      lead="A .dmg for Mac, a setup wizard for Windows, a .deb for Ubuntu. One app: it copies from the camera, and receiving from your phone is a switch in Settings."
+      lead="A .dmg for Mac, a setup wizard for Windows, a .deb or AppImage for Ubuntu. Offload 2.0 is a small native app: about 4 MB on a Mac."
     />
     <div class="grid">
       {#each downloads.systems as sys}

@@ -11,9 +11,8 @@ never import from `desktop/`.
 ## 1. Before changing code
 
 - Read `phone/CLAUDE.md` and the part you are changing.
-- If the change touches a shared copy in `receiver/` (`desktop.py`,
-  `places.py`, `limits.py`, `install.sh`, `install.bat`,
-  `templates/locked.html`), make the identical edit in `desktop/` too.
+- `receiver/` owns all its files; nothing is copied from `desktop/` any
+  more (the desktop app is Tauri/Rust now).
 
 ## 2. Make the change
 
@@ -33,7 +32,6 @@ cd phone/receiver && ./venv/bin/python -m pytest tests -q
 cd phone/ios/OsmoRelayUploader && swift test
 cd phone/ios/OsmoRelayApp && xcodegen && xcodebuild -project OsmoRelay.xcodeproj -scheme OsmoRelay -destination 'platform=iOS Simulator,name=iPhone 16e' test
 cd phone/android && gradle test
-sh tools/check-shared.sh        # from the repository root
 ```
 
 Interop (proves the protocol doc is true): start the receiver, then

@@ -28,8 +28,9 @@ protocol in `PROTOCOL.md`. Skill: `offload-phone`
   Keychain token store, upload queue, certificate pinning.
 - `android/app/src/main/kotlin/dev/osmorelay/app/` — `MainActivity`,
   `Uploader`, `TlsPinning`, `RangeMath`.
-- Shared copies (identical to `../desktop/`): `receiver/desktop.py`,
-  `places.py`, `limits.py`, `install.*`, `templates/locked.html`.
+- `receiver/desktop.py`, `places.py`, `limits.py`, `install.*` and
+  `templates/locked.html` used to be shared with the Python desktop app; that
+  app is now on the `python` branch, so these are the receiver's own files.
 
 ## Facts that are easy to get wrong
 

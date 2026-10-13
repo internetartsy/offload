@@ -2,64 +2,38 @@
 
 Gets DJI Osmo footage onto your computer over Wi-Fi. No cloud, no cables.
 
-You install **one app, Offload**. It copies straight from the camera (V1).
-Receiving from a phone (V2) is a **beta switch inside it**, Settings → Receive
-from phone, off by default and in internal testing. The code still lives in two
-folders:
+**Offload 2.0** is a native app (Tauri + Rust, with a Svelte interface) for
+macOS, Windows and Ubuntu. Connect a camera over Bluetooth, the computer joins
+the camera's own Wi-Fi, you choose the clips, and they copy at full quality,
+sorted into folders like `4K 60fps Landscape` and `Slow motion 1080p 120fps
+Landscape`. Pause, stop or resume any time; nothing on the camera is changed.
 
-| | V1 Desktop | V2 Phone |
+| Folder | What | Stack |
 | --- | --- | --- |
-| Folder | [`desktop/`](desktop/) | [`phone/`](phone/) |
-| Path of the footage | camera → computer | camera → phone → computer |
-| Needs a phone | No | Yes |
-| What you run | `Offload.app` | the iPhone/Android app (or a phone browser) + the beta switch in `Offload.app` |
-| How it connects | Bluetooth pairing, then the camera's own Wi-Fi | phone and computer on the same Wi-Fi |
-| Use it when | the camera is supported (Osmo Action 4/5 Pro/6, Nano, Pocket 3/4/4 Pro) | clips are already on the phone, or the camera isn't supported directly |
-| Footage lands in | `~/Movies/Offload` (chosen per transfer, sorted by quality) | `~/Movies/Offload` |
+| [`desktop/`](desktop/) | **Offload**, camera → computer | Tauri 2, Rust, Svelte 5, Tailwind, shadcn-svelte |
+| [`phone/`](phone/) | V2 Phone: iPhone/Android apps and the receiver they send to | Swift, Kotlin, Python |
+| [`website/`](website/) | The product site | Svelte 5 |
 
-```
-offload/
-├── desktop/            V1 Desktop: camera-direct importer (Python + React)
-├── phone/              V2 Phone
-│   ├── receiver/       the computer side the phone apps send to (Python)
-│   ├── ios/            iPhone app + upload library (Swift)
-│   ├── android/        Android app (Kotlin)
-│   └── PROTOCOL.md     the upload protocol the apps and receiver share
-└── tools/
-    └── check-shared.sh verifies the code both versions copy is still identical
-```
+The previous Python desktop app (1.x) lives on the
+[`python`](../../tree/python) branch and the `v1.1.0-python` tag.
 
-## Shared code is copied, not imported
-
-Each version builds and ships on its own. The few files both need are kept as
-**identical copies**, never edited in only one place:
-
-`desktop.py` · `places.py` · `limits.py` · `install.sh` · `install.bat` · `templates/locked.html`
-
-(`desktop/<file>` and `phone/receiver/<file>`.) For the phone beta, Offload
-also carries copies of V2's receiver: `desktop/receiver.py` (= `phone/receiver/app.py`),
-`tls.py`, `templates/dashboard.html`, `templates/send.html`; `desktop/phone_beta.py`
-starts it on the local network while the switch is on. After touching any of them:
+## Build and run
 
 ```bash
-sh tools/check-shared.sh
+cd desktop
+npm install
+npm run tauri dev        # run it (Bluetooth needs the packaged app on macOS; the demo camera works here)
+npm run package          # Offload.app + Offload-<version>.dmg (macOS)
+cd src-tauri && cargo test
 ```
 
-## Quick start
-
-```bash
-cd desktop && sh install.sh && ./venv/bin/python desktop.py            # V1
-cd phone/receiver && sh install.sh && ./venv/bin/python desktop.py     # V2 receiver alone (development)
-```
-
-Each folder's README covers building, testing and the details. Installers
-for all three systems come from `.github/workflows/build.yml`: `Offload.dmg`,
-`Offload-Setup.exe` and `offload_<version>_amd64.deb` (a `v*` tag publishes
-them as a release). The phone receiver ships inside Offload, not on its own. For Claude
-Code, each version has a `CLAUDE.md` and a skill under `.claude/skills/`.
+Installers for all three systems come from `.github/workflows/build.yml`
+(macOS `.dmg`, Windows setup `.exe`, Ubuntu `.deb` and `.AppImage`); a `v*`
+tag publishes them as a GitHub Release. For Claude Code, each folder has a
+`CLAUDE.md` and a skill under its `.claude/skills/`.
 
 ## Licence
 
-MIT. The camera protocol in V1 is ported from
+MIT. The DJI camera protocol is ported from
 [Osmosis](https://github.com/KonradIT/osmosis) (MIT); see
 `desktop/THIRD_PARTY_NOTICES.md`.
