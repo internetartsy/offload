@@ -11,8 +11,10 @@
 //!    for one it hasn't (seen live: `09`, approval, then `08` on every reconnect);
 //!    a first approval arrives as a *request* `0x07/0x46` that must be answered
 //! 4. once paired: `0x53/0x10` (wakes the camera and its access point),
-//!    `0x07/0x39` (Wi-Fi work mode; `00 01` = station, switched back to its own
-//!    access point with `0x07/0x48 00`), `0x07/0x07` → SSID, `0x07/0x0E` → password
+//!    `0x07/0x39` (Wi-Fi work mode: `00 00` = its own access point; anything
+//!    else, e.g. `00 01` station or the `00 06` a Pocket 4 Pro answered with its
+//!    access point down, gets `0x07/0x48 00`, DJI Mimo's switch to access point),
+//!    `0x07/0x07` → SSID, `0x07/0x0E` → password
 //! 5. all along: `0x00/0x2B 01 01` about once a second, or the camera treats
 //!    the session as idle and ignores the Wi-Fi getters (seen live on a Pocket 4 Pro)
 //!
@@ -230,12 +232,13 @@ impl PairingProtocol {
                 }
             }
             (0x07, 0x39) => {
-                let station = p.len() >= 2 && p[0] == 0x00 && p[1] == 0x01;
-                if self.wifi_mode.is_none() && station {
-                    self.send(wifi_to_access_point(), 0.0);
-                    self.request_credentials_again_after(3.0);
-                }
+                let access_point = p.len() >= 2 && p[0] == 0x00 && p[1] == 0x00;
+                let first = self.wifi_mode.is_none();
                 self.wifi_mode = Some(p.clone());
+                if first && !access_point && !p.is_empty() && p[0] == 0x00 {
+                    self.send(wifi_to_access_point(), 0.0);
+                    self.send(wifi_mode_query(), 2.0); // read back, for the log
+                }
             }
             (0x00, 0x32) => {
                 if p.len() >= 21 && p[0] == 0x33 && p[1] == 0x33 {
@@ -349,7 +352,16 @@ mod tests {
         let out = proto.take_outgoing();
         let switch = decode(&out[0].frame).unwrap();
         assert_eq!((switch.cmd_set(), switch.cmd_id(), switch.payload.as_slice()), (0x07, 0x48, &[0x00][..]));
-        assert_eq!(cmds(&out[1..]), vec![(0x07, 0x07), (0x07, 0x0E)]);
+        assert_eq!(cmds(&out[1..]), vec![(0x07, 0x39)]);
+        // The read-back doesn't switch again.
+        proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x01]));
+        assert!(proto.take_outgoing().is_empty());
+        // A Pocket 4 Pro with its access point down answered 00 06: switch that too.
+        let mut down = PairingProtocol::new("osmo", APP_IDENTIFIER);
+        down.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
+        down.take_outgoing();
+        down.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x06]));
+        assert_eq!(cmds(&down.take_outgoing()), vec![(0x07, 0x48), (0x07, 0x39)]);
         // Already an access point: nothing to switch.
         let mut ap = PairingProtocol::new("osmo", APP_IDENTIFIER);
         ap.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));

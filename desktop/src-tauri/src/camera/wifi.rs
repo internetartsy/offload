@@ -137,6 +137,9 @@ pub fn join(ssid: &str, password: &str, run: &Runner, platform: &str) -> Result<
 }
 
 /// True once the camera's web server answers — the only test that matters.
+/// How long to keep retrying a join while the camera's network is not found.
+pub const JOIN_WINDOW: Duration = Duration::from_secs(90);
+
 pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
     match format!("{ip}:{port}").parse::<SocketAddr>() {
         Ok(addr) => TcpStream::connect_timeout(&addr, timeout).is_ok(),
@@ -153,7 +156,13 @@ pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn 
         return true;
     }
     let mut last_error = String::new();
-    for attempt in 1..=6 {
+    // A camera's access point can take a minute to start beaconing (5.8 GHz
+    // channel check, or Wi-Fi that was off until pairing), so keep trying for
+    // JOIN_WINDOW rather than a fixed number of attempts.
+    let started = Instant::now();
+    let mut attempt = 0;
+    while attempt < 6 || started.elapsed() < JOIN_WINDOW {
+        attempt += 1;
         if let Err(e) = join(ssid, password, run, std::env::consts::OS) {
             last_error = e.0;
             log(&format!("wifi: join attempt {attempt} failed: {last_error}"));

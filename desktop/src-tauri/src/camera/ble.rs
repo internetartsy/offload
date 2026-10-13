@@ -329,7 +329,11 @@ async fn attempt_once(
             }
             if heard <= 400 && !is_chatter(&kind) {
                 // Raw bytes too: on a live failure this is the only record of what the camera said.
-                let head: String = n.value.iter().take(24).map(|b| format!("{b:02x}")).collect();
+                let head: String = if kind == "0x07/0x0e reply" {
+                    "password withheld".into() // the camera's Wi-Fi passphrase
+                } else {
+                    n.value.iter().take(24).map(|b| format!("{b:02x}")).collect()
+                };
                 log(&format!("ble: <- {what} on {} [{head}]", &n.uuid.to_string()[4..8]));
             }
             proto.on_notification(&n.value);
