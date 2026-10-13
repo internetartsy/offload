@@ -148,6 +148,32 @@ pub fn camera_answers(ip: &str, http_port: u16) -> bool {
     camera_reachable(ip, http_port, Duration::from_secs(1)) || camera_reachable(ip, POKE_PORT, Duration::from_secs(1))
 }
 
+/// The prefix every DJI camera access point hands out (`192.168.2.x`).
+pub const CAMERA_SUBNET: &str = "192.168.2.";
+
+/// This computer has an address on the camera's network: the join worked,
+/// whether or not the camera answers a port yet (seen live: 192.168.2.150
+/// while 192.168.2.1 answered neither 80 nor 7001).
+pub fn on_camera_network(run: &Runner) -> bool {
+    address_on_camera_network(&wifi_address(run))
+}
+
+fn address_on_camera_network(addresses: &str) -> bool {
+    addresses.split([',', ' ']).any(|a| a.trim().starts_with(CAMERA_SUBNET))
+}
+
+/// For the log: the Wi-Fi network's router, which is the camera on its access point.
+pub fn wifi_router(run: &Runner) -> String {
+    if std::env::consts::OS != "macos" {
+        return "not checked".into();
+    }
+    let Some(iface) = wifi_interface(run) else { return "unknown".into() };
+    match run(&["ipconfig", "getoption", &iface, "router"]) {
+        Ok(out) if out.ok && !out.stdout.trim().is_empty() => out.stdout.trim().to_string(),
+        _ => "unknown".into(),
+    }
+}
+
 /// For the log: the Wi-Fi interface's IPv4 address (`192.168.2.x` once on a
 /// DJI camera's access point), or why it isn't known.
 pub fn wifi_address(run: &Runner) -> String {
@@ -186,7 +212,12 @@ fn wifi_address_on(run: &Runner, platform: &str) -> String {
 
 pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
     match format!("{ip}:{port}").parse::<SocketAddr>() {
-        Ok(addr) => TcpStream::connect_timeout(&addr, timeout).is_ok(),
+        // Refused still means the camera is there: a Pocket 4 Pro on its own
+        // access point can refuse 80 and 7001 until the datalink opens.
+        Ok(addr) => match TcpStream::connect_timeout(&addr, timeout) {
+            Ok(_) => true,
+            Err(e) => e.kind() == std::io::ErrorKind::ConnectionRefused,
+        },
         Err(_) => false,
     }
 }
@@ -195,7 +226,7 @@ pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
 /// Returns true when the camera answers. False means the join could not be
 /// automated; the caller asks the person to join by hand.
 pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn Fn(&str), run: &Runner) -> bool {
-    let reachable = || camera_answers(ip, port);
+    let reachable = || camera_answers(ip, port) || on_camera_network(run);
     if reachable() {
         return true;
     }
@@ -216,7 +247,11 @@ pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn 
             std::thread::sleep(Duration::from_secs(3));
             continue;
         }
-        log(&format!("wifi: join attempt {attempt} accepted; this computer's Wi-Fi address: {}", wifi_address(run)));
+        log(&format!(
+            "wifi: join attempt {attempt} accepted; this computer's Wi-Fi address: {}, router: {}",
+            wifi_address(run),
+            wifi_router(run)
+        ));
         let deadline = Instant::now() + Duration::from_secs(25);
         while Instant::now() < deadline {
             if reachable() {
@@ -300,11 +335,21 @@ mod tests {
     }
 
     #[test]
-    fn reachable_only_when_something_listens() {
+    fn reachable_when_something_listens_or_refuses() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         assert!(camera_reachable("127.0.0.1", port, Duration::from_millis(300)));
         drop(listener);
+        // Refused: the host answered, so the camera is there.
+        assert!(camera_reachable("127.0.0.1", port, Duration::from_millis(300)));
         assert!(!camera_reachable("not an ip", 80, Duration::from_millis(100)));
+    }
+
+    #[test]
+    fn a_camera_network_address_counts_as_joined() {
+        assert!(address_on_camera_network("192.168.2.150 on en0"));
+        assert!(address_on_camera_network("10.0.0.4, 192.168.2.40"));
+        assert!(!address_on_camera_network("192.168.20.5 on en0"));
+        assert!(!address_on_camera_network("none yet on en0"));
     }
 }

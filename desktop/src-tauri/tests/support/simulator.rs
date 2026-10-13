@@ -359,7 +359,7 @@ pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, 
         }),
         http_host: "127.0.0.1".into(),
         http_port: http,
-        free_space: Box::new(offload_lib::camera::job::disk_free),
+        free_space: Box::new(|_| 1 << 40), // 1 TB: tests must not depend on this Mac's disk
         pair_timeout: Duration::from_secs(30),
         reserve_bytes: 0,
         sort_by_quality,
