@@ -1,0 +1,215 @@
+//! The Rust transfer job end to end, against the stand-in camera (UDP
+//! datalink + HTTP on localhost). The same scenarios as the Python job tests
+//! (desktop/tests/test_camera_offload.py), plus job-wide pause.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use offload_lib::camera::job::{Environment, Offload, LEDGER};
+use offload_lib::camera::models::model_by_id;
+use offload_lib::camera::simulator::{demo_environment, FakeCamera};
+use serde_json::Value;
+
+fn temp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("offload-job-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn env(cam: &Arc<FakeCamera>, dest: &Path, sort: bool, choose: bool) -> Environment {
+    demo_environment(cam, dest.to_path_buf(), sort, choose, Duration::from_millis(50))
+}
+
+fn job(env: Environment) -> Offload {
+    let job = Offload::new("demo", "Demo camera", model_by_id(0x0022).unwrap(), env);
+    job.start();
+    job
+}
+
+fn run(env: Environment) -> Value {
+    let job = job(env);
+    job.join();
+    job.snapshot()
+}
+
+fn wait_for(job: &Offload, what: &str, done: impl Fn(&Value) -> bool) -> Value {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        let snap = job.snapshot();
+        if done(&snap) {
+            return snap;
+        }
+        assert!(Instant::now() < deadline, "timed out waiting for {what}; phase {}", snap["phase"]);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn files_named(dir: &Path, ext: &str) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for entry in walk(dir) {
+        if entry.extension().is_some_and(|e| e == ext) {
+            out.push(entry);
+        }
+    }
+    out
+}
+
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() { out.extend(walk(&p)) } else { out.push(p) }
+        }
+    }
+    out
+}
+
+#[test]
+fn copies_everything_resumes_cut_transfers_then_skips() {
+    let cam = FakeCamera::start(150_000, Some(60_000)).unwrap(); // every first transfer is cut part-way
+    let dest = temp("all");
+    let first = run(env(&cam, &dest, false, false));
+    assert_eq!(first["phase"], "done", "{}", first["error"]);
+    assert_eq!(first["totals"]["copied"], 45);
+    assert_eq!(first["totals"]["failed"], 0);
+    assert!(first["steps"].as_array().unwrap().iter().all(|s| s["status"] == "done"));
+    for f in first["files"].as_array().unwrap() {
+        let path = f["path"].as_str().unwrap();
+        let bytes = std::fs::read(dest.join(f["name"].as_str().unwrap())).unwrap();
+        assert_eq!(bytes, cam.content(path), "{path}");
+    }
+    assert!(first["log"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().contains("resuming")));
+    assert!(files_named(&dest, "part").is_empty(), "no half-written file is left");
+    // The ledger keeps the Python app's format: "model|path" -> {local, bytes}.
+    let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
+    assert!(ledger.as_object().unwrap().keys().all(|k| k.starts_with("Osmo Pocket 4 Pro|DCIM/")));
+
+    let second = run(env(&cam, &dest, false, false));
+    assert_eq!(second["phase"], "done");
+    assert_eq!((second["totals"]["skipped"].as_u64(), second["totals"]["copied"].as_u64()), (Some(45), Some(0)));
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn quality_folders_are_created_and_reused() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("sort");
+    let snap = run(env(&cam, &dest, true, false));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(files_named(&dest, "MP4").len(), 45);
+    assert!(dest.join("4K 60fps Landscape").is_dir());
+    assert!(run(env(&cam, &dest, true, false))["totals"]["skipped"] == 45);
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn choosing_copies_only_the_picked_files() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("choose");
+    let job = job(env(&cam, &dest, false, true));
+    let snap = wait_for(&job, "choosing", |s| s["phase"] == "choosing");
+    assert!(files_named(&dest, "MP4").is_empty(), "nothing moves before the choice");
+    let picked: Vec<String> = snap["files"].as_array().unwrap()[..3].iter().map(|f| f["path"].as_str().unwrap().to_string()).collect();
+    assert_eq!(job.select(&picked), Ok(3));
+    assert!(job.select(&[]).is_err(), "a second click can't re-choose");
+    job.join();
+    let done = job.snapshot();
+    assert_eq!(done["phase"], "done", "{}", done["error"]);
+    assert_eq!((done["totals"]["copied"].as_u64(), done["totals"]["unselected"].as_u64()), (Some(3), Some(42)));
+    assert_eq!(files_named(&dest, "MP4").len(), 3);
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn cancel_while_choosing() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("cancel");
+    let job = job(env(&cam, &dest, false, true));
+    wait_for(&job, "choosing", |s| s["phase"] == "choosing");
+    job.cancel();
+    job.join();
+    assert_eq!(job.snapshot()["phase"], "cancelled");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn stop_one_file_mid_copy_then_resume_it() {
+    let cam = FakeCamera::start(6 * 1024 * 1024, None).unwrap(); // slow enough to stop mid-way
+    let dest = temp("stop");
+    let job = job(env(&cam, &dest, false, true));
+    let snap = wait_for(&job, "choosing", |s| s["phase"] == "choosing");
+    let files = snap["files"].as_array().unwrap();
+    let (first, second) = (files[0]["path"].as_str().unwrap().to_string(), files[1]["path"].as_str().unwrap().to_string());
+    job.select(&[first.clone(), second]).unwrap();
+    wait_for(&job, "first file copying", |s| s["files"][0]["status"] == "copying" && s["files"][0]["received"].as_u64() > Some(0));
+    assert!(job.stop_file(&first));
+    let stopped = wait_for(&job, "first file stopped", |s| s["files"][0]["status"] == "stopped");
+    let partial = stopped["files"][0]["received"].as_u64().unwrap();
+    assert!(partial > 0 && partial < 6 * 1024 * 1024);
+    assert!(!files_named(&dest, "part").is_empty(), "a stopped file keeps its partial copy");
+    assert!(job.resume_file(&first));
+    job.join();
+    let done = job.snapshot();
+    assert_eq!(done["phase"], "done", "{}", done["error"]);
+    assert_eq!(done["files"][0]["status"], "done");
+    assert_eq!(done["files"][1]["status"], "done");
+    let name = done["files"][0]["name"].as_str().unwrap();
+    assert_eq!(std::fs::read(dest.join(name)).unwrap(), cam.content(&first));
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn pause_holds_the_copy_and_resume_finishes_it() {
+    let cam = FakeCamera::start(6 * 1024 * 1024, None).unwrap();
+    let dest = temp("pause");
+    let job = job(env(&cam, &dest, false, true));
+    let snap = wait_for(&job, "choosing", |s| s["phase"] == "choosing");
+    let first = snap["files"][0]["path"].as_str().unwrap().to_string();
+    job.select(&[first.clone()]).unwrap();
+    wait_for(&job, "copying", |s| s["files"][0]["received"].as_u64() > Some(0));
+    job.pause().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let a = job.snapshot();
+    std::thread::sleep(Duration::from_millis(600));
+    let b = job.snapshot();
+    assert_eq!(a["paused"], true);
+    assert_eq!(a["files"][0]["received"], b["files"][0]["received"], "no bytes move while paused");
+    assert_eq!(b["phase"], "copying");
+    job.resume().unwrap();
+    job.join();
+    let done = job.snapshot();
+    assert_eq!(done["phase"], "done", "{}", done["error"]);
+    assert_eq!(std::fs::read(dest.join(done["files"][0]["name"].as_str().unwrap())).unwrap(), cam.content(&first));
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn stops_cleanly_when_the_disk_would_fill() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("disk");
+    let mut e = env(&cam, &dest, false, false);
+    e.reserve_bytes = 1 << 30;
+    e.free_space = Box::new(|_| 1 << 20); // 1 MB free, 1 GB reserve: nothing fits
+    let snap = run(e);
+    assert_eq!(snap["phase"], "error");
+    assert!(snap["error"].as_str().unwrap().starts_with("Not enough disk space"));
+    assert_eq!(snap["totals"]["copied"], 0);
+    assert!(files_named(&dest, "part").is_empty());
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn moved_files_are_still_recognised() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let base = temp("moved");
+    let (old, new) = (base.join("old"), base.join("new"));
+    std::fs::create_dir_all(&old).unwrap();
+    run(env(&cam, &old, false, false));
+    std::fs::rename(&old, &new).unwrap(); // the person moves the whole folder
+    let snap = run(env(&cam, &new, false, false));
+    assert_eq!((snap["totals"]["skipped"].as_u64(), snap["totals"]["copied"].as_u64()), (Some(45), Some(0)));
+    std::fs::remove_dir_all(&base).unwrap();
+}

@@ -65,12 +65,12 @@
 
   {#if capabilities?.bluetooth === false}
     <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200">
-      <strong class="font-semibold">Bluetooth is off.</strong> Allow Offload in System Settings → Privacy &amp; Security →
-      Bluetooth, then search again.
+      <strong class="font-semibold">Bluetooth is off.</strong>
+      {capabilities.bluetooth_reason || "Allow Offload in System Settings → Privacy & Security → Bluetooth, then search again."}
     </div>
   {/if}
 
-  {#if error}<p class="text-center text-[13px] text-rec" role="alert">{error}</p>{/if}
+  {#if error && capabilities?.bluetooth !== false}<p class="text-center text-[13px] text-rec" role="alert">{error}</p>{/if}
 
   {#if cameras}
     <div class="divide-y overflow-hidden rounded-xl bg-card">
@@ -93,14 +93,15 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <span class="truncate text-sm font-medium">{cam.model || cam.name}</span>
-              {#if !cam.supported}<Badge variant="destructive">Not supported</Badge>
+              {#if cam.demo}<Badge variant="info">Simulated</Badge>
+              {:else if !cam.supported}<Badge variant="destructive">Not supported</Badge>
               {:else if cam.verified}<Badge variant="success">Tested</Badge>
               {:else}<Badge variant="warning">Untested</Badge>{/if}
             </div>
-            <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{cam.name}</div>
+            <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{cam.demo ? "Built-in stand-in for trying the flow" : cam.name}</div>
           </div>
-          <SignalBars level={signal(cam.rssi)} />
-          <Button size="sm" variant={cam.supported ? "default" : "outline"} onclick={() => onConnect(cam)} disabled={busy || !cam.supported}>
+          {#if !cam.demo}<SignalBars level={signal(cam.rssi)} />{/if}
+          <Button size="sm" variant={cam.supported && !cam.demo ? "default" : "outline"} onclick={() => onConnect(cam)} disabled={busy || !cam.supported}>
             Connect <ChevronRight />
           </Button>
         </div>

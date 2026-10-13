@@ -11,7 +11,7 @@ the shipping version until this one matches it on a real camera.
 | 1 | Tauri 2 + Svelte 5 + Tailwind + shadcn-svelte, Offload red tokens and Geist | done |
 | 2 | Screens as components with a stand-in camera (picker, save dialog, file chooser, transfer, settings, phone beta), storage summary, pause/resume | done |
 | 3 | Protocol in Rust (DUML, manifest, models, pairing state machine): golden tests pass, and every decoded field matches Python on all 5 captures | done |
-| 4 | btleplug pairing, Wi-Fi join, datalink, resumable downloads, the transfer job; live test | next |
+| 4 | Rust engine: btleplug pairing, Wi-Fi join, UDP datalink, resumable HTTP, the transfer job (choose, stop/resume, pause), save folders, demo camera; screens wired to it | done (live camera test pending) |
 
 ## Commands (run from `desktop-tauri/`)
 
@@ -33,9 +33,8 @@ the shipping version until this one matches it on a real camera.
   glow); add more with `npx shadcn-svelte@1.7.0 add <name> --no-deps`.
 - `src/lib/native.js` — the only file the screens use to reach the engine.
   Same calls as the Python app's `api.js`, plus `pause`/`resume` and
-  `freeSpace`. Camera, settings and phone calls go to the pretend camera
-  (`src/lib/mock/camera.js`) until step 4; the version, free space, folder
-  picker and Show in Finder are already real in the app.
+  `freeSpace`. Inside the app every call is a Tauri command (Rust); in a
+  plain browser the pretend camera (`src/lib/mock/camera.js`) answers.
 - `src/lib/mock/camera.js` — the pretend camera: same phases and snapshot
   shape as `desktop/camera/offload.py`. A scan finds an Osmo Pocket 4 Pro
   (happy path), a GoPro that never answers (error screen) and an Osmo 360
@@ -43,21 +42,31 @@ the shipping version until this one matches it on a real camera.
 - `src/lib/components/offload/` — the screens: AppHeader + SettingsMenu,
   CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
   StorageSummary, PhonePanel (QR drawn in the app with `qrcode`).
-- `src-tauri/src/camera/` — the protocol: `duml` (frames, CRCs), `manifest`
+- `src-tauri/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
   (media-list decoder, quality folders), `models` (DJI bodies, adverts),
-  `pairing` (pure state machine: notifications in, frames and events out).
+  `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
+  silent-camera reconnect), `wifi` (networksetup / nmcli / netsh behind a
+  swappable runner), `datalink` (UDP session, paged list, keep-alive),
+  `http` (GET with Range, HEAD), `job` (the transfer; ledger
+  `.osmorelay-copied.json` in the same format as the Python app), `places`
+  (settings.json in the app data folder), `simulator` (demo camera).
+  `tests/job.rs` runs the whole job against the simulator.
   `tests/golden.rs` reads the captures in place from `../desktop/tests/fixtures/`.
   To compare with Python field by field:
   `cargo run --example dump_manifest -- <capture.bin>`.
-- `src-tauri/src/lib.rs` — Tauri commands. `Info.plist` carries the macOS
+- `src-tauri/src/lib.rs` — Tauri commands, one per Python API route
+  (`scan`, `start`, `offload_state`, `select`, `stop_file`, `resume_file`,
+  `pause`, `resume`, `cancel`, `settings`, `set_destination`, `set_sorting`). `Info.plist` carries the macOS
   Bluetooth and Local Network texts; without the Bluetooth one macOS kills
   the app on its first scan.
 
-## Contract the Rust engine must meet (step 4)
+## Differences from the Python app
 
-The screens rely on one thing the Python engine does not have: a job-wide
-`paused` flag in the snapshot with `pause()`/`resume()`. Everything else,
-including `files[].slow_motion`, matches `Offload.snapshot()`.
+- New: job-wide Pause / Resume (`paused` in the snapshot).
+- Not here yet: receiving from a phone (the Python app's beta) and the GoPro
+  driver (Python `dev` branch). The Settings switch says so.
+- Bluetooth refuses to start outside a packaged `.app` on macOS (a dev build
+  would be killed by macOS); the demo camera works everywhere.
 
 ## Rules
 

@@ -6,7 +6,7 @@
   import SettingsMenu from "./SettingsMenu.svelte";
 
   /** The floating pill: logo, phone-beta flag, settings, theme. Doubles as the window's drag area. */
-  let { phoneEnabled = false, onPhoneChange, busy = false, version = "" } = $props();
+  let { phoneEnabled = false, onPhoneChange, busy = false, version = "", phoneAvailable = true } = $props();
 </script>
 
 <header class="sticky top-3 z-20 px-4" data-tauri-drag-region>
@@ -26,7 +26,7 @@
       </span>
     {/if}
     <div class="flex-1 self-stretch" data-tauri-drag-region></div>
-    <SettingsMenu {phoneEnabled} {onPhoneChange} {busy} {version} />
+    <SettingsMenu {phoneEnabled} {onPhoneChange} {busy} {version} {phoneAvailable} />
     <Button variant="ghost" size="icon" aria-label="Toggle dark mode" onclick={toggleMode}>
       {#if mode.current === "dark"}<Sun />{:else}<Moon />{/if}
     </Button>

@@ -1,0 +1,242 @@
+//! Bluetooth: find cameras advertising nearby, and pair with one.
+//!
+//! Drives [`PairingProtocol`](super::pairing::PairingProtocol) over btleplug.
+//! The link stays up after the Wi-Fi details arrive, answering the camera's
+//! requests, until [`Pairing::close`]: the camera keeps its access point up
+//! for a connected app. A camera that stays completely silent gets a fresh
+//! connection (up to three), which clears a stale link on the computer's side.
+//! Port of `desktop/camera/ble_pair.py` (`BlePairing`) and `scanner.py`.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter, WriteType};
+use btleplug::platform::{Manager, Peripheral};
+use futures::StreamExt;
+use uuid::Uuid;
+
+use super::datalink::Log;
+use super::job::{EventFn, Pairing};
+use super::models::{classify_dji, AdvertInfo};
+use super::pairing::{describe, Event, PairingProtocol, WifiCredentials, CHAR_NOTIFY, CHAR_WRITE, SERVICE};
+
+const WRITE_SPACING: Duration = Duration::from_millis(60); // fff5 drops back-to-back frames
+const SILENT_RECONNECT_AFTER: Duration = Duration::from_secs(8);
+const CONNECT_ATTEMPTS: usize = 3;
+
+/// One runtime for all Bluetooth work, so peripherals found in a scan stay usable for pairing.
+static RUNTIME: LazyLock<tokio::runtime::Runtime> =
+    LazyLock::new(|| tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("bluetooth runtime"));
+static FOUND: LazyLock<Mutex<HashMap<String, Peripheral>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Whether macOS lets this process use Bluetooth. Its privacy guard kills a
+/// process that touches CoreBluetooth without the Bluetooth usage text in its
+/// Info.plist, which only the packaged Offload.app has (not `tauri dev`).
+pub fn bluetooth_allowed() -> bool {
+    if !cfg!(target_os = "macos") {
+        return true;
+    }
+    std::env::current_exe().map(|p| p.to_string_lossy().contains(".app/Contents/MacOS/")).unwrap_or(false)
+}
+
+/// Supported cameras nearby, best first.
+pub fn scan(seconds: f64) -> Result<Vec<AdvertInfo>, String> {
+    if !bluetooth_allowed() {
+        return Err("Bluetooth needs the packaged Offload.app on macOS; a development build would be stopped by macOS.".into());
+    }
+    RUNTIME.block_on(async move {
+        let manager = Manager::new().await.map_err(|e| format!("Bluetooth: {e}"))?;
+        let adapter = manager.adapters().await.map_err(|e| format!("Bluetooth: {e}"))?.into_iter().next().ok_or("No Bluetooth adapter found.")?;
+        adapter.start_scan(ScanFilter::default()).await.map_err(|e| format!("Bluetooth: {e}"))?;
+        tokio::time::sleep(Duration::from_secs_f64(seconds.clamp(2.0, 15.0))).await;
+        let _ = adapter.stop_scan().await;
+        let mut cameras = Vec::new();
+        for p in adapter.peripherals().await.map_err(|e| format!("Bluetooth: {e}"))? {
+            let Ok(Some(props)) = p.properties().await else { continue };
+            let id = p.id().to_string();
+            if let Some(advert) = classify_dji(&id, props.local_name.as_deref(), props.rssi, &props.manufacturer_data) {
+                FOUND.lock().unwrap().insert(id, p.clone());
+                cameras.push(advert.info());
+            }
+        }
+        cameras.sort_by_key(|c| (!c.supported, -(c.rssi.unwrap_or(-127) as i32)));
+        Ok(cameras)
+    })
+}
+
+#[derive(Default)]
+struct Shared {
+    credentials: Option<WifiCredentials>,
+    error: Option<String>,
+}
+
+pub struct BlePairing {
+    address: String,
+    on_event: EventFn,
+    log: Log,
+    shared: Arc<Mutex<Shared>>,
+    stop: Arc<AtomicBool>,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl BlePairing {
+    pub fn new(address: &str, on_event: EventFn, log: Log) -> Self {
+        Self { address: address.into(), on_event, log, shared: Default::default(), stop: Arc::new(AtomicBool::new(false)), task: None }
+    }
+}
+
+impl Pairing for BlePairing {
+    fn start(&mut self) {
+        let (address, on_event, log, shared, stop) = (self.address.clone(), self.on_event.clone(), self.log.clone(), self.shared.clone(), self.stop.clone());
+        self.task = Some(RUNTIME.spawn(async move {
+            if let Err(e) = session(&address, &on_event, &log, &shared, &stop).await {
+                log(&format!("ble: {e}"));
+                shared.lock().unwrap().error.get_or_insert(e);
+            }
+        }));
+    }
+
+    fn credentials(&self) -> Option<WifiCredentials> {
+        self.shared.lock().unwrap().credentials.clone()
+    }
+
+    fn error(&self) -> Option<String> {
+        self.shared.lock().unwrap().error.clone()
+    }
+
+    fn close(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(task) = self.task.take() {
+            let _ = RUNTIME.block_on(async { tokio::time::timeout(Duration::from_secs(5), task).await });
+        }
+    }
+}
+
+fn uuid(s: &str) -> Uuid {
+    Uuid::parse_str(s).expect("valid uuid")
+}
+
+async fn session(address: &str, on_event: &EventFn, log: &Log, shared: &Arc<Mutex<Shared>>, stop: &Arc<AtomicBool>) -> Result<(), String> {
+    if !bluetooth_allowed() {
+        return Err("Bluetooth needs the packaged Offload.app on macOS.".into());
+    }
+    let peripheral = FOUND.lock().unwrap().get(address).cloned().ok_or("That camera is no longer in range; search again.")?;
+    for attempt in 1..=CONNECT_ATTEMPTS {
+        match attempt_once(&peripheral, attempt, on_event, log, shared, stop).await? {
+            Outcome::Silent if !stop.load(Ordering::SeqCst) => {
+                if attempt < CONNECT_ATTEMPTS {
+                    log(&format!("ble: camera silent for {}s; reconnecting ({} of {CONNECT_ATTEMPTS})", SILENT_RECONNECT_AFTER.as_secs(), attempt + 1));
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            }
+            _ => return Ok(()),
+        }
+    }
+    log("ble: no reply from the camera after every attempt");
+    Err("Bluetooth connected, but the camera never answered. Close DJI Mimo on your phone (or turn its Bluetooth off), restart the camera, then connect again.".into())
+}
+
+enum Outcome {
+    Done,
+    Silent,
+}
+
+async fn attempt_once(
+    p: &Peripheral,
+    attempt: usize,
+    on_event: &EventFn,
+    log: &Log,
+    shared: &Arc<Mutex<Shared>>,
+    stop: &Arc<AtomicBool>,
+) -> Result<Outcome, String> {
+    let ble = |e: btleplug::Error| format!("Bluetooth: {e}");
+    log(&format!("ble: connecting to {}{}", p.id(), if attempt > 1 { format!(" (attempt {attempt})") } else { String::new() }));
+    tokio::time::timeout(Duration::from_secs(20), p.connect()).await.map_err(|_| "Bluetooth: connecting timed out".to_string())?.map_err(ble)?;
+    p.discover_services().await.map_err(ble)?;
+    let services: Vec<String> = p.services().iter().map(|s| s.uuid.to_string()[4..8].to_string()).collect();
+    log(&format!("ble: services {}", if services.is_empty() { "none".into() } else { services.join(", ") }));
+    if !p.services().iter().any(|s| s.uuid == uuid(SERVICE)) {
+        log("ble: the camera has no fff0 service (wrong device, or DJI firmware hid it)");
+    }
+    let chars = p.characteristics();
+    let notify = chars.iter().find(|c| c.uuid == uuid(CHAR_NOTIFY)).cloned().ok_or("Bluetooth: the camera has no fff4 characteristic")?;
+    let write = chars.iter().find(|c| c.uuid == uuid(CHAR_WRITE)).cloned().ok_or("Bluetooth: the camera has no fff5 characteristic")?;
+    let mut notifications = p.notifications().await.map_err(ble)?;
+    p.subscribe(&notify).await.map_err(ble)?;
+    if let Err(e) = p.subscribe(&write).await {
+        log(&format!("ble: fff5 notify unavailable ({e})")); // not every firmware notifies on fff5
+    }
+    p.write(&notify, &[0x01, 0x00], WriteType::WithResponse).await.map_err(ble)?;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    log("ble: subscribed to fff4 + fff5");
+    on_event("connected");
+
+    let mut proto = PairingProtocol::new("osmo");
+    proto.start();
+    let started = Instant::now();
+    let mut retries = vec![Duration::from_millis(2500), Duration::from_secs(5)];
+    let mut asked_again = false;
+    let (mut heard, mut sent) = (0usize, 0usize);
+    let mut pending: Vec<(Instant, Vec<u8>)> = Vec::new();
+    let mut silent = false;
+
+    while !stop.load(Ordering::SeqCst) && p.is_connected().await.unwrap_or(false) {
+        let now = Instant::now();
+        pending.extend(proto.take_outgoing().into_iter().map(|o| (now + Duration::from_secs_f64(o.delay), o.frame)));
+        pending.sort_by_key(|(due, _)| *due);
+        for event in proto.take_events() {
+            match event {
+                Event::Approve => on_event("approve"),
+                Event::Paired => on_event("paired"),
+                Event::NotActivated(_) => on_event("not_activated"),
+                Event::Credentials(creds) => {
+                    shared.lock().unwrap().credentials = Some(creds);
+                    on_event("credentials");
+                }
+                Event::Ssid(_) => {}
+            }
+        }
+        if pending.first().is_some_and(|(due, _)| *due <= Instant::now()) {
+            let (_, frame) = pending.remove(0);
+            sent += 1;
+            if sent <= 25 {
+                log(&format!("ble: -> {}", describe(&frame)));
+            }
+            p.write(&write, &frame, WriteType::WithoutResponse).await.map_err(ble)?;
+            tokio::time::sleep(WRITE_SPACING).await;
+            continue;
+        }
+        let elapsed = started.elapsed();
+        if heard == 0 && elapsed >= SILENT_RECONNECT_AFTER {
+            log(&format!("ble: sent {sent} frames, heard nothing back"));
+            silent = true;
+            break;
+        }
+        if retries.first().is_some_and(|&r| elapsed >= r) {
+            retries.remove(0);
+            proto.retry_pairing();
+        }
+        let have_creds = shared.lock().unwrap().credentials.is_some();
+        if proto.paired && !have_creds && !asked_again && elapsed > Duration::from_secs(6) {
+            asked_again = true;
+            proto.request_credentials_again();
+        }
+        if let Ok(Some(n)) = tokio::time::timeout(Duration::from_millis(50), notifications.next()).await {
+            heard += 1;
+            if heard <= 25 {
+                log(&format!("ble: <- {} on {}", describe(&n.value), &n.uuid.to_string()[4..8]));
+            }
+            proto.on_notification(&n.value);
+        }
+    }
+    let have_creds = shared.lock().unwrap().credentials.is_some();
+    let connected = p.is_connected().await.unwrap_or(false);
+    if !silent && !connected && !have_creds && !stop.load(Ordering::SeqCst) {
+        shared.lock().unwrap().error.get_or_insert("The camera dropped the Bluetooth connection.".into());
+    }
+    let _ = p.disconnect().await;
+    log("ble: disconnected");
+    Ok(if silent { Outcome::Silent } else { Outcome::Done })
+}

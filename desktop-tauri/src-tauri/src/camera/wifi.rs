@@ -1,0 +1,244 @@
+//! Put this computer on the camera's own Wi-Fi network, and tell when it is there.
+//!
+//! macOS uses `networksetup`, Linux `nmcli`, Windows `netsh wlan`. When the
+//! join is refused, the caller shows the network name and password and waits
+//! for [`camera_reachable`]: joining by hand from the Wi-Fi menu works too.
+//!
+//! Port of `desktop/camera/wifi.py`. Every command goes through a [`Runner`],
+//! so tests never touch the real Wi-Fi.
+
+use std::net::{SocketAddr, TcpStream};
+use std::time::{Duration, Instant};
+
+/// What a command printed and how it ended.
+#[derive(Debug, Clone, Default)]
+pub struct Output {
+    pub ok: bool,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+pub type Runner = dyn Fn(&[&str]) -> std::io::Result<Output> + Send + Sync;
+
+/// Run a system command (no console window on Windows).
+pub fn run(cmd: &[&str]) -> std::io::Result<Output> {
+    let mut command = std::process::Command::new(cmd[0]);
+    command.args(&cmd[1..]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let out = command.output()?;
+    Ok(Output {
+        ok: out.status.success(),
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+    })
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
+}
+
+/// A WLAN profile for `netsh wlan add profile`: WPA2-Personal, AES, connect manually.
+pub fn windows_profile(ssid: &str, password: &str) -> String {
+    let name = xml_escape(ssid);
+    format!(
+        r#"<?xml version="1.0"?>
+<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
+  <name>{name}</name>
+  <SSIDConfig><SSID><name>{name}</name></SSID></SSIDConfig>
+  <connectionType>ESS</connectionType>
+  <connectionMode>manual</connectionMode>
+  <MSM><security>
+    <authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption>
+    <sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>{key}</keyMaterial></sharedKey>
+  </security></MSM>
+</WLANProfile>
+"#,
+        key = xml_escape(password)
+    )
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinError(pub String);
+
+impl std::fmt::Display for JoinError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+fn message(out: &Output, fallback: &str) -> String {
+    let text = format!("{}{}", out.stdout, out.stderr).trim().to_string();
+    if text.is_empty() { fallback.into() } else { text }
+}
+
+/// The Wi-Fi device name on macOS (`en0` on most Macs).
+pub fn wifi_interface(run: &Runner) -> Option<String> {
+    let out = run(&["networksetup", "-listallhardwareports"]).ok()?.stdout;
+    let lines: Vec<&str> = out.lines().collect();
+    for (i, line) in lines.iter().enumerate() {
+        let port = line.trim();
+        if port == "Hardware Port: Wi-Fi" || port == "Hardware Port: AirPort" {
+            return lines.get(i + 1)?.trim().strip_prefix("Device: ").map(|d| d.trim().to_string());
+        }
+    }
+    None
+}
+
+fn join_windows(ssid: &str, password: &str, run: &Runner) -> Result<(), JoinError> {
+    let path = std::env::temp_dir().join(format!("offload-wlan-{}.xml", std::process::id()));
+    std::fs::write(&path, windows_profile(ssid, password)).map_err(|e| JoinError(e.to_string()))?;
+    let filename = format!("filename={}", path.display());
+    let added = run(&["netsh", "wlan", "add", "profile", &filename, "user=current"]);
+    // The file holds the camera's Wi-Fi key; never leave it behind.
+    let _ = std::fs::remove_file(&path);
+    let added = added.map_err(|e| JoinError(e.to_string()))?;
+    if !added.ok {
+        return Err(JoinError(message(&added, "Windows refused the camera's network profile.")));
+    }
+    let name = format!("name={ssid}");
+    let ssid_arg = format!("ssid={ssid}");
+    let result = run(&["netsh", "wlan", "connect", &name, &ssid_arg]).map_err(|e| JoinError(e.to_string()))?;
+    if !result.ok {
+        return Err(JoinError(message(&result, "Windows could not join the camera's network.")));
+    }
+    Ok(())
+}
+
+/// Ask the OS to join `ssid`. The password goes as a process argument
+/// because that is the only interface these tools offer; it is the camera's
+/// own access-point key.
+pub fn join(ssid: &str, password: &str, run: &Runner, platform: &str) -> Result<(), JoinError> {
+    match platform {
+        "macos" => {
+            let iface = wifi_interface(run).ok_or_else(|| JoinError("No Wi-Fi interface found.".into()))?;
+            let out = run(&["networksetup", "-setairportnetwork", &iface, ssid, password]).map_err(|e| JoinError(e.to_string()))?;
+            // networksetup exits 0 even when it fails; the message is the signal.
+            let text = format!("{}{}", out.stdout, out.stderr).trim().to_string();
+            let lower = text.to_lowercase();
+            if !out.ok || lower.contains("could not") || lower.contains("failed") || lower.contains("error") {
+                return Err(JoinError(if text.is_empty() { "macOS refused to join the camera's network.".into() } else { text }));
+            }
+            Ok(())
+        }
+        "linux" => {
+            let out = run(&["nmcli", "device", "wifi", "connect", ssid, "password", password]).map_err(|e| JoinError(e.to_string()))?;
+            if !out.ok {
+                return Err(JoinError(message(&out, "nmcli could not join.")));
+            }
+            Ok(())
+        }
+        "windows" => join_windows(ssid, password, run),
+        _ => Err(JoinError("Automatic Wi-Fi join is not available on this system.".into())),
+    }
+}
+
+/// True once the camera's web server answers — the only test that matters.
+pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
+    match format!("{ip}:{port}").parse::<SocketAddr>() {
+        Ok(addr) => TcpStream::connect_timeout(&addr, timeout).is_ok(),
+        Err(_) => false,
+    }
+}
+
+/// Join, retrying while the access point comes up, then wait for the camera.
+/// Returns true when the camera answers. False means the join could not be
+/// automated; the caller asks the person to join by hand.
+pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn Fn(&str), run: &Runner) -> bool {
+    let reachable = || camera_reachable(ip, port, Duration::from_secs(1));
+    if reachable() {
+        return true;
+    }
+    let mut last_error = String::new();
+    for attempt in 1..=6 {
+        if let Err(e) = join(ssid, password, run, std::env::consts::OS) {
+            last_error = e.0;
+            log(&format!("wifi: join attempt {attempt} failed: {last_error}"));
+            if last_error.contains("not available") {
+                return false;
+            }
+            std::thread::sleep(Duration::from_secs(3));
+            continue;
+        }
+        let deadline = Instant::now() + Duration::from_secs(25);
+        while Instant::now() < deadline {
+            if reachable() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+    log(&format!(
+        "wifi: giving up on automatic join ({})",
+        if last_error.is_empty() { "camera never answered" } else { &last_error }
+    ));
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    fn runner(replies: Vec<Output>) -> (Box<Runner>, std::sync::Arc<Mutex<Vec<Vec<String>>>>) {
+        let calls = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let seen = calls.clone();
+        let replies = Mutex::new(replies.into_iter());
+        let run = move |cmd: &[&str]| {
+            seen.lock().unwrap().push(cmd.iter().map(|s| s.to_string()).collect());
+            Ok(replies.lock().unwrap().next().unwrap_or_default())
+        };
+        (Box::new(run), calls)
+    }
+
+    const PORTS: &str = "Hardware Port: Ethernet\nDevice: en1\n\nHardware Port: Wi-Fi\nDevice: en0\nEthernet Address: aa\n";
+
+    #[test]
+    fn mac_join_uses_the_wifi_interface() {
+        let (run, calls) = runner(vec![Output { ok: true, stdout: PORTS.into(), ..Default::default() }, Output { ok: true, ..Default::default() }]);
+        join("OsmoPocket4P-6E55", "pw", run.as_ref(), "macos").unwrap();
+        assert_eq!(calls.lock().unwrap()[1], ["networksetup", "-setairportnetwork", "en0", "OsmoPocket4P-6E55", "pw"]);
+    }
+
+    #[test]
+    fn mac_failure_text_is_an_error_even_with_exit_0() {
+        let (run, _) = runner(vec![
+            Output { ok: true, stdout: PORTS.into(), ..Default::default() },
+            Output { ok: true, stdout: "Could not find network OsmoX.".into(), ..Default::default() },
+        ]);
+        let err = join("OsmoX", "pw", run.as_ref(), "macos").unwrap_err();
+        assert!(err.0.contains("Could not find"));
+    }
+
+    #[test]
+    fn linux_and_unsupported() {
+        let (run, calls) = runner(vec![Output { ok: true, ..Default::default() }]);
+        join("Cam", "pw", run.as_ref(), "linux").unwrap();
+        assert_eq!(calls.lock().unwrap()[0], ["nmcli", "device", "wifi", "connect", "Cam", "password", "pw"]);
+        let (run, _) = runner(vec![]);
+        assert!(join("Cam", "pw", run.as_ref(), "plan9").unwrap_err().0.contains("not available"));
+    }
+
+    #[test]
+    fn windows_profile_escapes_and_is_removed() {
+        let xml = windows_profile("Cam & <1>", "p\"w");
+        assert!(xml.contains("<name>Cam &amp; &lt;1&gt;</name>") && xml.contains("<keyMaterial>p&quot;w</keyMaterial>"));
+        let (run, calls) = runner(vec![Output { ok: true, ..Default::default() }, Output { ok: true, ..Default::default() }]);
+        join("Cam", "pw", run.as_ref(), "windows").unwrap();
+        let first = calls.lock().unwrap()[0].clone();
+        let file = first[4].trim_start_matches("filename=").to_string();
+        assert!(!std::path::Path::new(&file).exists(), "the profile with the key must be deleted");
+    }
+
+    #[test]
+    fn reachable_only_when_something_listens() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert!(camera_reachable("127.0.0.1", port, Duration::from_millis(300)));
+        drop(listener);
+        assert!(!camera_reachable("not an ip", 80, Duration::from_millis(100)));
+    }
+}

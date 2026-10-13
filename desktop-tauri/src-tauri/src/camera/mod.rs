@@ -1,10 +1,19 @@
-//! The camera protocol, ported from `desktop/camera/` (Python).
+//! The camera engine, ported from `desktop/camera/` (Python).
 //!
-//! Step 3 holds the pure parts: DUML framing, the media-list decoder, camera
-//! models and the pairing state machine. Bluetooth, Wi-Fi, the UDP datalink
-//! and the transfer job arrive in step 4.
+//! Protocol (pure, step 3): `duml`, `manifest`, `models`, `pairing`.
+//! Engine (step 4): `ble` (scan + pairing over btleplug), `wifi` (join the
+//! camera's network), `datalink` (UDP session + media list), `http`
+//! (resumable downloads), `job` (the transfer), `places` (save folder),
+//! `simulator` (the demo camera, also used by the tests).
 
+pub mod ble;
+pub mod datalink;
 pub mod duml;
+pub mod http;
+pub mod job;
 pub mod manifest;
 pub mod models;
 pub mod pairing;
+pub mod places;
+pub mod simulator;
+pub mod wifi;

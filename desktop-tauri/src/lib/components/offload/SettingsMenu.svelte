@@ -6,7 +6,7 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
 
   /** Gear menu: the phone beta switch and the version. */
-  let { phoneEnabled = false, onPhoneChange, busy = false, version = "" } = $props();
+  let { phoneEnabled = false, onPhoneChange, busy = false, version = "", phoneAvailable = true } = $props();
   let error = $state(null);
   let saving = $state(false);
 
@@ -39,12 +39,14 @@
       <Switch
         checked={phoneEnabled}
         onCheckedChange={change}
-        disabled={busy || saving}
+        disabled={busy || saving || !phoneAvailable}
         aria-label="Receive from phone"
         class="mt-1"
       />
     </label>
-    {#if busy}<p class="mt-2 text-[12px] text-muted-foreground">Finish the current copy to change this.</p>{/if}
+    {#if !phoneAvailable}
+      <p class="mt-2 text-[12px] text-muted-foreground">Not in this version yet; it's still in the Python app's beta.</p>
+    {:else if busy}<p class="mt-2 text-[12px] text-muted-foreground">Finish the current copy to change this.</p>{/if}
     {#if error}<p class="mt-2 text-[12px] text-rec" role="alert">{error}</p>{/if}
     {#if version}
       <p class="mt-3 border-t pt-3 text-[12px] tabular-nums text-muted-foreground">Offload {version}</p>

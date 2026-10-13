@@ -21,10 +21,14 @@
   let cancelling = $state(false);
   let asking = $state(null); // the camera whose save folder is being chosen
   let phoneEnabled = $state(false);
+  let phoneAvailable = $state(true);
 
   appVersion().then((v) => (version = v));
   api.capabilities().then((c) => (capabilities = c)).catch(() => (capabilities = { bluetooth: false }));
-  api.phone().then((p) => (phoneEnabled = Boolean(p.enabled))).catch(() => {});
+  api.phone().then((p) => {
+    phoneEnabled = Boolean(p.enabled);
+    phoneAvailable = p.available !== false;
+  }).catch(() => {});
 
   async function poll() {
     try {
@@ -91,7 +95,7 @@
 
 <div class="relative flex min-h-full flex-col">
   <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px]" aria-hidden="true"></div>
-  <AppHeader {phoneEnabled} onPhoneChange={changePhone} {busy} {version} />
+  <AppHeader {phoneEnabled} onPhoneChange={changePhone} {busy} {version} {phoneAvailable} />
 
   <main class="relative mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12">
     {#if showOffload}
@@ -100,7 +104,7 @@
       {#if leaving && busy}
         <div class="mb-4 text-center text-[13px] text-white/85" role="status">Stopping the last connection…</div>
       {/if}
-      <CameraPicker {capabilities} onConnect={(cam) => (asking = cam)} {busy} />
+      <CameraPicker {capabilities} onConnect={(cam) => (cam.demo ? start(cam) : (asking = cam))} {busy} />
       {#if phoneEnabled}<div class="mt-6"><PhonePanel /></div>{/if}
     {/if}
   </main>
