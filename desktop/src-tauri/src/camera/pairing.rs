@@ -7,6 +7,8 @@
 //! 1. subscribe `fff4` + `fff5`, write `01 00` to the `fff4` value (with response)
 //! 2. session wake `0x00/0x2B 04 00`, then `SetPairingPIN 0x07/0x45`
 //! 3. reply `0x07/0x45`: `01` already paired, `02` approve on the camera screen;
+//!    an Osmo Pocket 4 Pro answers `08` for an identity it has approved and `09`
+//!    for one it hasn't (seen live: `09`, approval, then `08` on every reconnect);
 //!    a first approval arrives as a *request* `0x07/0x46` that must be answered
 //! 4. once paired: `0x53/0x10` (wakes the camera and its access point),
 //!    `0x07/0x39` (Wi-Fi work mode; `00 01` = station, switched back to its own
@@ -149,13 +151,12 @@ impl PairingProtocol {
         pairing_frame(&self.pin, &self.identity)
     }
 
-    /// The camera answered with something other than "paired" (1) or "approve on
-    /// the camera" (2). A live Osmo Pocket 4 Pro answers 8 and then keeps asking
-    /// for our device info; no open-source client documents 8, so treat it as
-    /// "not yet" and ask again.
+    /// The camera answered with something other than "paired" (1, or 8 on a
+    /// Pocket 4 Pro) or "approve on the camera" (2), e.g. a Pocket 4 Pro's 9
+    /// before its pairing screen is open; ask again.
     pub fn awaiting_unknown_status(&self) -> Option<i16> {
         match self.pair_status {
-            Some(s) if !self.paired && s != 0x01 && s != 0x02 => Some(s),
+            Some(s) if !self.paired && !matches!(s, 0x01 | 0x02 | 0x08) => Some(s),
             _ => None,
         }
     }
@@ -210,7 +211,7 @@ impl PairingProtocol {
                     self.events.push(Event::Approve);
                 }
                 self.pair_status = Some(status);
-                if status == 0x01 {
+                if status == 0x01 || status == 0x08 {
                     self.on_paired();
                 }
             }
@@ -375,12 +376,22 @@ mod tests {
     }
 
     #[test]
-    fn unknown_status_8_is_asked_again_with_the_same_identity() {
-        // What a live Osmo Pocket 4 Pro answered: [00][08].
-        let mut proto = PairingProtocol::new("osmo", "0f3b6c2a-1d4e-4f5a-9b8c-7d6e5f4a");
+    fn pocket_4_pro_status_8_means_paired() {
+        // A live Osmo Pocket 4 Pro answers [00][08] for an identity it approved.
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
         proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
-        assert_eq!(proto.awaiting_unknown_status(), Some(8));
-        assert!(proto.take_events().is_empty(), "8 is neither paired nor approve");
+        assert!(proto.paired);
+        assert_eq!(proto.awaiting_unknown_status(), None);
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39), (0x07, 0x07), (0x07, 0x0E)]);
+    }
+
+    #[test]
+    fn unknown_status_9_is_asked_again_with_the_same_identity() {
+        // What a live Osmo Pocket 4 Pro answered a not-yet-approved identity: [00][09].
+        let mut proto = PairingProtocol::new("osmo", "0f3b6c2a-1d4e-4f5a-9b8c-7d6e5f4a");
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x09]));
+        assert_eq!(proto.awaiting_unknown_status(), Some(9));
+        assert!(proto.take_events().is_empty(), "9 is neither paired nor approve");
         proto.retry_pairing();
         let frame = decode(&proto.take_outgoing()[0].frame).unwrap();
         assert_eq!((frame.cmd_set(), frame.cmd_id()), (0x07, 0x45));
