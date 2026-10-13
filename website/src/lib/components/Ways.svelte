@@ -8,7 +8,7 @@
     <SectionHead
       eyebrow="One app, two ways in"
       title="Straight from the camera, or through your phone"
-      lead="Use whichever matches where your clips are right now. The camera route is Offload 2.0; the phone route runs as a separate receiver until it moves into the app."
+      lead="Use whichever matches where your clips are right now. The camera route is built into Offload; the phone route runs as a separate receiver until it moves into the app."
     />
     <div class="grid">
       {#each ways as way}

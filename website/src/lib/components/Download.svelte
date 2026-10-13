@@ -84,9 +84,9 @@
 <section class="section" id="download">
   <div class="wrap">
     <SectionHead
-      eyebrow="Download · version {downloads.version}"
+      eyebrow="Download"
       title="Get the download link in your inbox"
-      lead="Enter your email and we'll send the installer for your computer straight away. Offload 2.0 is a small native app: about 4 MB on a Mac."
+      lead="Enter your email and we'll send the installer for your computer straight away. Offload is a small native app: about 4 MB on a Mac."
     />
     <div class="card">
       {#if status === "sent"}

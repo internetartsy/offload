@@ -62,16 +62,16 @@ export const ways = [
       "Copies only what's new; an interrupted file picks up where it stopped.",
       "Sorts clips into folders like 4K 60fps Landscape and 1080p 30fps Portrait.",
     ],
-    when: "Your camera is next to the computer and is a supported Osmo model.",
+    when: "Your camera is next to the computer and is a supported model.",
   },
   {
     route: ["Camera", "Phone", "Computer"],
-    name: "From your phone · coming to 2.0",
+    name: "From your phone · coming soon",
     points: [
       "The iPhone and Android apps send to a receiver on your computer.",
       "Scan its QR code with the phone once; it remembers the computer.",
       "Full quality, original format, resumes after a dropped connection.",
-      "Not inside Offload 2.0 yet: for now the receiver runs on its own (see Connect).",
+      "Not inside the Offload app yet: for now the receiver runs on its own (see Connect).",
     ],
     when: "The clips are already on your phone, or your camera isn't supported directly.",
   },
@@ -124,7 +124,7 @@ export const platforms = {
       ],
     },
   ],
-  note: "“Runs, untested” means the code paths exist and the automated tests pass, but nobody has copied from a real camera on that system yet. Receiving from a phone moves into Offload in a later 2.x; until then the receiver runs on its own. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
+  note: "“Runs, untested” means the code paths exist and the automated tests pass, but nobody has copied from a real camera on that system yet. Receiving from a phone moves into the Offload app in a later update; until then the receiver runs on its own. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
 };
 
 export const connect = [
@@ -143,7 +143,7 @@ export const connect = [
     phone: {
       title: "Phone → Mac",
       steps: [
-        { text: "Receiving from a phone is coming to Offload 2. Until then it runs as a separate receiver." },
+        { text: "Receiving from a phone is coming to the Offload app. Until then it runs as a separate receiver." },
         { text: "Put the phone and the Mac on the same Wi-Fi, or on the phone's hotspot." },
         { text: "Scan the receiver's QR code with the Offload phone app, or open its link in the phone's browser." },
         { text: "Pick clips from Photos or Files. They land in ~/Movies/Offload." },
@@ -165,7 +165,7 @@ export const connect = [
     phone: {
       title: "Phone → Windows PC",
       steps: [
-        { text: "Receiving from a phone is coming to Offload 2. Until then it runs as a separate receiver." },
+        { text: "Receiving from a phone is coming to the Offload app. Until then it runs as a separate receiver." },
         { text: "If Windows Firewall asks, allow it on private networks so the phone can reach it." },
         { text: "Scan the receiver's QR code with the phone app, or open its link in the phone's browser." },
       ],
@@ -186,7 +186,7 @@ export const connect = [
     phone: {
       title: "Phone → Ubuntu",
       steps: [
-        { text: "Receiving from a phone is coming to Offload 2. Until then it runs as a separate receiver." },
+        { text: "Receiving from a phone is coming to the Offload app. Until then it runs as a separate receiver." },
         { text: "If ufw is on, allow the port the receiver shows (8787 by default)." },
         { text: "Scan the receiver's QR code with the phone app, or open its link in the phone's browser." },
       ],
@@ -224,7 +224,7 @@ export const cameras = {
       title: "GoPro",
       tag: "Coming soon",
       tone: "soon",
-      how: "Built on GoPro's published Open GoPro interface; arriving in a 2.x update.",
+      how: "Built on GoPro's published Open GoPro interface; arriving in a coming update.",
       models: ["HERO13 Black", "HERO12 Black", "HERO11 Black", "HERO10 Black", "HERO9 Black"],
     },
     {
