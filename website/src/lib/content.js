@@ -180,9 +180,30 @@ export const tree = [
 ];
 
 export const cameras = {
-  supported: ["Osmo Pocket 4 Pro", "Osmo Pocket 4", "Osmo Pocket 3", "Osmo Action 6", "Osmo Action 5 Pro", "Osmo Action 4", "Osmo Nano"],
-  unsupported: ["Osmo 360"],
-  note: "The camera protocol comes from the open-source Osmosis project, which tested these models on hardware. Osmo 360 pairs but never opens its Wi-Fi to third-party apps.",
+  groups: [
+    {
+      title: "Straight from the camera",
+      tag: "Supported",
+      tone: "yes",
+      how: "Bluetooth pairing, then the camera's own Wi-Fi. No phone needed.",
+      models: ["Osmo Pocket 4 Pro", "Osmo Pocket 4", "Osmo Pocket 3", "Osmo Action 6", "Osmo Action 5 Pro", "Osmo Action 4", "Osmo Nano"],
+    },
+    {
+      title: "GoPro",
+      tag: "Coming soon",
+      tone: "soon",
+      how: "Built on GoPro's published Open GoPro interface; arriving in a 2.x update.",
+      models: ["HERO13 Black", "HERO12 Black", "HERO11 Black", "HERO10 Black", "HERO9 Black"],
+    },
+    {
+      title: "Through your phone",
+      tag: "Any camera",
+      tone: "phone",
+      how: "Save clips to your phone with the camera's own app, then send them to your computer with Offload's phone route.",
+      models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Osmo 360", "Akaso", "SJCAM", "Sony", "Any action camera"],
+    },
+  ],
+  note: "The DJI protocol comes from the open-source Osmosis project, which tested these models on hardware. Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",
 };
 
 export const faq = [
