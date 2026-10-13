@@ -41,7 +41,12 @@ def free_port(preferred: int) -> int:
     """
     for candidate in (preferred, 0):
         probe = socket.socket()
-        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # On Windows SO_REUSEADDR lets a probe bind a port another process
+        # holds, so a busy port would look free; ask for exclusive use there.
+        if os.name == "nt":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind(("0.0.0.0", candidate))
             return probe.getsockname()[1]

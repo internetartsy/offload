@@ -191,6 +191,9 @@ impl Transport {
                     out.push(data);
                 }
                 Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
+                // Windows reports an ICMP "port unreachable" for an earlier send as
+                // a reset on the next receive; the session itself is fine.
+                Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => continue,
                 Err(_) => break,
             }
         }
