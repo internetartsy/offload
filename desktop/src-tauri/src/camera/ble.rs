@@ -22,11 +22,13 @@ use super::job::{EventFn, Pairing};
 use super::models::{classify_dji, AdvertInfo};
 use super::pairing::{describe, Event, PairingProtocol, WifiCredentials, CHAR_NOTIFY, CHAR_WRITE, SERVICE};
 
-const WRITE_SPACING: Duration = Duration::from_millis(60); // fff5 drops back-to-back frames
+const WRITE_SPACING: Duration = Duration::from_millis(120); // fff5 drops back-to-back frames (Osmosis: 100–500 ms)
 const SILENT_RECONNECT_AFTER: Duration = Duration::from_secs(8);
 /// A camera that talks but never answers the pairing request in this long is
 /// not in a state to pair; say so instead of waiting out the full timeout.
-const NO_PAIRING_REPLY_AFTER: Duration = Duration::from_secs(20);
+const NO_PAIRING_REPLY_AFTER: Duration = Duration::from_secs(60); // the camera's pairing screen can take a while to open
+const KEEPALIVE_EVERY: Duration = Duration::from_secs(1);
+const ASK_CREDENTIALS_EVERY: Duration = Duration::from_secs(4);
 const CONNECT_ATTEMPTS: usize = 3;
 
 /// One runtime for all Bluetooth work, so peripherals found in a scan stay usable for pairing.
@@ -238,7 +240,8 @@ async fn attempt_once(
     let mut reported_status: Option<i16> = None;
     let started = Instant::now();
     let mut retries = vec![Duration::from_millis(2500), Duration::from_secs(5)];
-    let mut asked_again = false;
+    let mut last_keepalive = Instant::now();
+    let mut last_credentials_ask = Instant::now();
     let (mut heard, mut sent) = (0usize, 0usize);
     let mut kinds: Vec<String> = Vec::new(); // what the camera sent, for the log and the error
     let mut pending: Vec<(Instant, Vec<u8>)> = Vec::new();
@@ -263,7 +266,7 @@ async fn attempt_once(
         if pending.first().is_some_and(|(due, _)| *due <= Instant::now()) {
             let (_, frame) = pending.remove(0);
             sent += 1;
-            if sent <= 40 {
+            if sent <= 400 && !is_keepalive(&frame) {
                 log(&format!("ble: -> {}", describe(&frame)));
             }
             p.write(&write, &frame, WriteType::WithoutResponse).await.map_err(ble)?;
@@ -291,9 +294,9 @@ async fn attempt_once(
             };
             log(&format!("ble: not paired after {}s ({said}); heard {heard} messages ({})", elapsed.as_secs(), kinds.join(", ")));
             shared.lock().unwrap().error.get_or_insert(format!(
-                "The camera answered over Bluetooth but didn't accept pairing ({said}). On the camera, close any \
-                 connection or pairing screen, turn your phone's Bluetooth off (closing DJI Mimo isn't enough), \
-                 restart the camera, then connect again."
+                "The camera answered over Bluetooth but didn't accept pairing ({said}). On the camera, open \
+                 Settings → Pairing (the Bluetooth pairing screen) and keep it open, turn your phone's Bluetooth \
+                 off (closing DJI Mimo isn't enough), then connect again and tap ✓ on the camera."
             ));
             break;
         }
@@ -306,9 +309,15 @@ async fn attempt_once(
             retries.remove(0);
             proto.retry_pairing();
         }
+        if last_keepalive.elapsed() >= KEEPALIVE_EVERY {
+            last_keepalive = Instant::now();
+            proto.keepalive();
+        }
         let have_creds = shared.lock().unwrap().credentials.is_some();
-        if proto.paired && !have_creds && !asked_again && elapsed > Duration::from_secs(6) {
-            asked_again = true;
+        if !proto.paired {
+            last_credentials_ask = Instant::now();
+        } else if !have_creds && last_credentials_ask.elapsed() >= ASK_CREDENTIALS_EVERY {
+            last_credentials_ask = Instant::now();
             proto.request_credentials_again();
         }
         if let Ok(Some(n)) = tokio::time::timeout(Duration::from_millis(50), notifications.next()).await {
@@ -316,9 +325,9 @@ async fn attempt_once(
             let what = describe(&n.value);
             let kind = what.split(" (").next().unwrap_or(&what).to_string();
             if !kinds.contains(&kind) {
-                kinds.push(kind);
+                kinds.push(kind.clone());
             }
-            if heard <= 80 {
+            if heard <= 400 && !is_chatter(&kind) {
                 // Raw bytes too: on a live failure this is the only record of what the camera said.
                 let head: String = n.value.iter().take(24).map(|b| format!("{b:02x}")).collect();
                 log(&format!("ble: <- {what} on {} [{head}]", &n.uuid.to_string()[4..8]));
@@ -334,4 +343,13 @@ async fn attempt_once(
     let _ = p.disconnect().await;
     log("ble: disconnected");
     Ok(if silent { Outcome::Silent } else { Outcome::Done })
+}
+
+fn is_keepalive(frame: &[u8]) -> bool {
+    describe(frame).starts_with("0x00/0x2b")
+}
+
+/// Telemetry the camera repeats every second; logging each copy buries the rest.
+fn is_chatter(kind: &str) -> bool {
+    matches!(kind, "0x0d/0x02 reply" | "0x04/0x38 reply" | "0x00/0xf1 reply")
 }
