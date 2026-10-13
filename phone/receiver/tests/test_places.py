@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import sys
+
 import pytest
 
 import app as relay
@@ -64,7 +66,9 @@ def test_reveal_only_inside_save_folders(tmp_path):
     clip.write_bytes(b"x")
     calls = []
     reveal(clip, [root], run=lambda cmd, check: calls.append(cmd))
-    assert calls and str(clip.resolve()) in calls[0]
+    # macOS and Windows select the file; Linux file managers open its folder.
+    shown = clip.parent if sys.platform.startswith("linux") else clip
+    assert calls and str(shown.resolve()) in calls[0]
     with pytest.raises(PlaceError, match="isn't inside"):
         reveal(tmp_path / "elsewhere", [root], run=lambda *a, **k: None)
     with pytest.raises(PlaceError, match="isn't inside"):
