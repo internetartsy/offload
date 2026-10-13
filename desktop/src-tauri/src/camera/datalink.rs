@@ -30,7 +30,7 @@ use rand::Rng;
 
 use super::duml::{self, Frame};
 use super::manifest::{self, MediaFile, INTERNAL_QUERY_CTR, INTERNAL_STORE, SD_QUERY_CTR, SD_STORE};
-use super::pairing::{app_device_info, pairing_frame};
+use super::pairing::{app_device_info, pairing_frame, APP_IDENTIFIER};
 
 pub const CAMERA_IP: &str = "192.168.2.1";
 pub const PAGE_SIZE: u8 = 45;
@@ -236,6 +236,8 @@ pub struct CameraLink {
     pub port: u16,
     pub tcp_poke: bool,
     pub poke_port: u16,
+    /// The pairing identity the TCP poke presents; must match the Bluetooth one.
+    pub identity: String,
     log: Log,
     shared: Arc<Mutex<Shared>>,
     keepalive_on: Arc<AtomicBool>,
@@ -282,6 +284,7 @@ impl CameraLink {
             port,
             tcp_poke,
             poke_port,
+            identity: APP_IDENTIFIER.into(),
             log,
             shared: Arc::new(Mutex::new(Shared { tx: None, status: CameraStatus::default() })),
             keepalive_on: Arc::new(AtomicBool::new(false)),
@@ -309,7 +312,7 @@ impl CameraLink {
             let addr: Option<SocketAddr> = format!("{}:{}", self.ip, self.poke_port).parse().ok();
             match addr.map(|a| TcpStream::connect_timeout(&a, Duration::from_millis(1200))) {
                 Some(Ok(mut s)) => {
-                    let _ = s.write_all(&pairing_frame("osmo"));
+                    let _ = s.write_all(&pairing_frame("osmo", &self.identity));
                     std::thread::sleep(Duration::from_millis(400));
                 }
                 Some(Err(e)) => (self.log)(&format!("datalink: TCP {} poke skipped ({e})", self.poke_port)),

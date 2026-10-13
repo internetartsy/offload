@@ -176,17 +176,27 @@ impl MediaSource for DjiSource {
     }
 }
 
-pub fn real_environment(destination: PathBuf, sort_by_quality: bool) -> Environment {
+pub fn real_environment(destination: PathBuf, sort_by_quality: bool, identity: String) -> Environment {
+    let ble_identity = identity.clone();
     Environment {
         destination,
-        pairing: Box::new(|address, on_event, log| Box::new(super::ble::BlePairing::new(address, on_event, log))),
+        pairing: Box::new(move |address, on_event, log| Box::new(super::ble::BlePairing::new(address, &ble_identity, on_event, log))),
         join: Box::new(|creds, log| {
             let say = |m: &str| log(m);
             wifi::join_and_wait(&creds.ssid, &creds.password, CAMERA_IP, 80, &say, &wifi::run)
         }),
         reachable: Box::new(|| wifi::camera_reachable(CAMERA_IP, 80, Duration::from_secs(1))),
-        source: Box::new(|model, log| {
-            Box::new(DjiSource::new(model.clone(), Box::new(|m, l| CameraLink::new(m.datalink_port, m.tcp_poke, CAMERA_IP, l)), log))
+        source: Box::new(move |model, log| {
+            let identity = identity.clone();
+            Box::new(DjiSource::new(
+                model.clone(),
+                Box::new(move |m, l| {
+                    let mut link = CameraLink::new(m.datalink_port, m.tcp_poke, CAMERA_IP, l);
+                    link.identity = identity.clone();
+                    link
+                }),
+                log,
+            ))
         }),
         http_host: CAMERA_IP.into(),
         http_port: 80,

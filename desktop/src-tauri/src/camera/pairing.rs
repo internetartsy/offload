@@ -27,8 +27,18 @@ pub const CHAR_WRITE: &str = "0000fff5-0000-1000-8000-00805f9b34fb";
 const TARGET_WIFI: u16 = 0x0702; // App(0x02) -> WiFi(0x07)
 const TARGET_SESSION: u16 = 0xF002; // App -> session endpoint (type 0x10, id 7)
 const TARGET_1C: u16 = 0x1C02; // App -> type 0x1C, id 0
-/// Accepted by every Osmo camera.
+/// The identity moblin/dji-remote and Osmosis send to cameras. Shared by
+/// every app built on that code, so they all contend for one remembered
+/// approval slot on the camera; Offload sends its own per-install identity
+/// (see `new_install_identity`) and keeps this only as a fallback.
 pub const APP_IDENTIFIER: &str = "284ae5b8d76b3375a04a6417ad71bea3";
+
+/// A fresh identity in the 32-character shape cameras accept (a UUID with
+/// its last group cut to 8 hex, as DJI Fly uses). Mint it once per install
+/// and keep it: a new one per connect would ask for approval every time.
+pub fn new_install_identity() -> String {
+    uuid::Uuid::new_v4().to_string().chars().take(32).collect()
+}
 
 pub const SESSION_WAKE: [u8; 2] = [0x04, 0x00];
 pub const SESSION_KEEPALIVE: [u8; 2] = [0x01, 0x01];
@@ -67,8 +77,8 @@ pub fn app_device_info() -> Vec<u8> {
     b
 }
 
-pub fn pairing_frame(pin: &str) -> Vec<u8> {
-    let mut payload = duml::pack_string(APP_IDENTIFIER);
+pub fn pairing_frame(pin: &str, identity: &str) -> Vec<u8> {
+    let mut payload = duml::pack_string(identity);
     payload.extend(duml::pack_string(pin));
     Frame::new(TARGET_WIFI, 0x8092, duml::make_type(0x07, 0x45, REQUEST), payload).encode()
 }
@@ -103,6 +113,8 @@ pub fn describe(raw: &[u8]) -> String {
 #[derive(Debug, Default)]
 pub struct PairingProtocol {
     pub pin: String,
+    /// What the camera files its approval under; retries must send the same one.
+    pub identity: String,
     pub pair_status: Option<i16>,
     pub paired: bool,
     pub ssid: Option<String>,
@@ -113,8 +125,23 @@ pub struct PairingProtocol {
 }
 
 impl PairingProtocol {
-    pub fn new(pin: &str) -> Self {
-        Self { pin: pin.into(), ..Default::default() }
+    pub fn new(pin: &str, identity: &str) -> Self {
+        Self { pin: pin.into(), identity: identity.into(), ..Default::default() }
+    }
+
+    fn pair_request(&self) -> Vec<u8> {
+        pairing_frame(&self.pin, &self.identity)
+    }
+
+    /// The camera answered with something other than "paired" (1) or "approve on
+    /// the camera" (2). A live Osmo Pocket 4 Pro answers 8 and then keeps asking
+    /// for our device info; no open-source client documents 8, so treat it as
+    /// "not yet" and ask again.
+    pub fn awaiting_unknown_status(&self) -> Option<i16> {
+        match self.pair_status {
+            Some(s) if !self.paired && s != 0x01 && s != 0x02 => Some(s),
+            _ => None,
+        }
     }
 
     fn send(&mut self, frame: Vec<u8>, delay: f64) {
@@ -133,13 +160,14 @@ impl PairingProtocol {
 
     pub fn start(&mut self) {
         self.send(session_ping(&SESSION_WAKE), 0.0);
-        self.send(pairing_frame(&self.pin.clone()), 0.12);
+        self.send(self.pair_request(), 0.12);
     }
 
-    /// Called by the driver when no 0x07/0x45 reply arrived (writes can drop).
+    /// Called by the driver when no 0x07/0x45 reply arrived (writes can drop),
+    /// or the reply was a status other than 1 or 2. Same identity every time.
     pub fn retry_pairing(&mut self) {
-        if self.pair_status.is_none() && !self.paired {
-            self.send(pairing_frame(&self.pin.clone()), 0.0);
+        if !self.paired && (self.pair_status.is_none() || self.awaiting_unknown_status().is_some()) {
+            self.send(self.pair_request(), 0.0);
         }
     }
 
@@ -234,7 +262,7 @@ mod tests {
 
     #[test]
     fn happy_path_already_paired() {
-        let mut proto = PairingProtocol::new("osmo");
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
         proto.start();
         assert_eq!(cmds(&proto.take_outgoing()), vec![(0x00, 0x2B), (0x07, 0x45)]);
         proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
@@ -252,7 +280,7 @@ mod tests {
 
     #[test]
     fn first_time_needs_approval_and_answers_requests() {
-        let mut proto = PairingProtocol::new("osmo");
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
         proto.on_notification(&reply(1, 0x45, vec![0x00, 0x02]));
         assert_eq!(proto.take_events(), vec![Event::Approve]);
         // The approval arrives as a REQUEST and must be answered.
@@ -269,24 +297,48 @@ mod tests {
 
     #[test]
     fn pairing_frame_carries_identifier_and_pin() {
-        let frame = decode(&pairing_frame("osmo")).unwrap();
+        let frame = decode(&pairing_frame("osmo", APP_IDENTIFIER)).unwrap();
         assert_eq!((frame.cmd_set(), frame.cmd_id(), frame.target), (0x07, 0x45, 0x0702));
         assert!(frame.payload.ends_with(b"\x04osmo"));
     }
 
     #[test]
     fn retry_only_before_an_answer() {
-        let mut proto = PairingProtocol::new("osmo");
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
         proto.retry_pairing();
         assert_eq!(proto.take_outgoing().len(), 1);
         proto.on_notification(&reply(1, 0x45, vec![0x00, 0x02]));
         proto.retry_pairing();
-        assert!(proto.take_outgoing().is_empty());
+        assert!(proto.take_outgoing().is_empty(), "the camera is showing its prompt: don't re-ask");
+    }
+
+    #[test]
+    fn unknown_status_8_is_asked_again_with_the_same_identity() {
+        // What a live Osmo Pocket 4 Pro answered: [00][08].
+        let mut proto = PairingProtocol::new("osmo", "0f3b6c2a-1d4e-4f5a-9b8c-7d6e5f4a");
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
+        assert_eq!(proto.awaiting_unknown_status(), Some(8));
+        assert!(proto.take_events().is_empty(), "8 is neither paired nor approve");
+        proto.retry_pairing();
+        let frame = decode(&proto.take_outgoing()[0].frame).unwrap();
+        assert_eq!((frame.cmd_set(), frame.cmd_id()), (0x07, 0x45));
+        assert!(frame.payload.starts_with(b"\x200f3b6c2a-1d4e-4f5a-9b8c-7d6e5f4a"));
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x02]));
+        assert_eq!(proto.awaiting_unknown_status(), None);
+        assert_eq!(proto.take_events(), vec![Event::Approve]);
+    }
+
+    #[test]
+    fn install_identities_have_the_accepted_shape() {
+        let id = new_install_identity();
+        assert_eq!(id.len(), 32);
+        assert_eq!(id.matches('-').count(), 4);
+        assert_ne!(id, new_install_identity());
     }
 
     #[test]
     fn describe_frames() {
-        assert_eq!(describe(&pairing_frame("osmo")), "0x07/0x45 request (38 bytes)");
+        assert_eq!(describe(&pairing_frame("osmo", APP_IDENTIFIER)), "0x07/0x45 request (38 bytes)");
         assert_eq!(describe(&[1, 2, 3]), "3 bytes, not DUML (010203)");
     }
 }

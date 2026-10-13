@@ -121,6 +121,7 @@ struct Shared {
 
 pub struct BlePairing {
     address: String,
+    identity: String,
     on_event: EventFn,
     log: Log,
     shared: Arc<Mutex<Shared>>,
@@ -129,16 +130,25 @@ pub struct BlePairing {
 }
 
 impl BlePairing {
-    pub fn new(address: &str, on_event: EventFn, log: Log) -> Self {
-        Self { address: address.into(), on_event, log, shared: Default::default(), stop: Arc::new(AtomicBool::new(false)), task: None }
+    pub fn new(address: &str, identity: &str, on_event: EventFn, log: Log) -> Self {
+        Self {
+            address: address.into(),
+            identity: identity.into(),
+            on_event,
+            log,
+            shared: Default::default(),
+            stop: Arc::new(AtomicBool::new(false)),
+            task: None,
+        }
     }
 }
 
 impl Pairing for BlePairing {
     fn start(&mut self) {
         let (address, on_event, log, shared, stop) = (self.address.clone(), self.on_event.clone(), self.log.clone(), self.shared.clone(), self.stop.clone());
+        let identity = self.identity.clone();
         self.task = Some(RUNTIME.spawn(async move {
-            if let Err(e) = session(&address, &on_event, &log, &shared, &stop).await {
+            if let Err(e) = session(&address, &identity, &on_event, &log, &shared, &stop).await {
                 log(&format!("ble: {e}"));
                 shared.lock().unwrap().error.get_or_insert(e);
             }
@@ -165,13 +175,13 @@ fn uuid(s: &str) -> Uuid {
     Uuid::parse_str(s).expect("valid uuid")
 }
 
-async fn session(address: &str, on_event: &EventFn, log: &Log, shared: &Arc<Mutex<Shared>>, stop: &Arc<AtomicBool>) -> Result<(), String> {
+async fn session(address: &str, identity: &str, on_event: &EventFn, log: &Log, shared: &Arc<Mutex<Shared>>, stop: &Arc<AtomicBool>) -> Result<(), String> {
     if !bluetooth_allowed() {
         return Err("Bluetooth needs the packaged Offload.app on macOS.".into());
     }
     let peripheral = FOUND.lock().unwrap().get(address).cloned().ok_or("That camera is no longer in range; search again.")?;
     for attempt in 1..=CONNECT_ATTEMPTS {
-        match attempt_once(&peripheral, attempt, on_event, log, shared, stop).await? {
+        match attempt_once(&peripheral, attempt, identity, on_event, log, shared, stop).await? {
             Outcome::Silent if !stop.load(Ordering::SeqCst) => {
                 if attempt < CONNECT_ATTEMPTS {
                     log(&format!("ble: camera silent for {}s; reconnecting ({} of {CONNECT_ATTEMPTS})", SILENT_RECONNECT_AFTER.as_secs(), attempt + 1));
@@ -193,6 +203,7 @@ enum Outcome {
 async fn attempt_once(
     p: &Peripheral,
     attempt: usize,
+    identity: &str,
     on_event: &EventFn,
     log: &Log,
     shared: &Arc<Mutex<Shared>>,
@@ -220,8 +231,11 @@ async fn attempt_once(
     log("ble: subscribed to fff4 + fff5");
     on_event("connected");
 
-    let mut proto = PairingProtocol::new("osmo");
+    log(&format!("ble: pairing as {}…", &identity[..8.min(identity.len())]));
+    let mut proto = PairingProtocol::new("osmo", identity);
     proto.start();
+    let mut last_status_retry = Instant::now();
+    let mut reported_status: Option<i16> = None;
     let started = Instant::now();
     let mut retries = vec![Duration::from_millis(2500), Duration::from_secs(5)];
     let mut asked_again = false;
@@ -257,12 +271,29 @@ async fn attempt_once(
             continue;
         }
         let elapsed = started.elapsed();
-        if heard > 0 && !proto.paired && proto.pair_status.is_none() && elapsed >= NO_PAIRING_REPLY_AFTER {
-            log(&format!("ble: heard {heard} messages ({}) but no reply to the pairing request", kinds.join(", ")));
+        // A status other than 1 (paired) or 2 (approve on the camera): ask again
+        // every 2 s with the same identity, then give up with what the camera said.
+        if let Some(status) = proto.awaiting_unknown_status() {
+            if reported_status != Some(status) {
+                reported_status = Some(status);
+                log(&format!("ble: camera answered pairing with status 0x{status:02x} (not 1 or 2); asking again"));
+            }
+            if last_status_retry.elapsed() >= Duration::from_secs(2) {
+                last_status_retry = Instant::now();
+                proto.retry_pairing();
+            }
+        }
+        let waiting_on_person = proto.pair_status == Some(0x02); // the ✓ prompt is up: give them the full timeout
+        if heard > 0 && !proto.paired && !waiting_on_person && elapsed >= NO_PAIRING_REPLY_AFTER {
+            let said = match proto.pair_status {
+                Some(s) => format!("pairing status {s}"),
+                None => "no answer to the pairing request".into(),
+            };
+            log(&format!("ble: not paired after {}s ({said}); heard {heard} messages ({})", elapsed.as_secs(), kinds.join(", ")));
             shared.lock().unwrap().error.get_or_insert(format!(
-                "The camera answered over Bluetooth ({}) but didn't start pairing. Turn your phone's Bluetooth off \
-                 (closing DJI Mimo isn't enough), restart the camera, then connect again.",
-                kinds.join(", ")
+                "The camera answered over Bluetooth but didn't accept pairing ({said}). On the camera, close any \
+                 connection or pairing screen, turn your phone's Bluetooth off (closing DJI Mimo isn't enough), \
+                 restart the camera, then connect again."
             ));
             break;
         }

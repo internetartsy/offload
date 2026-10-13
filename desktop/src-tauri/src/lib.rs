@@ -91,7 +91,8 @@ fn start(state: Shared, id: String, name: Option<String>, model: Option<String>)
     let label: String = name.unwrap_or_else(|| "DJI camera".into()).chars().take(80).collect();
     let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
     let dest = st.places.ensure()?;
-    let mut env = real_environment(dest, st.places.sort_by_quality());
+    let identity = install_identity(&st.data_dir);
+    let mut env = real_environment(dest, st.places.sort_by_quality(), identity);
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     let job = Offload::new(&id, &label, camera_model, env);
     job.start();
@@ -102,6 +103,21 @@ fn start(state: Shared, id: String, name: Option<String>, model: Option<String>)
 
 fn running(state: &Shared) -> Result<Offload, String> {
     state.lock().unwrap().job.clone().filter(|j| !j.finished()).ok_or_else(|| "nothing is running".into())
+}
+
+/// This install's pairing identity: minted on first connect, then kept, so
+/// the camera's approval is remembered (a new one would ask every time).
+fn install_identity(data_dir: &std::path::Path) -> String {
+    let path = data_dir.join("pairing-identity");
+    if let Ok(saved) = std::fs::read_to_string(&path) {
+        let saved = saved.trim();
+        if saved.len() == 32 {
+            return saved.to_string();
+        }
+    }
+    let fresh = camera::pairing::new_install_identity();
+    let _ = std::fs::write(&path, &fresh);
+    fresh
 }
 
 #[tauri::command]
