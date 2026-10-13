@@ -232,7 +232,7 @@ export const cameras = {
       tag: "Any camera",
       tone: "phone",
       how: "Save clips to your phone with the camera's own app, then send them to your computer with Offload's phone route.",
-      models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Osmo 360", "Akaso", "SJCAM", "Sony", "Any action camera"],
+      models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Hover Air X1", "Hover Air Versa", "Osmo 360", "Akaso", "SJCAM", "Sony", "Any action camera"],
     },
   ],
   note: "The DJI protocol comes from the open-source Osmosis project, which tested these models on hardware. Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",
