@@ -883,7 +883,11 @@ def _preflight(listen_port: int, bind: str) -> None:
     import socket as _socket
 
     probe = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
-    probe.setsockopt(_socket.SOL_SOCKET, _socket.SO_REUSEADDR, 1)
+    # Windows: SO_REUSEADDR would let this bind succeed on a busy port.
+    if os.name == "nt":
+        probe.setsockopt(_socket.SOL_SOCKET, _socket.SO_EXCLUSIVEADDRUSE, 1)
+    else:
+        probe.setsockopt(_socket.SOL_SOCKET, _socket.SO_REUSEADDR, 1)
     try:
         probe.bind((bind, listen_port))
     except OSError as exc:

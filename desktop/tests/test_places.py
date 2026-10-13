@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import sys
+
 import pytest
 
 import app as relay
@@ -65,7 +67,9 @@ def test_reveal_only_inside_save_folders(tmp_path):
     clip.write_bytes(b"x")
     calls = []
     reveal(clip, [root], run=lambda cmd, check: calls.append(cmd))
-    assert calls and str(clip.resolve()) in calls[0]
+    # macOS and Windows select the file; Linux file managers open its folder.
+    shown = str((clip.parent if sys.platform.startswith("linux") else clip).resolve())
+    assert calls and any(shown in arg for arg in calls[0])  # Windows: "/select,<path>"
     with pytest.raises(PlaceError, match="isn't inside"):
         reveal(tmp_path / "elsewhere", [root], run=lambda *a, **k: None)
     with pytest.raises(PlaceError, match="isn't inside"):
@@ -74,7 +78,7 @@ def test_reveal_only_inside_save_folders(tmp_path):
 
 def test_settings_api_round_trip(client, tmp_path):
     body = client.get("/api/settings").get_json()
-    assert body["destination"].endswith("Movies/Offload")
+    assert Path(body["destination"]).parts[-2:] == ("Movies", "Offload")
     res = client.post("/api/settings/destination", json={"path": str(tmp_path / "ext")})
     assert res.status_code == 200
     assert client.get("/api/settings").get_json()["destination"] == str((tmp_path / "ext").resolve())

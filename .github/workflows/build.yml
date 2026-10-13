@@ -11,7 +11,7 @@ name: build
 
 on:
   push:
-    branches: [main, "release/**"]
+    branches: [main, python, "release/**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:

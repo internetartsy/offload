@@ -158,6 +158,10 @@ class Transport:
                 data, _ = self.sock.recvfrom(65536)
             except socket.timeout:
                 continue
+            except ConnectionResetError:
+                # Windows reports an earlier ICMP "port unreachable" as a reset on
+                # the next receive; the session itself is fine.
+                continue
             except OSError:
                 break
             out.append(data)

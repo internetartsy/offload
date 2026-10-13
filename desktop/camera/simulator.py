@@ -112,6 +112,10 @@ class FakeCamera:
                 data, addr = self.udp.recvfrom(65536)
             except socket.timeout:
                 data = None
+            except ConnectionResetError:
+                # Windows: a status packet sent to the last client's closed port
+                # comes back as a reset here; keep serving the next client.
+                data = None
             except OSError:
                 break
             if data is not None:
