@@ -1,16 +1,24 @@
 // Emails a download link for the visitor's system. A Cloudflare Worker that
 // sends through Resend (https://resend.com); the website's Download form
-// POSTs {email, system} here (set downloads.mailEndpoint in content.js).
+// POSTs {email, system, turnstile} here (set downloads.mailEndpoint and
+// downloads.turnstileSiteKey in content.js).
 //
-// Settings (Cloudflare dashboard → Worker → Settings → Variables):
-//   RESEND_API_KEY   secret; from resend.com, on a verified sending domain
-//   FROM_EMAIL       e.g. "Offload <downloads@yourdomain.com>"
-//   DOWNLOAD_BASE    where the installers are, e.g.
-//                    https://github.com/<owner>/offload/releases/latest/download
-//                    (the repository must be public for visitors to download)
-//   ALLOWED_ORIGIN   the website's address, e.g. https://offload.app
+// Not an open relay: every request must come from a listed origin, pass a
+// Cloudflare Turnstile check, and stay under a per-IP rate limit and a
+// per-recipient daily cap. Anything unconfigured fails closed (nothing sent).
 //
-// Deploy: npx wrangler deploy website/api/download-link.js --name offload-download
+// Settings (wrangler.toml next to this file; secrets via `wrangler secret put`):
+//   RESEND_API_KEY    secret; from resend.com, on a verified sending domain
+//   TURNSTILE_SECRET  secret; the Turnstile widget's secret key
+//   FROM_EMAIL        e.g. "Offload <downloads@yourdomain.com>"
+//   DOWNLOAD_BASE     where the installers are, e.g.
+//                     https://github.com/<owner>/offload/releases/latest/download
+//   ALLOWED_ORIGINS   comma-separated site origins, e.g.
+//                     "https://offload-osmo.vercel.app,https://offload.app"
+//   IP_LIMITER        rate-limit binding (per IP)
+//   SENT              KV namespace (per-recipient daily cap)
+//
+// Deploy: cd website/api && npx wrangler deploy
 
 const FILES = {
   mac: { name: "macOS", files: ["Offload.dmg"] },
@@ -18,40 +26,104 @@ const FILES = {
   ubuntu: { name: "Ubuntu", files: ["offload_amd64.deb", "Offload.AppImage"] },
 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Emails one address may receive per day, whoever asks. */
+export const PER_RECIPIENT_PER_DAY = 2;
+const DAY_SECONDS = 24 * 60 * 60;
+const MAX_BODY_BYTES = 4096;
 
-function cors(env) {
-  return {
-    "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-  };
+function allowedOrigins(env) {
+  return String(env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean);
 }
 
-function json(body, status, env) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(env) } });
+/** CORS for a listed origin only; never "*". */
+function cors(origin) {
+  const headers = { Vary: "Origin" };
+  if (origin) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+    headers["Access-Control-Allow-Headers"] = "Content-Type";
+    headers["Access-Control-Max-Age"] = "600";
+  }
+  return headers;
+}
+
+function json(body, status, origin) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors(origin) } });
 }
 
 function escape(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+async function sha256(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Cloudflare Turnstile server-side check; the token is single use. */
+async function turnstileOk(token, ip, env, origin) {
+  if (typeof token !== "string" || !token || token.length > 2048) return false;
+  const form = new FormData();
+  form.append("secret", env.TURNSTILE_SECRET);
+  form.append("response", token);
+  if (ip) form.append("remoteip", ip);
+  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+  if (!res.ok) return false;
+  const out = await res.json().catch(() => ({}));
+  // The token must have been issued on the page that is asking.
+  return out.success === true && (!out.hostname || out.hostname === new URL(origin).hostname);
+}
+
+function configured(env) {
+  return Boolean(
+    env.RESEND_API_KEY && env.TURNSTILE_SECRET && env.FROM_EMAIL && env.DOWNLOAD_BASE &&
+      allowedOrigins(env).length && env.IP_LIMITER && env.SENT,
+  );
+}
+
 export default {
   async fetch(request, env) {
-    if (request.method === "OPTIONS") return new Response(null, { headers: cors(env) });
-    if (request.method !== "POST") return json({ error: "POST only" }, 405, env);
+    const requestOrigin = (request.headers.get("Origin") || "").replace(/\/$/, "");
+    const origin = allowedOrigins(env).includes(requestOrigin) ? requestOrigin : null;
 
+    if (request.method === "OPTIONS") return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
+    if (!origin) return json({ error: "Not allowed from this site." }, 403, null);
+    if (request.method !== "POST") return json({ error: "POST only" }, 405, origin);
+    if (!configured(env)) return json({ error: "Email delivery isn't set up yet." }, 503, origin);
+    if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) {
+      return json({ error: "Send JSON." }, 415, origin);
+    }
+
+    const ip = request.headers.get("CF-Connecting-IP") || "";
+    const { success: underLimit } = await env.IP_LIMITER.limit({ key: ip || "unknown" });
+    if (!underLimit) return json({ error: "Too many requests. Try again in a minute." }, 429, origin);
+
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) return json({ error: "Too large." }, 413, origin);
     let body;
     try {
-      body = await request.json();
+      body = JSON.parse(raw);
     } catch {
-      return json({ error: "Send JSON." }, 400, env);
+      return json({ error: "Send JSON." }, 400, origin);
     }
-    const email = String(body.email || "").trim().slice(0, 254);
+    const email = String(body.email || "").trim().toLowerCase().slice(0, 254);
     const system = FILES[body.system] ? body.system : "mac";
-    if (!EMAIL.test(email)) return json({ error: "That email address doesn't look right." }, 400, env);
-    if (!env.RESEND_API_KEY || !env.FROM_EMAIL || !env.DOWNLOAD_BASE) {
-      return json({ error: "Email delivery isn't set up yet." }, 503, env);
+    if (!EMAIL.test(email)) return json({ error: "That email address doesn't look right." }, 400, origin);
+
+    if (!(await turnstileOk(body.turnstile, ip, env, origin))) {
+      return json({ error: "Please complete the check and try again." }, 403, origin);
     }
+
+    // Per-recipient cap: stops one inbox being flooded from many IPs.
+    const key = `to:${await sha256(email)}`;
+    const count = Number((await env.SENT.get(key)) || 0);
+    if (count >= PER_RECIPIENT_PER_DAY) {
+      return json({ error: "We've already sent this address the link today. Check your inbox and spam." }, 429, origin);
+    }
+    await env.SENT.put(key, String(count + 1), { expirationTtl: DAY_SECONDS });
 
     const { name, files } = FILES[system];
     const links = files.map((f) => `${env.DOWNLOAD_BASE.replace(/\/$/, "")}/${f}`);
@@ -67,7 +139,7 @@ export default {
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: env.FROM_EMAIL, to: [email], subject: `Your Offload download for ${name}`, html, text }),
     });
-    if (!sent.ok) return json({ error: "That didn't send. Try again in a minute." }, 502, env);
-    return json({ sent: true }, 200, env);
+    if (!sent.ok) return json({ error: "That didn't send. Try again in a minute." }, 502, origin);
+    return json({ sent: true }, 200, origin);
   },
 };

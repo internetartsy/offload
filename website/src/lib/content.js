@@ -231,10 +231,13 @@ export const footer = {
 
 // Downloads go out by email: the visitor enters an address and the mail
 // service (website/api/download-link.js) sends a link to the installer for
-// their system. Set `mailEndpoint` to that service's URL once it is deployed;
-// until then the form says email delivery isn't set up yet.
+// their system. Set `mailEndpoint` to that service's URL once it is deployed,
+// and `turnstileSiteKey` to the Cloudflare Turnstile widget's site key (the
+// service refuses requests without a Turnstile token). Until both are set the
+// form says email delivery isn't set up yet.
 export const downloads = {
   mailEndpoint: null,
+  turnstileSiteKey: null,
   version: "2.0.0",
   systems: [
     {

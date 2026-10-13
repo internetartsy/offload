@@ -8,10 +8,50 @@
   let email = $state("");
   let status = $state("idle"); // idle | sending | sent | error
   let message = $state("");
+  // Cloudflare Turnstile: the mail service refuses requests without a token.
+  const enabled = Boolean(downloads.mailEndpoint && downloads.turnstileSiteKey);
+  let token = $state("");
+  let widget = $state(null); // the container element
+  let widgetId = null;
+
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.onload = () => resolve(window.turnstile);
+      s.onerror = () => reject(new Error("The anti-spam check didn't load. Reload the page and try again."));
+      document.head.appendChild(s);
+    });
+  }
+
+  function resetCheck() {
+    token = "";
+    if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId);
+  }
 
   onMount(() => {
     const ua = navigator.userAgent;
     system = /Windows/i.test(ua) ? "windows" : /Linux/i.test(ua) && !/Android/i.test(ua) ? "ubuntu" : "mac";
+  });
+
+  $effect(() => {
+    if (!enabled || !widget || widgetId !== null) return;
+    loadTurnstile()
+      .then((t) => {
+        widgetId = t.render(widget, {
+          sitekey: downloads.turnstileSiteKey,
+          theme: "auto",
+          callback: (value) => (token = value),
+          "expired-callback": () => (token = ""),
+          "error-callback": () => (token = ""),
+        });
+      })
+      .catch((err) => {
+        status = "error";
+        message = err.message;
+      });
   });
 
   const chosen = $derived(downloads.systems.find((s) => s.id === system));
@@ -19,21 +59,24 @@
 
   async function send(e) {
     e.preventDefault();
-    if (!valid || !downloads.mailEndpoint) return;
+    if (!valid || !enabled || !token) return;
     status = "sending";
     message = "";
     try {
       const res = await fetch(downloads.mailEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), system }),
+        body: JSON.stringify({ email: email.trim(), system, turnstile: token }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "That didn't send. Try again in a minute.");
       status = "sent";
     } catch (err) {
       status = "error";
-      message = err.message;
+      // A network failure surfaces as a TypeError ("Failed to fetch").
+      message = err instanceof TypeError ? "Couldn't reach the mail service. Check your connection and try again." : err.message;
+    } finally {
+      resetCheck(); // tokens are single use
     }
   }
 </script>
@@ -65,12 +108,13 @@
           <div class="row">
             <label class="sr" for="dl-email">Email</label>
             <input id="dl-email" type="email" placeholder="you@example.com" autocomplete="email" bind:value={email} required />
-            <button type="submit" class="go" disabled={!valid || status === "sending" || !downloads.mailEndpoint}>
+            <button type="submit" class="go" disabled={!valid || !token || status === "sending" || !enabled}>
               {status === "sending" ? "Sending…" : `Email me the ${chosen.name} link`}
             </button>
           </div>
+          {#if enabled}<div class="check" bind:this={widget}></div>{/if}
           {#if status === "error"}<p class="err" role="alert">{message}</p>{/if}
-          {#if !downloads.mailEndpoint}
+          {#if !enabled}
             <p class="soon">Email delivery isn't switched on yet. It opens with the first public release.</p>
           {/if}
           <p class="how">{chosen.how}</p>
@@ -93,6 +137,7 @@
   input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
   .go { flex: 0 0 auto; border: 0; cursor: pointer; font: 600 15px var(--font); padding: 13px 22px; border-radius: 999px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 28px -10px var(--glow); }
   .go:disabled { opacity: 0.45; cursor: not-allowed; }
+  .check { min-height: 65px; }
   .err { color: var(--rec); font-size: 14px; }
   .soon { color: var(--muted); font-size: 14px; }
   .how, .fine { color: var(--muted); font-size: 13.5px; }
