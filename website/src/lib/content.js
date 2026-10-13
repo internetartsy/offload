@@ -258,7 +258,7 @@ export const footer = {
     { title: "Ways in", links: [{ label: "From the camera", href: "#ways" }, { label: "From your phone (soon)", href: "#ways" }, { label: "Cameras", href: "#cameras" }] },
     { title: "Help", links: [{ label: "FAQ", href: "#faq" }, { label: "Where files go", href: "#files" }] },
   ],
-  legal: "DJI, Osmo and Mimo are trademarks of SZ DJI Technology. Offload is not affiliated with DJI. MIT licence; camera protocol from the open-source Osmosis project (MIT).",
+  legal: "MIT licence. Camera protocol from the open-source Osmosis project (MIT).",
 };
 
 // Downloads go out by email: the visitor enters an address and the mail
