@@ -24,6 +24,9 @@ use super::pairing::{describe, Event, PairingProtocol, WifiCredentials, CHAR_NOT
 
 const WRITE_SPACING: Duration = Duration::from_millis(60); // fff5 drops back-to-back frames
 const SILENT_RECONNECT_AFTER: Duration = Duration::from_secs(8);
+/// A camera that talks but never answers the pairing request in this long is
+/// not in a state to pair; say so instead of waiting out the full timeout.
+const NO_PAIRING_REPLY_AFTER: Duration = Duration::from_secs(20);
 const CONNECT_ATTEMPTS: usize = 3;
 
 /// One runtime for all Bluetooth work, so peripherals found in a scan stay usable for pairing.
@@ -223,6 +226,7 @@ async fn attempt_once(
     let mut retries = vec![Duration::from_millis(2500), Duration::from_secs(5)];
     let mut asked_again = false;
     let (mut heard, mut sent) = (0usize, 0usize);
+    let mut kinds: Vec<String> = Vec::new(); // what the camera sent, for the log and the error
     let mut pending: Vec<(Instant, Vec<u8>)> = Vec::new();
     let mut silent = false;
 
@@ -245,7 +249,7 @@ async fn attempt_once(
         if pending.first().is_some_and(|(due, _)| *due <= Instant::now()) {
             let (_, frame) = pending.remove(0);
             sent += 1;
-            if sent <= 25 {
+            if sent <= 40 {
                 log(&format!("ble: -> {}", describe(&frame)));
             }
             p.write(&write, &frame, WriteType::WithoutResponse).await.map_err(ble)?;
@@ -253,6 +257,15 @@ async fn attempt_once(
             continue;
         }
         let elapsed = started.elapsed();
+        if heard > 0 && !proto.paired && proto.pair_status.is_none() && elapsed >= NO_PAIRING_REPLY_AFTER {
+            log(&format!("ble: heard {heard} messages ({}) but no reply to the pairing request", kinds.join(", ")));
+            shared.lock().unwrap().error.get_or_insert(format!(
+                "The camera answered over Bluetooth ({}) but didn't start pairing. Turn your phone's Bluetooth off \
+                 (closing DJI Mimo isn't enough), restart the camera, then connect again.",
+                kinds.join(", ")
+            ));
+            break;
+        }
         if heard == 0 && elapsed >= SILENT_RECONNECT_AFTER {
             log(&format!("ble: sent {sent} frames, heard nothing back"));
             silent = true;
@@ -269,8 +282,15 @@ async fn attempt_once(
         }
         if let Ok(Some(n)) = tokio::time::timeout(Duration::from_millis(50), notifications.next()).await {
             heard += 1;
-            if heard <= 25 {
-                log(&format!("ble: <- {} on {}", describe(&n.value), &n.uuid.to_string()[4..8]));
+            let what = describe(&n.value);
+            let kind = what.split(" (").next().unwrap_or(&what).to_string();
+            if !kinds.contains(&kind) {
+                kinds.push(kind);
+            }
+            if heard <= 80 {
+                // Raw bytes too: on a live failure this is the only record of what the camera said.
+                let head: String = n.value.iter().take(24).map(|b| format!("{b:02x}")).collect();
+                log(&format!("ble: <- {what} on {} [{head}]", &n.uuid.to_string()[4..8]));
             }
             proto.on_notification(&n.value);
         }

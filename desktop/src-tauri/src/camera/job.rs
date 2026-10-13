@@ -79,6 +79,9 @@ pub struct Environment {
     pub manual_join_timeout: Duration,
     /// Wait after reading the card for the person to pick files.
     pub choose: bool,
+    /// Where each connection's technical log is also written (the latest one
+    /// replaces the previous), so a failed live attempt can be read afterwards.
+    pub log_file: Option<PathBuf>,
 }
 
 pub fn disk_free(path: &Path) -> u64 {
@@ -193,6 +196,7 @@ pub fn real_environment(destination: PathBuf, sort_by_quality: bool) -> Environm
         sort_by_quality,
         manual_join_timeout: Duration::from_secs(240),
         choose: true,
+        log_file: None,
     }
 }
 
@@ -353,6 +357,15 @@ impl Offload {
     }
 
     pub fn start(&self) {
+        if let Some(path) = &self.inner.env.log_file {
+            if let Some(dir) = path.parent() {
+                let _ = fs::create_dir_all(dir);
+            }
+            let _ = fs::write(path, format!(
+                "Offload {} · {} · {} ({})\n",
+                env!("CARGO_PKG_VERSION"), std::env::consts::OS, self.inner.camera_name, self.inner.model.name
+            ));
+        }
         let job = self.clone();
         *self.thread.lock().unwrap() = Some(std::thread::spawn(move || job.run()));
     }
@@ -487,9 +500,14 @@ impl Offload {
     // ---- internals --------------------------------------------------------
 
     pub fn log(&self, message: &str) {
-        let stamp = chrono_like_now();
+        let line = format!("{} {message}", chrono_like_now());
+        if let Some(path) = &self.inner.env.log_file {
+            if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(path) {
+                let _ = writeln!(f, "{line}");
+            }
+        }
         let mut st = self.inner.state.lock().unwrap();
-        st.log.push(format!("{stamp} {message}"));
+        st.log.push(line);
         let excess = st.log.len().saturating_sub(400);
         st.log.drain(..excess);
     }

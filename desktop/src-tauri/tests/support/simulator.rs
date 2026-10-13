@@ -365,5 +365,6 @@ pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, 
         sort_by_quality,
         manual_join_timeout: Duration::from_secs(5),
         choose,
+        log_file: None,
     }
 }

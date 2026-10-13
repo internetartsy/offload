@@ -18,6 +18,7 @@ use camera::places::Places;
 struct AppState {
     job: Option<Offload>,
     places: Places,
+    data_dir: PathBuf,
 }
 
 type Shared<'a> = State<'a, Mutex<AppState>>;
@@ -90,7 +91,9 @@ fn start(state: Shared, id: String, name: Option<String>, model: Option<String>)
     let label: String = name.unwrap_or_else(|| "DJI camera".into()).chars().take(80).collect();
     let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
     let dest = st.places.ensure()?;
-    let job = Offload::new(&id, &label, camera_model, real_environment(dest, st.places.sort_by_quality()));
+    let mut env = real_environment(dest, st.places.sort_by_quality());
+    env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
+    let job = Offload::new(&id, &label, camera_model, env);
     job.start();
     let snap = job.snapshot();
     st.job = Some(job);
@@ -180,7 +183,7 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
-            app.manage(Mutex::new(AppState { job: None, places }));
+            app.manage(Mutex::new(AppState { job: None, places, data_dir }));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
