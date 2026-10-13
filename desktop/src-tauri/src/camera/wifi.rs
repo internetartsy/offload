@@ -151,13 +151,36 @@ pub fn camera_answers(ip: &str, http_port: u16) -> bool {
 /// For the log: the Wi-Fi interface's IPv4 address (`192.168.2.x` once on a
 /// DJI camera's access point), or why it isn't known.
 pub fn wifi_address(run: &Runner) -> String {
-    if std::env::consts::OS != "macos" {
-        return "not checked on this system".into();
-    }
-    let Some(iface) = wifi_interface(run) else { return "no Wi-Fi interface".into() };
-    match run(&["ipconfig", "getifaddr", &iface]) {
-        Ok(out) if out.ok && !out.stdout.trim().is_empty() => format!("{} on {iface}", out.stdout.trim()),
-        _ => format!("none yet on {iface}"),
+    wifi_address_on(run, std::env::consts::OS)
+}
+
+fn wifi_address_on(run: &Runner, platform: &str) -> String {
+    match platform {
+        "macos" => {
+            let Some(iface) = wifi_interface(run) else { return "no Wi-Fi interface".into() };
+            match run(&["ipconfig", "getifaddr", &iface]) {
+                Ok(out) if out.ok && !out.stdout.trim().is_empty() => format!("{} on {iface}", out.stdout.trim()),
+                _ => format!("none yet on {iface}"),
+            }
+        }
+        // Every IPv4 address; the camera's network shows up as 192.168.2.x.
+        "linux" => match run(&["hostname", "-I"]) {
+            Ok(out) if out.ok && !out.stdout.trim().is_empty() => out.stdout.split_whitespace().collect::<Vec<_>>().join(", "),
+            _ => "none yet".into(),
+        },
+        "windows" => match run(&["netsh", "interface", "ip", "show", "addresses"]) {
+            Ok(out) if out.ok => {
+                let found: Vec<&str> = out
+                    .stdout
+                    .lines()
+                    .filter_map(|l| l.trim().strip_prefix("IP Address:").map(str::trim))
+                    .filter(|a| !a.starts_with("127."))
+                    .collect();
+                if found.is_empty() { "none yet".into() } else { found.join(", ") }
+            }
+            _ => "none yet".into(),
+        },
+        _ => "not checked on this system".into(),
     }
 }
 
@@ -226,6 +249,18 @@ mod tests {
     }
 
     const PORTS: &str = "Hardware Port: Ethernet\nDevice: en1\n\nHardware Port: Wi-Fi\nDevice: en0\nEthernet Address: aa\n";
+
+    #[test]
+    fn wifi_address_reads_each_systems_tool() {
+        let out = |text: &str| Output { ok: true, stdout: text.into(), ..Default::default() };
+        let (run, _) = runner(vec![out(PORTS), out("192.168.2.23\n")]);
+        assert_eq!(wifi_address_on(&*run, "macos"), "192.168.2.23 on en0");
+        let (run, _) = runner(vec![out("10.0.0.4 192.168.2.40 \n")]);
+        assert_eq!(wifi_address_on(&*run, "linux"), "10.0.0.4, 192.168.2.40");
+        let netsh = "Configuration for interface \"Wi-Fi\"\n    DHCP enabled: Yes\n    IP Address:                           192.168.2.31\n\nConfiguration for interface \"Loopback\"\n    IP Address:                           127.0.0.1\n";
+        let (run, _) = runner(vec![out(netsh)]);
+        assert_eq!(wifi_address_on(&*run, "windows"), "192.168.2.31");
+    }
 
     #[test]
     fn mac_join_uses_the_wifi_interface() {
