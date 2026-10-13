@@ -1,36 +1,66 @@
 # Offload
 
-Gets DJI Osmo footage onto your computer over Wi-Fi. No cloud, no cables.
+Gets DJI Osmo footage onto your computer over Wi-Fi. No cloud, no cables, no phone.
 
 **Offload 2.0** is a native app (Tauri + Rust, with a Svelte interface) for
-macOS, Windows and Ubuntu. Connect a camera over Bluetooth, the computer joins
-the camera's own Wi-Fi, you choose the clips, and they copy at full quality,
-sorted into folders like `4K 60fps Landscape` and `Slow motion 1080p 120fps
-Landscape`. Pause, stop or resume any time; nothing on the camera is changed.
+macOS, Windows and Ubuntu. It pairs with the camera over Bluetooth, joins the
+camera's own Wi-Fi, lists the internal storage and SD card, and copies the clips
+you choose at full quality into folders like `4K 60fps Landscape`. Pause, stop
+or resume at any time. Files on the camera are only ever read.
+
+**Status:** verified end to end on an Osmo Pocket 4 Pro on 2026-10-13. It
+paired, joined the camera's Wi-Fi, listed 112 files and copied clips at about
+37 MB/s. Website: <https://offload-osmo.vercel.app>.
 
 | Folder | What | Stack |
 | --- | --- | --- |
 | [`desktop/`](desktop/) | **Offload**, camera → computer | Tauri 2, Rust, Svelte 5, Tailwind, shadcn-svelte |
 | [`phone/`](phone/) | V2 Phone: iPhone/Android apps and the receiver they send to | Swift, Kotlin, Python |
-| [`website/`](website/) | The product site | Svelte 5 |
+| [`website/`](website/) | Product site (Vercel) and the download-email service | Svelte 5, Cloudflare Worker |
 
-The previous Python desktop app (1.x) lives on the
-[`python`](../../tree/python) branch and the `v1.1.0-python` tag.
+The previous Python desktop app (1.x) is on the [`python`](../../tree/python)
+branch and the `v1.1.0-python` tag.
 
-## Build and run
+## Cameras
+
+Osmo Pocket 3, Pocket 4 and Pocket 4 Pro; Osmo Action 4, Action 5 Pro and
+Action 6; Osmo Nano. The full list is in
+`desktop/src-tauri/src/camera/models.rs`.
+
+## Quick start (developers)
 
 ```bash
 cd desktop
 npm install
-npm run tauri dev        # run it (Bluetooth needs the packaged app on macOS; the demo camera works here)
-npm run package          # Offload.app + Offload-<version>.dmg (macOS)
-cd src-tauri && cargo test
+cd src-tauri && cargo test && cd ..           # 55 Rust tests, no camera needed
+npm run tauri build -- --bundles app          # build Offload.app
+sh scripts/sign-local.sh                      # stable local signature (see below)
 ```
 
-Installers for all three systems come from `.github/workflows/build.yml`
-(macOS `.dmg`, Windows setup `.exe`, Ubuntu `.deb` and `.AppImage`); a `v*`
-tag publishes them as a GitHub Release. For Claude Code, each folder has a
-`CLAUDE.md` and a skill under its `.claude/skills/`.
+Then replace `/Applications/Offload.app` with
+`src-tauri/target/release/bundle/macos/Offload.app` in place. Don't move the
+old copy to the Trash first: AppCleaner then deletes Offload's settings.
+
+**Always use the signed build for a real camera.** macOS ties Bluetooth and
+Local Network permission to the app's signature. An unsigned (ad-hoc) build
+gets a new signature on every build, so macOS silently blocks its camera
+traffic ("No route to host"). Allow Bluetooth and Local Network the first
+time Offload asks.
+
+`npm run tauri dev` runs the interface and engine, but macOS gives Bluetooth
+only to the packaged app.
+
+## Documentation
+
+| Read | For |
+| --- | --- |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How a copy works, from Bluetooth to file, and the decisions behind it |
+| [`docs/RELEASE.md`](docs/RELEASE.md) | Signing, publishing and rolling back a release |
+| [`desktop/CLAUDE.md`](desktop/CLAUDE.md) | Code map, commands and live-camera troubleshooting |
+| [`website/api/README.md`](website/api/README.md) | The download-email service API |
+
+Each folder also has a `CLAUDE.md` and a skill under `.claude/skills/` for
+Claude Code.
 
 ## Licence
 
