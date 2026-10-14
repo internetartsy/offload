@@ -257,6 +257,7 @@ export const footer = {
     { title: "Product", links: [{ label: "How it works", href: "#how" }, { label: "Platforms", href: "#platforms" }, { label: "Connect", href: "#connect" }] },
     { title: "Ways in", links: [{ label: "From the camera", href: "#ways" }, { label: "From your phone (soon)", href: "#ways" }, { label: "Cameras", href: "#cameras" }] },
     { title: "Help", links: [{ label: "FAQ", href: "#faq" }, { label: "Where files go", href: "#files" }] },
+    { title: "Elsewhere", links: [{ label: "Sendiz", href: "https://sendiz.dev" }] },
   ],
   legal: "MIT licence. Camera protocol from the open-source Osmosis project (MIT).",
 };
