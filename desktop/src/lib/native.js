@@ -31,6 +31,7 @@ const native = {
   settings: () => invoke("settings"),
   setDestination: (path) => invoke("set_destination", { path }),
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
+  setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   phone: () => invoke("phone"),
   setPhone: (enabled) => invoke("set_phone", { enabled }),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),

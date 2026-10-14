@@ -3,7 +3,6 @@
   import Plus from "@lucide/svelte/icons/plus";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
-  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api } from "$lib/native.js";
 
@@ -42,10 +41,19 @@
     }
   }
 
-  async function setSorting(enabled) {
-    places = { ...places, sort_by_quality: enabled };
+  // Folder layouts, in the order they are offered. `by_quality` stays the
+  // default so an existing install keeps the folders it already has.
+  const LAYOUTS = [
+    ["by_quality", "By quality", "4K 60fps Landscape, 1080p 30fps Portrait, Photos\u2026"],
+    ["by_date", "By date", "2026-10-14 \u2014 one folder per shoot day."],
+    ["by_date_and_quality", "By date, then quality", "2026-10-14/4K 60fps Landscape"],
+    ["flat", "No folders", "Every clip straight into the folder above."],
+  ];
+
+  async function setSortMode(mode) {
+    places = { ...places, sort_mode: mode };
     try {
-      places = await api.setSorting(enabled);
+      places = await api.setSortMode(mode);
     } catch (e) {
       error = e.message;
     }
@@ -104,17 +112,30 @@
         </button>
       </div>
 
-      <label class="mx-5 mt-3 flex cursor-pointer items-start gap-3 rounded-lg border p-3">
-        <Checkbox checked={places.sort_by_quality} onCheckedChange={setSorting} class="mt-0.5" />
-        <span>
-          <span class="block text-[13px] font-medium">Sort into folders by quality</span>
-          <span class="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
-            Inside the folder above: <span class="font-mono">4K 60fps Landscape</span>,
-            <span class="font-mono">1080p 30fps Portrait</span>, <span class="font-mono">Slow motion 1080p 120fps Landscape</span>,
-            <span class="font-mono">Photos</span>… created when needed, reused after.
-          </span>
+      <div class="mx-5 mt-3 rounded-lg border p-3">
+        <span class="block text-[13px] font-medium">Folders inside the save folder</span>
+        <div class="mt-2 grid gap-1.5">
+          {#each LAYOUTS as [value, title, detail] (value)}
+            <label class="flex cursor-pointer items-start gap-2.5 rounded-md p-1.5 hover:bg-muted/60">
+              <input
+                type="radio"
+                name="sort-mode"
+                class="mt-1 accent-primary"
+                checked={(places.sort_mode ?? (places.sort_by_quality ? "by_quality" : "flat")) === value}
+                onchange={() => setSortMode(value)}
+              />
+              <span>
+                <span class="block text-[12.5px] font-medium">{title}</span>
+                <span class="mt-0.5 block font-mono text-[11.5px] leading-snug text-muted-foreground">{detail}</span>
+              </span>
+            </label>
+          {/each}
+        </div>
+        <span class="mt-2 block text-[11.5px] leading-snug text-muted-foreground">
+          Folders are created when needed and reused after. Changing this only
+          affects the next copy; nothing already saved is moved.
         </span>
-      </label>
+      </div>
     {/if}
 
     {#if error}<p class="px-5 pt-2 text-[12px] text-rec" role="alert">{error}</p>{/if}

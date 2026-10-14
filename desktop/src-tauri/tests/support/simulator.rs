@@ -346,6 +346,7 @@ impl offload_lib::camera::job::Pairing for FakePairing {
 /// A complete offload environment backed by a [`FakeCamera`]: what the
 /// end-to-end tests run against.
 pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, sort_by_quality: bool, choose: bool, approve_after: Duration) -> offload_lib::camera::job::Environment {
+    use offload_lib::camera::job::SortMode;
     use offload_lib::camera::datalink::CameraLink;
     use offload_lib::camera::job::{DjiSource, Environment};
     let (udp, poke, http) = (cam.udp_port, cam.poke_port, cam.http_port);
@@ -362,7 +363,9 @@ pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, 
         free_space: Box::new(|_| 1 << 40), // 1 TB: tests must not depend on this Mac's disk
         pair_timeout: Duration::from_secs(30),
         reserve_bytes: 0,
-        sort_by_quality,
+        sort_mode: if sort_by_quality { SortMode::ByQuality } else { SortMode::Flat },
+        verify_checksum: false,
+        cleanup_after_copy: false,
         manual_join_timeout: Duration::from_secs(5),
         choose,
         log_file: None,

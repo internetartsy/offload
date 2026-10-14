@@ -35,6 +35,35 @@ overwrite anything in the save folder.
 
 Each copied file is recorded in `.osmorelay-copied.json` in the save folder,
 so a later connection skips it even if the file was moved into a subfolder.
+With the checksum pass on, the entry also carries the file's SHA-256.
+
+### Folder layouts
+
+`SortMode` in `job.rs` decides what is created inside the save folder:
+
+| Mode | Result |
+| --- | --- |
+| `ByQuality` (default) | `4K 60fps Landscape/`, `Photos/` … |
+| `ByDate` | `2026-10-14/` — one folder per shoot day |
+| `ByDateAndQuality` | `2026-10-14/4K 60fps Landscape/` |
+| `Flat` | everything straight in the save folder |
+
+The day comes from the camera's own filename (`DJI_20261014…`). A file whose
+name carries no date falls back to the quality folder rather than inventing
+one. Changing the layout never moves files that are already saved.
+
+### Verifying and card cleanup
+
+`verify_checksum` (off by default) hashes each file *after* it is written and
+stores the hex in the ledger; the interface then shows **Verified** rather
+than **Copied**. It costs about a second per gigabyte.
+
+`cleanup_after_copy` (off by default) is the only setting that would modify
+the camera. It runs only after a complete copy, and only after verification
+when verification is on. No brand implements the delete yet: `MediaSource::delete`
+defaults to refusing, so the card keeps every file and the log says so. The
+DUML delete command needs capture work on real hardware before it can be
+filled in — guessing the bytes could damage a card.
 
 ## Key decisions
 

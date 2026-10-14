@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
+use super::job::SortMode;
+
 pub const RECENT_LIMIT: usize = 5;
 
 fn home() -> PathBuf {
@@ -72,7 +74,7 @@ fn adopt_settings_from(legacy: &Path, settings: &Path) {
     }
     let Some(old) = std::fs::read_to_string(legacy).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) else { return };
     let mut kept = Map::new();
-    for key in ["destination", "recent", "sort_by_quality"] {
+    for key in ["destination", "recent", "sort_by_quality", "sort_mode"] {
         if let Some(v) = old.get(key) {
             kept.insert(key.into(), v.clone());
         }
@@ -164,6 +166,31 @@ impl Places {
         self.save(data)
     }
 
+    /// How copies are foldered. Newer setting; when it is absent the older
+    /// `sort_by_quality` switch still decides, so an existing install keeps
+    /// the behaviour it had.
+    pub fn sort_mode(&self) -> SortMode {
+        match self.load().get("sort_mode").and_then(Value::as_str) {
+            Some("flat") => SortMode::Flat,
+            Some("by_quality") => SortMode::ByQuality,
+            Some("by_date") => SortMode::ByDate,
+            Some("by_date_and_quality") => SortMode::ByDateAndQuality,
+            _ if self.sort_by_quality() => SortMode::ByQuality,
+            _ => SortMode::Flat,
+        }
+    }
+
+    pub fn set_sort_mode(&self, mode: &str) -> Result<(), String> {
+        if !matches!(mode, "flat" | "by_quality" | "by_date" | "by_date_and_quality") {
+            return Err(format!("{mode} is not a sorting option"));
+        }
+        let mut data = self.load();
+        data.insert("sort_mode".into(), json!(mode));
+        // Keep the old switch in step so a downgrade still sorts sensibly.
+        data.insert("sort_by_quality".into(), json!(mode != "flat"));
+        self.save(data)
+    }
+
     /// The destination, created if missing (the default does not exist on a fresh Mac).
     pub fn ensure(&self) -> Result<PathBuf, String> {
         let dest = self.destination();
@@ -181,6 +208,12 @@ impl Places {
             "recent": self.recent().iter().map(|p| json!({"path": p, "display": display_path(Path::new(p))})).collect::<Vec<_>>(),
             "can_choose": true,
             "sort_by_quality": self.sort_by_quality(),
+            "sort_mode": match self.sort_mode() {
+                SortMode::Flat => "flat",
+                SortMode::ByQuality => "by_quality",
+                SortMode::ByDate => "by_date",
+                SortMode::ByDateAndQuality => "by_date_and_quality",
+            },
         })
     }
 }

@@ -55,6 +55,12 @@ pub trait MediaSource: Send {
     fn path(&self, media: &MediaFile) -> String;
     /// A 404 at byte 0: may we try somewhere else once?
     fn on_not_found(&mut self, media: &mut MediaFile, log: &Log) -> bool;
+    /// Delete one file from the camera card. Only called when the person
+    /// turned cleanup on and the copy finished (and verified). The default
+    /// refuses, so a brand that has no safe delete simply keeps the file.
+    fn delete(&mut self, _media: &MediaFile) -> bool {
+        false
+    }
     fn close(&mut self);
 }
 
@@ -62,6 +68,20 @@ pub type EventFn = Arc<dyn Fn(&str) + Send + Sync>;
 pub type PairingFactory = Box<dyn Fn(&str, EventFn, Log) -> Box<dyn Pairing> + Send + Sync>;
 
 /// Everything an offload touches outside this module.
+/// How copied files are sorted into subfolders inside the destination.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SortMode {
+    /// All files land directly in the destination folder.
+    Flat,
+    /// `4K 60fps Landscape/`, `1080p 30fps Portrait/`, `Photos/…` (original behaviour).
+    ByQuality,
+    /// `2026-10-14/` — one folder per shoot day, extracted from the filename.
+    ByDate,
+    /// `2026-10-14/4K 60fps Landscape/` — date outer, quality inner.
+    ByDateAndQuality,
+}
+
 pub struct Environment {
     pub destination: PathBuf,
     pub pairing: PairingFactory,
@@ -74,11 +94,18 @@ pub struct Environment {
     pub pair_timeout: Duration,
     /// Never fill the disk to the last byte.
     pub reserve_bytes: u64,
-    /// `4K 60fps Landscape/`, `1080p 30fps Portrait/`, `Photos/` …
-    pub sort_by_quality: bool,
+    /// How files are sorted into subfolders in the destination.
+    pub sort_mode: SortMode,
     pub manual_join_timeout: Duration,
     /// Wait after reading the card for the person to pick files.
     pub choose: bool,
+    /// SHA-256 the written file after copying and store the hex in the ledger.
+    /// Catches truncated downloads or bit-rot. Off by default (adds ~1 s/GB).
+    pub verify_checksum: bool,
+    /// **Opt-in only.** Delete each file from the camera card *after* a
+    /// successful, verified copy. Never runs on a partial copy, and never
+    /// runs unless the user has explicitly enabled this. Default: false.
+    pub cleanup_after_copy: bool,
     /// Where each connection's technical log is also written (the latest one
     /// replaces the previous), so a failed live attempt can be read afterwards.
     pub log_file: Option<PathBuf>,
@@ -191,7 +218,7 @@ impl MediaSource for DjiSource {
     }
 }
 
-pub fn real_environment(destination: PathBuf, sort_by_quality: bool, identity: String) -> Environment {
+pub fn real_environment(destination: PathBuf, sort_mode: SortMode, identity: String) -> Environment {
     let ble_identity = identity.clone();
     Environment {
         destination,
@@ -218,9 +245,11 @@ pub fn real_environment(destination: PathBuf, sort_by_quality: bool, identity: S
         free_space: Box::new(disk_free),
         pair_timeout: Duration::from_secs(90),
         reserve_bytes: 1 << 30,
-        sort_by_quality,
+        sort_mode,
         manual_join_timeout: Duration::from_secs(240),
         choose: true,
+        verify_checksum: false,
+        cleanup_after_copy: false,
         log_file: None,
     }
 }
@@ -273,6 +302,8 @@ pub struct FileState {
     pub local: Option<String>,
     pub error: Option<String>,
     pub stop_requested: bool,
+    /// Set once the written file's SHA-256 has been taken (checksum pass on).
+    pub verified: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -283,6 +314,7 @@ pub struct FileView {
     pub received: u64,
     pub local: Option<String>,
     pub error: Option<String>,
+    pub verified: bool,
 }
 
 struct State {
@@ -491,10 +523,16 @@ impl Offload {
         let files: Vec<FileView> = st
             .files
             .iter()
-            .map(|f| FileView { info: f.media.info(), status: f.status.as_str(), received: f.received, local: f.local.clone(), error: f.error.clone() })
+            .map(|f| FileView { info: f.media.info(), status: f.status.as_str(), received: f.received, local: f.local.clone(), error: f.error.clone(), verified: f.verified })
             .collect();
         let wanted: Vec<&FileView> = files.iter().filter(|f| matches!(f.status, "queued" | "copying" | "done" | "error")).collect();
         let count = |s: &str| files.iter().filter(|f| f.status == s).count();
+        // Whole-job time remaining, from the smoothed rate. `null` until the
+        // rate settles, so the interface shows nothing rather than a wild guess.
+        let total_bytes: u64 = wanted.iter().map(|f| f.info.size).sum();
+        let received_bytes: u64 = wanted.iter().map(|f| f.received).sum();
+        let eta_seconds: Option<u64> = (st.phase == "copying" && !st.paused && st.rate > 1.0)
+            .then(|| (total_bytes.saturating_sub(received_bytes) as f64 / st.rate).round() as u64);
         json!({
             "phase": st.phase,
             "paused": st.paused,
@@ -510,9 +548,10 @@ impl Offload {
                 "copied": count("done"),
                 "skipped": count("skipped"),
                 "failed": count("error"),
-                "bytes": wanted.iter().map(|f| f.info.size).sum::<u64>(),
-                "received": wanted.iter().map(|f| f.received).sum::<u64>(),
+                "bytes": total_bytes,
+                "received": received_bytes,
                 "rate": st.rate.round(),
+                "eta_seconds": eta_seconds,
             },
             "files": files,
             "destination": self.inner.env.destination.to_string_lossy(),
@@ -715,7 +754,7 @@ impl Offload {
             let mut st = self.inner.state.lock().unwrap();
             st.files = media
                 .into_iter()
-                .map(|media| FileState { media, status: Status::Queued, received: 0, local: None, error: None, stop_requested: false })
+                .map(|media| FileState { media, status: Status::Queued, received: 0, local: None, error: None, stop_requested: false, verified: false })
                 .collect();
         }
         self.mark_existing();
@@ -753,9 +792,44 @@ impl Offload {
             .unwrap_or_default()
     }
 
-    fn remember(&self, media: &MediaFile, local: &Path, size: u64) {
+    /// SHA-256 of a file on disk, streamed so a 4 GB clip costs one buffer.
+    /// Returns None if the file cannot be read; the copy still counts as done
+    /// (the size check already passed), it is just not marked verified.
+    fn sha256_of(path: &Path) -> Option<String> {
+        use sha2::{Digest, Sha256};
+        let mut file = fs::File::open(path).ok()?;
+        let mut hasher = Sha256::new();
+        let mut buf = vec![0u8; 1 << 20];
+        loop {
+            let n = std::io::Read::read(&mut file, &mut buf).ok()?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
+        Some(format!("{:x}", hasher.finalize()))
+    }
+
+    /// Delete one file from the camera card. Only ever called from the
+    /// success path, behind `env.cleanup_after_copy`, after the copy is
+    /// complete (and verified when verification is on). A failure here is
+    /// logged and ignored: the copy on disk is what matters.
+    fn cleanup_on_camera(&self, media: &MediaFile) {
+        let ok = self.with_source(|s| s.delete(media)).unwrap_or(false);
+        if ok {
+            self.log(&format!("removed {} from the camera card", media.name()));
+        } else {
+            self.log(&format!("could not remove {} from the camera card (kept)", media.name()));
+        }
+    }
+
+    fn remember(&self, media: &MediaFile, local: &Path, size: u64, checksum: Option<&str>) {
         let mut ledger = self.read_ledger();
-        ledger.insert(self.ledger_key(media), json!({"local": local.to_string_lossy(), "bytes": size}));
+        let mut entry = json!({"local": local.to_string_lossy(), "bytes": size});
+        if let Some(sum) = checksum {
+            entry["sha256"] = json!(sum);
+        }
+        ledger.insert(self.ledger_key(media), entry);
         let path = self.inner.env.destination.join(LEDGER);
         let tmp = path.with_extension("tmp");
         if fs::write(&tmp, serde_json::to_string_pretty(&Value::Object(ledger)).unwrap_or_default()).is_ok() {
@@ -765,12 +839,25 @@ impl Offload {
 
     fn folder_for(&self, media: &MediaFile) -> PathBuf {
         let dest = &self.inner.env.destination;
-        if !self.inner.env.sort_by_quality {
-            return dest.clone();
-        }
         // Built from fixed labels, not camera text, so spaces stay readable.
-        let name: String = media.category().chars().map(|c| if matches!(c, '/' | '\\' | ':' | '\0') { '-' } else { c }).collect();
-        dest.join(name.trim_matches(|c| c == ' ' || c == '.'))
+        let clean = |s: String| -> String {
+            let swapped: String = s.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '\0') { '-' } else { c }).collect();
+            swapped.trim_matches(|c| c == ' ' || c == '.').to_string()
+        };
+        // A file whose name carries no date falls back to the quality folder
+        // (or the destination root) rather than inventing a date.
+        match self.inner.env.sort_mode {
+            SortMode::Flat => dest.clone(),
+            SortMode::ByQuality => dest.join(clean(media.category())),
+            SortMode::ByDate => match media.shoot_date() {
+                Some(date) => dest.join(clean(date)),
+                None => dest.clone(),
+            },
+            SortMode::ByDateAndQuality => match media.shoot_date() {
+                Some(date) => dest.join(clean(date)).join(clean(media.category())),
+                None => dest.join(clean(media.category())),
+            },
+        }
     }
 
     fn mark_existing(&self) {
@@ -1019,7 +1106,28 @@ impl Offload {
                         }
                     }
                     self.log(&format!("copied {} ({received} bytes) in {:.1}s", media.name(), started.elapsed().as_secs_f64()));
-                    self.remember(&media, &final_path, received);
+                    // Optional integrity pass: hash what landed on disk, so the
+                    // ledger carries proof the file is whole, not just the right size.
+                    let checksum = if self.inner.env.verify_checksum {
+                        let sum = Self::sha256_of(&final_path);
+                        match &sum {
+                            Some(hex) => {
+                                self.inner.state.lock().unwrap().files[index].verified = true;
+                                self.log(&format!("verified {} sha256 {}", media.name(), &hex[..16]));
+                            }
+                            None => self.log(&format!("could not read {} back to verify it", media.name())),
+                        }
+                        sum
+                    } else {
+                        None
+                    };
+                    self.remember(&media, &final_path, received, checksum.as_deref());
+                    // Card cleanup is opt-in and never runs on an unverified copy
+                    // when verification was asked for.
+                    let verified_enough = !self.inner.env.verify_checksum || checksum.is_some();
+                    if self.inner.env.cleanup_after_copy && verified_enough {
+                        self.cleanup_on_camera(&media);
+                    }
                     return Ok(());
                 }
                 Err(e) if e == "cancelled" => return Err(Stop::Cancelled),

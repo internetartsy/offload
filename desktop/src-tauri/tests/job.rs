@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use offload_lib::camera::job::{Environment, Offload, LEDGER};
+use offload_lib::camera::job::{Environment, Offload, SortMode, LEDGER};
 use offload_lib::camera::models::model_by_id;
 #[path = "support/simulator.rs"]
 mod simulator;
@@ -22,6 +22,14 @@ fn temp(name: &str) -> PathBuf {
 
 fn env(cam: &Arc<FakeCamera>, dest: &Path, sort: bool, choose: bool) -> Environment {
     demo_environment(cam, dest.to_path_buf(), sort, choose, Duration::from_millis(50))
+}
+
+/// The same stand-in camera, with the newer folder/verify settings applied.
+fn env_with(cam: &Arc<FakeCamera>, dest: &Path, mode: SortMode, verify: bool) -> Environment {
+    let mut e = env(cam, dest, true, false);
+    e.sort_mode = mode;
+    e.verify_checksum = verify;
+    e
 }
 
 fn job(env: Environment) -> Offload {
@@ -245,4 +253,119 @@ fn waits_for_a_camera_slow_to_answer_the_media_session() {
     assert_eq!(snap["phase"], "done", "{}", snap["error"]);
     assert!(opened.load(Ordering::SeqCst) >= 2);
     assert!(!files_named(&dest, "MP4").is_empty());
+}
+
+#[test]
+fn date_folders_group_a_shoot_by_day() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("bydate");
+    let snap = run(env_with(&cam, &dest, SortMode::ByDate, false));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(files_named(&dest, "MP4").len(), 45);
+    // Every folder created is a date, and no quality folder appears.
+    let dirs: Vec<String> = std::fs::read_dir(&dest)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_dir())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert!(!dirs.is_empty(), "the shoot should be grouped into day folders");
+    for d in &dirs {
+        assert!(
+            d.len() == 10 && d.as_bytes()[4] == b'-' && d.as_bytes()[7] == b'-',
+            "{d} is not a YYYY-MM-DD folder"
+        );
+    }
+    assert!(!dest.join("4K 60fps Landscape").exists(), "quality folders are not used in this mode");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn date_and_quality_nests_quality_inside_the_day() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("bydateq");
+    let snap = run(env_with(&cam, &dest, SortMode::ByDateAndQuality, false));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(files_named(&dest, "MP4").len(), 45);
+    // At least one day folder holds a quality folder holding the clips.
+    let nested = std::fs::read_dir(&dest)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_dir())
+        .any(|day| {
+            std::fs::read_dir(day.path())
+                .map(|inner| inner.filter_map(|e| e.ok()).any(|e| e.path().is_dir()))
+                .unwrap_or(false)
+        });
+    assert!(nested, "expected <date>/<quality>/ nesting");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn flat_mode_puts_every_clip_in_the_destination() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("flat");
+    let snap = run(env_with(&cam, &dest, SortMode::Flat, false));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(files_named(&dest, "MP4").len(), 45);
+    let subdirs = std::fs::read_dir(&dest).unwrap().filter_map(|e| e.ok()).filter(|e| e.path().is_dir()).count();
+    assert_eq!(subdirs, 0, "flat mode makes no subfolders");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn checksum_pass_marks_files_verified_and_records_the_hash() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("verify");
+    let snap = run(env_with(&cam, &dest, SortMode::ByQuality, true));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    let files = snap["files"].as_array().unwrap();
+    let done: Vec<&Value> = files.iter().filter(|f| f["status"] == "done").collect();
+    assert_eq!(done.len(), 45);
+    assert!(done.iter().all(|f| f["verified"] == true), "every copied file should be verified");
+    // The ledger carries a real SHA-256 for each file.
+    let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
+    let entries = ledger.as_object().unwrap();
+    assert_eq!(entries.len(), 45);
+    for (key, entry) in entries {
+        let sum = entry["sha256"].as_str().unwrap_or_else(|| panic!("{key} has no sha256"));
+        assert_eq!(sum.len(), 64, "{key} sha256 is not 64 hex characters");
+        assert!(sum.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn without_the_checksum_pass_nothing_is_marked_verified() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("noverify");
+    let snap = run(env_with(&cam, &dest, SortMode::ByQuality, false));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    let files = snap["files"].as_array().unwrap();
+    assert!(files.iter().all(|f| f["verified"] == false));
+    let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
+    assert!(ledger.as_object().unwrap().values().all(|e| e["sha256"].is_null()));
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn cleanup_switched_on_still_leaves_the_card_alone() {
+    // No brand implements a delete yet, so the trait default refuses and the
+    // job keeps every file on the card even with cleanup switched on. This
+    // guards the "footage is the person's data" rule against a half-built
+    // delete path: the copy must still finish, and the card must be untouched.
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("cleanup");
+    let mut e = env_with(&cam, &dest, SortMode::ByQuality, true);
+    e.cleanup_after_copy = true;
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(files_named(&dest, "MP4").len(), 45, "the copy still completes");
+    // The camera still serves every file: re-running sees them all again.
+    let again = run(env_with(&cam, &dest, SortMode::ByQuality, false));
+    assert_eq!(again["totals"]["skipped"], 45, "the card kept every file");
+    // And the log says each one was kept rather than removed.
+    let log = snap["log"].as_array().unwrap().iter().filter_map(|l| l.as_str()).collect::<Vec<_>>().join("\n");
+    assert!(log.contains("could not remove"), "cleanup should report that files were kept");
+    std::fs::remove_dir_all(&dest).unwrap();
 }

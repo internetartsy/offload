@@ -155,6 +155,32 @@ impl MediaFile {
         if self.is_photo() { "Photos".into() } else { "Other".into() }
     }
 
+    /// Shoot date extracted from DJI filenames like `DJI_20260714225011_…`.
+    /// Returns `"YYYY-MM-DD"` when the pattern matches, `None` otherwise.
+    pub fn shoot_date(&self) -> Option<String> {
+        let base = self.path.rsplit('/').next().unwrap_or(&self.path);
+        // DJI filenames: DJI_YYYYMMDDHHMMSS_… or GoPro: GOPR_YYYYMMDD_…
+        let digits: Option<&str> = base.split('_').find_map(|seg| {
+            if seg.len() >= 8 && seg.chars().take(8).all(|c| c.is_ascii_digit()) {
+                Some(seg)
+            } else {
+                None
+            }
+        });
+        // Only the leading YYYYMMDD matters; DJI appends HHMMSS to the same block.
+        let seg = &digits?[..8];
+        let (y, md) = seg.split_at(4);
+        let (m, d) = md.split_at(2);
+        // Basic validity: month 01-12, day 01-31
+        let month: u8 = m.parse().ok()?;
+        let day: u8 = d.parse().ok()?;
+        if month >= 1 && month <= 12 && day >= 1 && day <= 31 {
+            Some(format!("{y}-{m}-{d}"))
+        } else {
+            None
+        }
+    }
+
     pub fn url_path(&self, storage: Option<u8>) -> String {
         let mount = storage.or(self.storage).unwrap_or(0);
         format!("/v2?storage={mount}&path={}", self.remote_path())
@@ -177,6 +203,7 @@ impl MediaFile {
             orientation: orientation(res),
             category: self.category(),
             fps: self.fps,
+            shoot_date: self.shoot_date(),
         }
     }
 }
@@ -196,6 +223,8 @@ pub struct MediaInfo {
     pub orientation: Option<&'static str>,
     pub category: String,
     pub fps: Option<u32>,
+    /// `"YYYY-MM-DD"` extracted from the filename, or `None` when not parseable.
+    pub shoot_date: Option<String>,
 }
 
 /// What one store's answer looked like: its files and whether the camera closed it.
@@ -518,6 +547,18 @@ mod tests {
         ] {
             assert_eq!(file(res, fps, ext).category(), expected);
         }
+    }
+
+    #[test]
+    fn shoot_date_from_the_filename() {
+        let dji = MediaFile { path: "DCIM/DJI_001/DJI_20260714225011_0078_D".into(), ext: "MP4".into(), ..Default::default() };
+        assert_eq!(dji.shoot_date().as_deref(), Some("2026-07-14"));
+        // A name with no date block sorts without one rather than guessing.
+        let plain = MediaFile { path: "DCIM/100MEDIA/CLIP0001".into(), ext: "MP4".into(), ..Default::default() };
+        assert_eq!(plain.shoot_date(), None);
+        // Digits that are not a real date are refused (month 99).
+        let bogus = MediaFile { path: "DCIM/X/CAM_20269901000000_1".into(), ext: "MP4".into(), ..Default::default() };
+        assert_eq!(bogus.shoot_date(), None);
     }
 
     #[test]

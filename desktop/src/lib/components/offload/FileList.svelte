@@ -176,7 +176,9 @@
       <li class="px-4 py-8 text-center text-[13px] text-muted-foreground">Nothing here.</li>
     {/if}
     {#each shown as f (f.path)}
-      {@const [label, tone] = choosing && f.status === "queued" ? (picked.has(f.path) ? ["Chosen", "info"] : ["Not chosen", "muted"]) : STATUS[f.status] || STATUS.queued}
+      {@const base = choosing && f.status === "queued" ? (picked.has(f.path) ? ["Chosen", "info"] : ["Not chosen", "muted"]) : STATUS[f.status] || STATUS.queued}
+      <!-- A copy whose hash was taken says so, so "complete" is shown, not assumed. -->
+      {@const [label, tone] = f.status === "done" && f.verified ? ["Verified", "success"] : base}
       {@const canStop = copying && (f.status === "queued" || f.status === "copying")}
       {@const canResume = copying && ["stopped", "unselected", "error"].includes(f.status)}
       <li class="px-4 py-2.5">

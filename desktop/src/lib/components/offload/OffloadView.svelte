@@ -60,7 +60,12 @@
     return () => clearInterval(t);
   });
   const elapsed = $derived((job.finished_at || now) - job.started_at);
-  const eta = $derived(totals.rate > 0 ? (totals.bytes - totals.received) / totals.rate : NaN);
+  // The engine publishes eta_seconds once its smoothed rate has settled, and
+  // null before that, so the first seconds show nothing rather than a wild
+  // guess. Older snapshots without the field fall back to the local estimate.
+  const eta = $derived(
+    totals.eta_seconds ?? (totals.rate > 0 ? (totals.bytes - totals.received) / totals.rate : NaN),
+  );
 
   let logOpen = $state(false);
   let logCopied = $state(false);
@@ -147,7 +152,7 @@
         <Progress value={pct} class={["mt-3 h-1.5", job.phase === "done" && "[&>[data-slot=progress-indicator]]:bg-ok"]} />
         <div class="mt-2 flex justify-between text-[12px] tabular-nums text-muted-foreground">
           <span>{copying ? (job.paused ? "Paused · resume any time" : rate(totals.rate)) : `Took ${duration(elapsed)}`}</span>
-          <span>{copying && !job.paused ? `${duration(eta)} left` : totals.failed ? `${totals.failed} failed` : ""}</span>
+          <span>{copying && !job.paused && eta > 0 ? `${duration(eta)} left` : totals.failed ? `${totals.failed} failed` : ""}</span>
         </div>
       </div>
     {/if}

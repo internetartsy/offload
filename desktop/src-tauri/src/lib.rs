@@ -92,7 +92,7 @@ fn start(state: Shared, id: String, name: Option<String>, model: Option<String>)
     let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
     let dest = st.places.ensure()?;
     let identity = install_identity(&st.data_dir);
-    let mut env = real_environment(dest, st.places.sort_by_quality(), identity);
+    let mut env = real_environment(dest, st.places.sort_mode(), identity);
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     let job = Offload::new(&id, &label, camera_model, env);
     job.start();
@@ -176,6 +176,14 @@ fn set_sorting(state: Shared, enabled: bool) -> Result<Value, String> {
     Ok(st.places.view())
 }
 
+/// Pick a folder layout: `flat`, `by_quality`, `by_date` or `by_date_and_quality`.
+#[tauri::command]
+fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_sort_mode(&mode)?;
+    Ok(st.places.view())
+}
+
 /// Receiving from a phone (the Python app's beta) is not in the Tauri app yet.
 #[tauri::command]
 fn phone() -> Value {
@@ -219,6 +227,7 @@ pub fn run() {
             settings,
             set_destination,
             set_sorting,
+            set_sort_mode,
             phone,
             set_phone
         ])
