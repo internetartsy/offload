@@ -11,10 +11,13 @@
 //!    for one it hasn't (seen live: `09`, approval, then `08` on every reconnect);
 //!    a first approval arrives as a *request* `0x07/0x46` that must be answered
 //! 4. once paired: `0x53/0x10` (wakes the camera and its access point),
-//!    `0x07/0x39` (Wi-Fi work mode: `00 00` = its own access point; anything
-//!    else, e.g. `00 01` station or the `00 06` a Pocket 4 Pro answered with its
-//!    access point down, gets `0x07/0x48 00`, DJI Mimo's switch to access point),
-//!    `0x07/0x07` → SSID, `0x07/0x0E` → password
+//!    then `0x07/0x39` (Wi-Fi work mode: `00 00` = its own access point).
+//!    Anything else (`00 01` station, or `00 06` / `00 ff` with the access
+//!    point down) gets `0x07/0x48 00` (DJI Mimo's AP switch) and another
+//!    mode read. A Pocket 4 Pro has answered `00 ff` again after a successful
+//!    `0x48`; keep switching until the mode is `00 00`, then ask
+//!    `0x07/0x07` → SSID, `0x07/0x0E` → password. Those getters stay silent
+//!    while the access point is down (seen live after a previous card read).
 //! 5. all along: `0x00/0x2B 01 01` about once a second, or the camera treats
 //!    the session as idle and ignores the Wi-Fi getters (seen live on a Pocket 4 Pro)
 //!
@@ -34,6 +37,10 @@ pub const CHAR_WRITE: &str = "0000fff5-0000-1000-8000-00805f9b34fb";
 const TARGET_WIFI: u16 = 0x0702; // App(0x02) -> WiFi(0x07)
 const TARGET_SESSION: u16 = 0xF002; // App -> session endpoint (type 0x10, id 7)
 const TARGET_1C: u16 = 0x1C02; // App -> type 0x1C, id 0
+/// A Pocket 4 Pro can take several seconds to bring its AP up after `0x48`.
+const AP_SWITCH_RECHECK: f64 = 3.0;
+/// Stop hammering `0x48` if the mode never becomes `00 00`.
+const MAX_AP_SWITCH: u8 = 5;
 /// The identity moblin/dji-remote and Osmosis send to cameras. Shared by
 /// every app built on that code, so they all contend for one remembered
 /// approval slot on the camera; Offload sends its own per-install identity
@@ -140,8 +147,14 @@ pub struct PairingProtocol {
     pub activation: Option<u8>,
     /// Reply to `0x07/0x39`, raw, for the log.
     pub wifi_mode: Option<Vec<u8>>,
+    /// How many times we have sent `0x07/0x48` this session.
+    ap_switch_attempts: u8,
     outbox: Vec<Outgoing>,
     events: Vec<Event>,
+}
+
+fn access_point_up(mode: &[u8]) -> bool {
+    mode.len() >= 2 && mode[0] == 0x00 && mode[1] == 0x00
 }
 
 impl PairingProtocol {
@@ -232,12 +245,11 @@ impl PairingProtocol {
                 }
             }
             (0x07, 0x39) => {
-                let access_point = p.len() >= 2 && p[0] == 0x00 && p[1] == 0x00;
-                let first = self.wifi_mode.is_none();
                 self.wifi_mode = Some(p.clone());
-                if first && !access_point && !p.is_empty() && p[0] == 0x00 {
-                    self.send(wifi_to_access_point(), 0.0);
-                    self.send(wifi_mode_query(), 2.0); // read back, for the log
+                if access_point_up(p) {
+                    self.request_credentials_again_after(0.0);
+                } else if !p.is_empty() && p[0] == 0x00 {
+                    self.bring_up_access_point();
                 }
             }
             (0x00, 0x32) => {
@@ -261,8 +273,16 @@ impl PairingProtocol {
         self.events.push(Event::Paired);
         self.send(session_wake_5310(), 0.1);
         self.send(wifi_mode_query(), 0.5);
-        self.send(wifi_query(0x07, 0x8007), 0.9);
-        self.send(wifi_query(0x0E, 0x800E), 1.4);
+    }
+
+    fn bring_up_access_point(&mut self) {
+        if self.ap_switch_attempts >= MAX_AP_SWITCH {
+            self.request_credentials_again_after(0.0);
+            return;
+        }
+        self.ap_switch_attempts += 1;
+        self.send(wifi_to_access_point(), 0.0);
+        self.send(wifi_mode_query(), AP_SWITCH_RECHECK);
     }
 
     pub fn request_credentials_again(&mut self) {
@@ -270,12 +290,26 @@ impl PairingProtocol {
     }
 
     fn request_credentials_again_after(&mut self, delay: f64) {
-        if self.paired && !(self.ssid.is_some() && self.password.is_some()) {
-            if self.ssid.is_none() {
-                self.send(wifi_query(0x07, 0x8007), delay);
-            }
-            self.send(wifi_query(0x0E, 0x800E), delay + 0.5);
+        if !self.paired || (self.ssid.is_some() && self.password.is_some()) {
+            return;
         }
+        match self.wifi_mode.as_deref() {
+            None => {
+                self.send(wifi_mode_query(), delay);
+                self.send_wifi_getters(delay + 0.4);
+            }
+            Some(mode) if access_point_up(mode) || self.ap_switch_attempts >= MAX_AP_SWITCH => {
+                self.send_wifi_getters(delay);
+            }
+            Some(_) => self.send(wifi_mode_query(), delay),
+        }
+    }
+
+    fn send_wifi_getters(&mut self, delay: f64) {
+        if self.ssid.is_none() {
+            self.send(wifi_query(0x07, 0x8007), delay);
+        }
+        self.send(wifi_query(0x0E, 0x800E), delay + 0.5);
     }
 
     fn maybe_done(&mut self) {
@@ -307,7 +341,9 @@ mod tests {
         assert_eq!(cmds(&proto.take_outgoing()), vec![(0x00, 0x2B), (0x07, 0x45)]);
         proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
         assert!(proto.take_events().contains(&Event::Paired));
-        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39), (0x07, 0x07), (0x07, 0x0E)]);
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39)]);
+        proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x00]));
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)]);
         let mut ssid = vec![0x00];
         ssid.extend(pack_string("OsmoPocket4P-6E55"));
         let mut pw = vec![0x00];
@@ -353,21 +389,23 @@ mod tests {
         let switch = decode(&out[0].frame).unwrap();
         assert_eq!((switch.cmd_set(), switch.cmd_id(), switch.payload.as_slice()), (0x07, 0x48, &[0x00][..]));
         assert_eq!(cmds(&out[1..]), vec![(0x07, 0x39)]);
-        // The read-back doesn't switch again.
+        // Still station: switch again. A Pocket 4 Pro has stayed on 00 ff after one 0x48.
         proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x01]));
-        assert!(proto.take_outgoing().is_empty());
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x48), (0x07, 0x39)]);
+        proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x00]));
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)]);
         // A Pocket 4 Pro with its access point down answered 00 06: switch that too.
         let mut down = PairingProtocol::new("osmo", APP_IDENTIFIER);
         down.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
         down.take_outgoing();
         down.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x06]));
         assert_eq!(cmds(&down.take_outgoing()), vec![(0x07, 0x48), (0x07, 0x39)]);
-        // Already an access point: nothing to switch.
+        // Already an access point: skip the switch and ask for the name.
         let mut ap = PairingProtocol::new("osmo", APP_IDENTIFIER);
         ap.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
         ap.take_outgoing();
         ap.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x00]));
-        assert!(ap.take_outgoing().is_empty());
+        assert_eq!(cmds(&ap.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)]);
     }
 
     #[test]
@@ -394,7 +432,21 @@ mod tests {
         proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
         assert!(proto.paired);
         assert_eq!(proto.awaiting_unknown_status(), None);
-        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39), (0x07, 0x07), (0x07, 0x0E)]);
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39)]);
+    }
+
+    #[test]
+    fn access_point_still_down_is_switched_again_before_asking_for_the_ssid() {
+        // Live Pocket 4 Pro after a previous card read: 00 ff, 0x48 replies 0000, mode stays 00 ff.
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
+        proto.take_outgoing();
+        proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0xff]));
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x48), (0x07, 0x39)]);
+        proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0xff]));
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x48), (0x07, 0x39)]);
+        proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x00]));
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)]);
     }
 
     #[test]
