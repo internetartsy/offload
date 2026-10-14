@@ -99,8 +99,11 @@ pub struct Environment {
     pub manual_join_timeout: Duration,
     /// Wait after reading the card for the person to pick files.
     pub choose: bool,
-    /// SHA-256 the written file after copying and store the hex in the ledger.
-    /// Catches truncated downloads or bit-rot. Off by default (adds ~1 s/GB).
+    /// Hash the bytes as they arrive and compare them with the file read back
+    /// from disk before it is renamed into place. A mismatch fails the attempt
+    /// and the file is fetched again. A resumed copy cannot be hashed whole, so
+    /// it is recorded without a digest and never shown as verified.
+    /// Off by default (adds ~1 s/GB).
     pub verify_checksum: bool,
     /// **Opt-in only.** Delete each file from the camera card *after* a
     /// successful, verified copy. Never runs on a partial copy, and never
@@ -302,7 +305,8 @@ pub struct FileState {
     pub local: Option<String>,
     pub error: Option<String>,
     pub stop_requested: bool,
-    /// Set once the written file's SHA-256 has been taken (checksum pass on).
+    /// Set only when the received stream was hashed whole and matched the
+    /// file on disk. Never set for a resumed copy.
     pub verified: bool,
 }
 
@@ -1032,6 +1036,11 @@ impl Offload {
             }
             let mut offset = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
             let path = self.with_source(|s| s.path(&media)).unwrap_or_default();
+            // Hash the bytes as they arrive so the file can be checked against
+            // what the camera actually sent. Only a download that starts at byte 0
+            // can produce a whole-file digest, so a resumed attempt leaves this
+            // None and the copy is recorded without a verification claim.
+            let mut whole_file_digest: Option<String> = None;
             let attempt = (|| -> Result<Option<u64>, String> {
                 let mut resp = http::get(&host, port, &path, offset).map_err(|e| e.to_string())?;
                 if resp.status == 404 && offset == 0 && self.with_source(|s| s.on_not_found(&mut media, &log)).unwrap_or(false) {
@@ -1052,6 +1061,8 @@ impl Offload {
                 out.set_len(offset).map_err(|e| e.to_string())?;
                 out.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
                 let mut received = offset;
+                // offset is final here (the range-ignored fixup above may reset it).
+                let mut hasher = (self.inner.env.verify_checksum && offset == 0).then(<sha2::Sha256 as sha2::Digest>::new);
                 let mut buf = vec![0u8; 256 * 1024];
                 loop {
                     if self.check().is_err() {
@@ -1073,12 +1084,34 @@ impl Offload {
                         break;
                     }
                     out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+                    if let Some(h) = hasher.as_mut() {
+                        sha2::Digest::update(h, &buf[..n]);
+                    }
                     received += n as u64;
                     self.inner.state.lock().unwrap().files[index].received = received;
                     self.tick_rate();
                 }
                 if media.size > 0 && received < media.size {
                     return Err(format!("connection ended at {received} of {} bytes", media.size));
+                }
+                if let Some(h) = hasher.take() {
+                    // Flush before reading back, then compare the stream we received
+                    // with the bytes that actually reached the disk.
+                    out.flush().map_err(|e| e.to_string())?;
+                    drop(out);
+                    let from_camera = format!("{:x}", sha2::Digest::finalize(h));
+                    match Self::sha256_of(&part) {
+                        Some(on_disk) if on_disk == from_camera => whole_file_digest = Some(on_disk),
+                        Some(_) => {
+                            // The saved bytes are not the bytes that arrived. Throw the
+                            // file away so the retry starts clean instead of resuming
+                            // on top of something we know is wrong.
+                            let _ = fs::remove_file(&part);
+                            return Err("what was saved does not match what the camera sent".into());
+                        }
+                        // Unreadable right after writing it: record nothing, claim nothing.
+                        None => {}
+                    }
                 }
                 Ok(Some(received))
             })();
@@ -1106,26 +1139,21 @@ impl Offload {
                         }
                     }
                     self.log(&format!("copied {} ({received} bytes) in {:.1}s", media.name(), started.elapsed().as_secs_f64()));
-                    // Optional integrity pass: hash what landed on disk, so the
-                    // ledger carries proof the file is whole, not just the right size.
-                    let checksum = if self.inner.env.verify_checksum {
-                        let sum = Self::sha256_of(&final_path);
-                        match &sum {
-                            Some(hex) => {
-                                self.inner.state.lock().unwrap().files[index].verified = true;
-                                self.log(&format!("verified {} sha256 {}", media.name(), &hex[..16]));
-                            }
-                            None => self.log(&format!("could not read {} back to verify it", media.name())),
-                        }
-                        sum
-                    } else {
-                        None
-                    };
-                    self.remember(&media, &final_path, received, checksum.as_deref());
-                    // Card cleanup is opt-in and never runs on an unverified copy
-                    // when verification was asked for.
-                    let verified_enough = !self.inner.env.verify_checksum || checksum.is_some();
-                    if self.inner.env.cleanup_after_copy && verified_enough {
+                    // `whole_file_digest` is set only when the bytes received were
+                    // hashed end to end and matched the file on disk, so it is proof
+                    // rather than a label. A resumed copy cannot produce one; it is
+                    // recorded as copied, not as verified.
+                    if let Some(hex) = &whole_file_digest {
+                        self.inner.state.lock().unwrap().files[index].verified = true;
+                        self.log(&format!("verified {} sha256 {}", media.name(), &hex[..16]));
+                    } else if self.inner.env.verify_checksum {
+                        self.log(&format!("{} was resumed, so it could not be checked end to end", media.name()));
+                    }
+                    self.remember(&media, &final_path, received, whole_file_digest.as_deref());
+                    // Cleanup is opt-in, and when verification is on it only ever runs
+                    // on a copy that was actually proved whole.
+                    let safe_to_remove = if self.inner.env.verify_checksum { whole_file_digest.is_some() } else { true };
+                    if self.inner.env.cleanup_after_copy && safe_to_remove {
                         self.cleanup_on_camera(&media);
                     }
                     return Ok(());

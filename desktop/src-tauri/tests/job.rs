@@ -13,6 +13,14 @@ mod simulator;
 use simulator::{demo_environment, FakeCamera};
 use serde_json::Value;
 
+/// SHA-256 of a file, computed independently of the engine so the test
+/// checks the engine's claim rather than trusting it.
+fn sha256_hex(path: &Path) -> String {
+    use sha2::Digest;
+    let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    format!("{:x}", sha2::Sha256::digest(&bytes))
+}
+
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("offload-job-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -323,14 +331,15 @@ fn checksum_pass_marks_files_verified_and_records_the_hash() {
     let done: Vec<&Value> = files.iter().filter(|f| f["status"] == "done").collect();
     assert_eq!(done.len(), 45);
     assert!(done.iter().all(|f| f["verified"] == true), "every copied file should be verified");
-    // The ledger carries a real SHA-256 for each file.
+    // The ledger's hash must be the real hash of the file that was saved,
+    // not merely a well-shaped string: recompute it from disk and compare.
     let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
     let entries = ledger.as_object().unwrap();
     assert_eq!(entries.len(), 45);
     for (key, entry) in entries {
         let sum = entry["sha256"].as_str().unwrap_or_else(|| panic!("{key} has no sha256"));
-        assert_eq!(sum.len(), 64, "{key} sha256 is not 64 hex characters");
-        assert!(sum.chars().all(|c| c.is_ascii_hexdigit()));
+        let saved = entry["local"].as_str().unwrap();
+        assert_eq!(sum, &sha256_hex(Path::new(saved)), "{key}: the ledger hash is not the file's hash");
     }
     std::fs::remove_dir_all(&dest).unwrap();
 }
@@ -367,5 +376,27 @@ fn cleanup_switched_on_still_leaves_the_card_alone() {
     // And the log says each one was kept rather than removed.
     let log = snap["log"].as_array().unwrap().iter().filter_map(|l| l.as_str()).collect::<Vec<_>>().join("\n");
     assert!(log.contains("could not remove"), "cleanup should report that files were kept");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn a_resumed_copy_is_never_claimed_as_verified() {
+    // Every first transfer is cut part-way, so each file finishes by resuming
+    // from an offset. The engine only hashes a stream it saw from byte 0, so it
+    // must record these as copied and refuse to call them verified rather than
+    // reporting a guarantee it cannot back up.
+    let cam = FakeCamera::start(150_000, Some(60_000)).unwrap();
+    let dest = temp("resumeverify");
+    let snap = run(env_with(&cam, &dest, SortMode::Flat, true));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(snap["totals"]["copied"], 45);
+    // The bytes are still correct — resuming works; only the claim is withheld.
+    for f in snap["files"].as_array().unwrap() {
+        let saved = std::fs::read(dest.join(f["name"].as_str().unwrap())).unwrap();
+        assert_eq!(saved, cam.content(f["path"].as_str().unwrap()));
+        assert_eq!(f["verified"], false, "a resumed file must not be marked verified");
+    }
+    let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
+    assert!(ledger.as_object().unwrap().values().all(|e| e["sha256"].is_null()), "no hash is recorded for a resumed copy");
     std::fs::remove_dir_all(&dest).unwrap();
 }

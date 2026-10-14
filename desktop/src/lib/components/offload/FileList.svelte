@@ -177,7 +177,8 @@
     {/if}
     {#each shown as f (f.path)}
       {@const base = choosing && f.status === "queued" ? (picked.has(f.path) ? ["Chosen", "info"] : ["Not chosen", "muted"]) : STATUS[f.status] || STATUS.queued}
-      <!-- A copy whose hash was taken says so, so "complete" is shown, not assumed. -->
+      <!-- Only a copy whose received bytes were hashed and matched against the saved
+           file reads "Verified"; a resumed one stays "Copied". -->
       {@const [label, tone] = f.status === "done" && f.verified ? ["Verified", "success"] : base}
       {@const canStop = copying && (f.status === "queued" || f.status === "copying")}
       {@const canResume = copying && ["stopped", "unselected", "error"].includes(f.status)}

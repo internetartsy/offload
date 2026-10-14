@@ -29,6 +29,11 @@ rand = "0.8"
 sha2 = "0.10"
 sha1_smol = "1"
 
+# The job tests recompute a file's SHA-256 themselves to check the engine's
+# claim rather than trust it; `shasum` is not available on Windows runners.
+[dev-dependencies]
+sha2 = "0.10"
+
 [profile.release]
 codegen-units = 1
 lto = true

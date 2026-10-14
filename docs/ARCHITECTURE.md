@@ -54,13 +54,22 @@ one. Changing the layout never moves files that are already saved.
 
 ### Verifying and card cleanup
 
-`verify_checksum` (off by default) hashes each file *after* it is written and
-stores the hex in the ledger; the interface then shows **Verified** rather
-than **Copied**. It costs about a second per gigabyte.
+`verify_checksum` (off by default) hashes the bytes **as they arrive** and
+compares that digest with a hash of the file read back from disk, before the
+`.part` file is renamed. Equal means the bytes the camera sent are the bytes
+that were stored; only then is the digest written to the ledger and the file
+shown as **Verified**. A mismatch throws the partial file away and fails that
+attempt, so the normal retry loop fetches it again rather than keeping a file
+known to be wrong.
+
+A **resumed** copy starts mid-file, so no whole-file digest exists for it. It
+is recorded as copied with no hash and is never shown as verified — the claim
+is withheld rather than guessed. The pass costs about a second per gigabyte.
 
 `cleanup_after_copy` (off by default) is the only setting that would modify
-the camera. It runs only after a complete copy, and only after verification
-when verification is on. No brand implements the delete yet: `MediaSource::delete`
+the camera. It runs only after a complete copy, and when verification is on
+only for a file that was actually proved whole — a resumed copy, which cannot
+be proved, is never a candidate for deletion. No brand implements the delete yet: `MediaSource::delete`
 defaults to refusing, so the card keeps every file and the log says so. The
 DUML delete command needs capture work on real hardware before it can be
 filled in — guessing the bytes could damage a card.
