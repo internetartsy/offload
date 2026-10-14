@@ -1,0 +1,30 @@
+# cargo-audit settings. Run `cargo audit` here; CI runs it on every push.
+#
+# Two advisories are accepted below. Both are warnings, not vulnerabilities,
+# and neither is fixable from this repository: they arrive through Tauri's
+# Linux GTK backend (tauri -> muda -> gtk -> atk -> glib), which pins its own
+# versions. `cargo update` confirms no newer compatible release exists.
+#
+# They are listed explicitly rather than muted wholesale, so the scan still
+# fails on anything new and these two are re-read when Tauri moves its GTK
+# stack. Re-check with: cargo tree -i glib --target all
+#
+# Reviewed 2026-10-14.
+
+[advisories]
+ignore = [
+  # proc-macro-error 1.0.4 is unmaintained. It is a build-time proc-macro
+  # helper reached through glib-macros; no code from it is linked into the
+  # shipped binary, and "unmaintained" is a maintenance signal rather than a
+  # known flaw.
+  "RUSTSEC-2024-0370",
+
+  # glib 0.18.5 has an unsoundness in VariantStrIter's Iterator impls. The
+  # engine never calls glib (`grep -rn glib src/` is empty) and glib is only
+  # compiled on Linux: macOS uses WKWebView and Windows uses WebView2, so it
+  # is absent from those builds entirely.
+  "RUSTSEC-2024-0429",
+]
+
+# Fail the run on anything that is not listed above.
+informational_warnings = ["unmaintained", "unsound", "notice"]

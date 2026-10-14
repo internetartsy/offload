@@ -200,6 +200,50 @@ jobs:
           path: installers/*
           if-no-files-found: error
 
+  # Known-vulnerability scan of both dependency trees. Kept in its own job so
+  # it runs beside the build matrix rather than lengthening it, and so a new
+  # advisory is visible as its own red check.
+  #
+  # Accepted Rust advisories, with the reason for each, live in
+  # desktop/src-tauri/.cargo/audit.toml. Anything not listed there fails here.
+  audit:
+    name: dependency advisories
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          toolchain: stable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+
+      # cargo-audit is built from source rather than pulled from a third-party
+      # action, so the scan adds no new supply-chain dependency of its own.
+      - name: Cache cargo-audit
+        id: audit-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-${{ runner.os }}-v1
+      - name: Install cargo-audit
+        if: steps.audit-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-audit --locked
+
+      - name: Rust crates
+        working-directory: desktop/src-tauri
+        run: cargo audit
+
+      # The app ships no npm runtime dependencies, so a finding here is in the
+      # build toolchain; it still matters, because a dev server runs on a
+      # developer's own machine.
+      - name: Desktop npm packages
+        working-directory: desktop
+        run: npm audit --audit-level=moderate
+      - name: Website npm packages
+        working-directory: website
+        run: npm audit --audit-level=moderate
+
   phone-receiver-tests:
     name: phone receiver tests
     runs-on: ubuntu-24.04

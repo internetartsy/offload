@@ -120,6 +120,26 @@ Releases use a Developer ID (see [`RELEASE.md`](RELEASE.md)).
    `cargo run --example probe_camera` in `desktop/src-tauri`. If Terminal lists
    the files, the camera is fine: re-sign the build and allow Local Network.
 
+## Dependency advisories
+
+`cargo audit` (Rust) and `npm audit` (both npm trees) run as their own CI
+job on every push, so a newly published advisory shows up as a red check
+rather than waiting for someone to think of scanning.
+
+Two Rust warnings are accepted in `desktop/src-tauri/.cargo/audit.toml`,
+each with the reason written next to it: `proc-macro-error` (unmaintained,
+build-time only) and `glib` (unsoundness in an iterator the engine never
+calls). Both arrive through Tauri's Linux GTK backend and are absent from
+the macOS and Windows builds entirely; `cargo update` confirms no newer
+compatible release exists. They are listed one by one rather than muted as
+a class, so anything else still fails the job.
+
+The app ships no npm runtime dependencies, so an npm finding is always in
+the build toolchain. That still matters: the Vite dev server runs on a
+developer's own machine, and several Vite advisories are reachable by
+anyone who can connect to it. Both Vite configs therefore bind the dev
+server to the loopback address.
+
 ## Tests
 
 - **Protocol state machine:** `pairing.rs` unit tests, no radio.
