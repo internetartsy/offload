@@ -82,7 +82,8 @@ join → datalink up (3 s) → 112 files listed → 3 clips copied (~37 MB/s).
   A stuck Bluetooth request: `tccutil reset BluetoothAlways app.offload.desktop`.
 - Pocket 4 Pro specifics the code handles: pairing status 8 = already paired,
   9 = not yet (open Settings → Pairing on the camera); Wi-Fi mode `00 06`/`00 ff`
-  = access point off, switched on with `0x07/0x48 00`; the Bluetooth link is the
+  = access point off, switched on with `0x07/0x48 00` (retried if the next
+  mode read is still down — getters stay silent until the AP is up); the Bluetooth link is the
   lease on the access point (keepalive `0x00/0x2B 01 01` every second).
 - `cargo run --example probe_camera` opens the media session and lists files
   from Terminal while Offload holds the camera's Wi-Fi: it tells a camera
