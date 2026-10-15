@@ -20,13 +20,19 @@ use uuid::Uuid;
 use super::datalink::Log;
 use super::job::{EventFn, Pairing};
 use super::models::{classify_dji, AdvertInfo};
-use super::pairing::{describe, Event, PairingProtocol, WifiCredentials, CHAR_NOTIFY, CHAR_WRITE, SERVICE};
+use super::pairing::{describe, wifi_mode_label, Event, PairingProtocol, WifiCredentials, CHAR_NOTIFY, CHAR_WRITE, SERVICE};
 
 const WRITE_SPACING: Duration = Duration::from_millis(120); // fff5 drops back-to-back frames (Osmosis: 100–500 ms)
 const SILENT_RECONNECT_AFTER: Duration = Duration::from_secs(8);
 /// A camera that talks but never answers the pairing request in this long is
 /// not in a state to pair; say so instead of waiting out the full timeout.
 const NO_PAIRING_REPLY_AFTER: Duration = Duration::from_secs(60); // the camera's pairing screen can take a while to open
+/// Paired over Bluetooth, but the camera never brought its access point up, so
+/// the SSID and password getters stay silent and no card can be read. Without
+/// this the session just keeps answering the camera's telemetry forever and the
+/// app appears to hang on "Read the card". Long enough for a slow AP (a Pocket
+/// 4 Pro can take several seconds per switch), short enough to be actionable.
+const NO_WIFI_DETAILS_AFTER: Duration = Duration::from_secs(45);
 const KEEPALIVE_EVERY: Duration = Duration::from_secs(1);
 const ASK_CREDENTIALS_EVERY: Duration = Duration::from_secs(4);
 const CONNECT_ATTEMPTS: usize = 3;
@@ -320,6 +326,30 @@ async fn attempt_once(
         if heard == 0 && elapsed >= SILENT_RECONNECT_AFTER {
             log(&format!("ble: sent {sent} frames, heard nothing back"));
             silent = true;
+            break;
+        }
+        // Paired, but the camera never gave up its Wi-Fi: the getters it would
+        // answer with are silent while the access point is down, so nothing can
+        // list the card. Say what to do instead of spinning until they give up.
+        if proto.paired
+            && shared.lock().unwrap().credentials.is_none()
+            && elapsed >= NO_WIFI_DETAILS_AFTER
+        {
+            let mode = proto
+                .wifi_mode
+                .as_deref()
+                .map(wifi_mode_label)
+                .unwrap_or_else(|| "never answered".to_string());
+            log(&format!(
+                "ble: paired, but no Wi-Fi details after {}s (Wi-Fi mode: {mode}, {} access-point switch(es) sent)",
+                elapsed.as_secs(),
+                proto.ap_switch_attempts
+            ));
+            shared.lock().unwrap().error.get_or_insert(format!(
+                "The camera paired, but it never brought its own Wi-Fi up (it reported {mode}). Offload can't read \
+                 the card without that. Close DJI Mimo on your phone, restart the camera, and on the camera check \
+                 Settings → Wi-Fi that it is set to its own access point, then connect again."
+            ));
             break;
         }
         if retries.first().is_some_and(|&r| elapsed >= r) {
