@@ -21,6 +21,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Interface only, no engine (calls fail outside the app) | `npm run dev` → http://localhost:1420 |
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
+| Update the installed app on this Mac (keeps all settings) | `npm run update:local` |
 | Package (.app + .dmg) | `npm run package` (Tauri builds the .app; `scripts/make-dmg.sh` wraps it with hdiutil) |
 
 ## Where things are
@@ -36,7 +37,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `freeSpace`, `openBluetoothSettings`. Every call is a Tauri command on real
   cameras and folders; outside the app (a plain browser) calls fail with a
   message saying so. There is no stand-in data in the app.
-- `src/lib/components/offload/` — the screens: AppHeader + SettingsMenu,
+- `src/lib/components/offload/` — the screens: AppHeader (appearance, quit),
   CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
   StorageSummary, CloudPanel (paid cloud backup under a finished copy).
 - `src-tauri/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
@@ -73,8 +74,9 @@ Next steps: Google Drive (OAuth), the paid-plan licence, share links.
 
 - New: job-wide Pause / Resume (`paused` in the snapshot).
 - Not here: receiving from a phone (the Python app's beta) and the GoPro
-  driver (Python `dev` branch). Settings has only Appearance (match day and
-  night automatically, on by default) and the version.
+  driver (Python `dev` branch). There is no Settings menu: the header's
+  sun/moon button cycles Automatic (default, follows the computer's day and
+  night) → Light → Dark, and the power button quits.
 - Bluetooth refuses to start outside a packaged `.app` on macOS (a dev build
   would be killed by macOS); test cameras with the packaged app.
 

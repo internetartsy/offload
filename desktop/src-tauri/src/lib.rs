@@ -73,6 +73,13 @@ async fn scan(seconds: Option<f64>) -> Value {
     json!({"cameras": cameras, "error": error})
 }
 
+/// The header's power button. A copy cut off here resumes on the next connect
+/// (partial files are kept), and a cloud upload resumes from its saved queue.
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 #[tauri::command]
 fn open_bluetooth_settings() -> Result<(), String> {
     camera::ble::open_settings()
@@ -365,6 +372,7 @@ pub fn run() {
             capabilities,
             scan,
             open_bluetooth_settings,
+            quit_app,
             offload_state,
             start,
             cancel,
