@@ -8,7 +8,6 @@
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
   import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
-  import PhonePanel from "$lib/components/offload/PhonePanel.svelte";
 
   const TERMINAL = new Set(["done", "error", "cancelled"]);
 
@@ -19,8 +18,6 @@
   let leaving = $state(false);
   let cancelling = $state(false);
   let asking = $state(null); // the camera whose save folder is being chosen
-  let phoneEnabled = $state(false);
-  let phoneAvailable = $state(true);
 
   appVersion().then((v) => (version = v)).catch(() => {});
   async function refreshCapabilities() {
@@ -31,10 +28,6 @@
     }
   }
   refreshCapabilities();
-  api.phone().then((p) => {
-    phoneEnabled = Boolean(p.enabled);
-    phoneAvailable = p.available !== false;
-  }).catch(() => {});
 
   async function poll() {
     if (!inTauri) return;
@@ -90,11 +83,6 @@
     }
     poll();
   }
-
-  async function changePhone(enabled) {
-    const p = await api.setPhone(enabled);
-    phoneEnabled = Boolean(p.enabled);
-  }
 </script>
 
 <ModeWatcher />
@@ -102,7 +90,7 @@
 
 <div class="relative flex min-h-full flex-col">
   <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px]" aria-hidden="true"></div>
-  <AppHeader {phoneEnabled} onPhoneChange={changePhone} {busy} {version} {phoneAvailable} />
+  <AppHeader {version} />
 
   <main class="relative mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12">
     {#if showOffload}
@@ -115,7 +103,6 @@
         <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900" role="alert">{OUTSIDE_APP}</div>
       {/if}
       <CameraPicker {capabilities} onConnect={(cam) => (asking = cam)} onScanned={refreshCapabilities} {busy} />
-      {#if phoneEnabled}<div class="mt-6"><PhonePanel /></div>{/if}
     {/if}
   </main>
 

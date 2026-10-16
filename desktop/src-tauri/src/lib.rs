@@ -189,18 +189,6 @@ fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
     Ok(st.places.view())
 }
 
-/// Receiving from a phone (the Python app's beta) is not in the Tauri app yet.
-#[tauri::command]
-fn phone() -> Value {
-    json!({"enabled": false, "running": false, "available": false})
-}
-
-#[tauri::command]
-fn set_phone(enabled: bool) -> Result<Value, String> {
-    let _ = enabled;
-    Err("Receiving from a phone isn't in this version yet; it's still in the Python app's beta.".into())
-}
-
 // ---- cloud backup (paid plans) ---------------------------------------------
 
 fn cloud_queue_file(data_dir: &std::path::Path) -> PathBuf {
@@ -389,8 +377,6 @@ pub fn run() {
             set_destination,
             set_sorting,
             set_sort_mode,
-            phone,
-            set_phone,
             cloud_state,
             cloud_save_destination,
             cloud_remove_destination,

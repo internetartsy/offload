@@ -38,7 +38,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   message saying so. There is no stand-in data in the app.
 - `src/lib/components/offload/` — the screens: AppHeader + SettingsMenu,
   CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
-  StorageSummary, PhonePanel (QR drawn in the app with `qrcode`).
+  StorageSummary, CloudPanel (paid cloud backup under a finished copy).
 - `src-tauri/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
   (media-list decoder, quality folders), `models` (DJI bodies, adverts),
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
@@ -72,8 +72,9 @@ Next steps: Google Drive (OAuth), the paid-plan licence, share links.
 ## Differences from the Python app
 
 - New: job-wide Pause / Resume (`paused` in the snapshot).
-- Not here yet: receiving from a phone (the Python app's beta) and the GoPro
-  driver (Python `dev` branch). The Settings switch says so.
+- Not here: receiving from a phone (the Python app's beta) and the GoPro
+  driver (Python `dev` branch). Settings has only Appearance (match day and
+  night automatically, on by default) and the version.
 - Bluetooth refuses to start outside a packaged `.app` on macOS (a dev build
   would be killed by macOS); test cameras with the packaged app.
 
