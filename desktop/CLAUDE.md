@@ -59,6 +59,16 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   Bluetooth and Local Network texts; without the Bluetooth one macOS kills
   the app on its first scan.
 
+## Cloud backup (paid plans, step 1 of 4)
+
+After a copy finishes, `CloudPanel.svelte` offers "Enable Cloud Backup":
+pick a destination (WebDAV / Nextcloud, S3 / R2 / MinIO, or a folder / NAS),
+pick what to send (whole session, quality categories, slow motion only, or
+single files), and it uploads in the background with progress, pause and
+resume. Engine: `src-tauri/src/cloud/` on opendal; secrets in the OS keychain;
+queue in `<data>/cloud-queue.json`. Rules and map: skill `cloud-backup`.
+Next steps: Google Drive (OAuth), the paid-plan licence, share links.
+
 ## Differences from the Python app
 
 - New: job-wide Pause / Resume (`paused` in the snapshot).

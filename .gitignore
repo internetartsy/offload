@@ -17,6 +17,9 @@ imported/
 demo-inbox/
 tls/
 settings.json
+# …but the project's Claude Code settings (hooks) are shared; personal ones aren't.
+!.claude/settings.json
+.claude/settings.local.json
 *.part
 .osmorelay-copied.json
 
