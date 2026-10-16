@@ -90,7 +90,7 @@
 
 <div class="relative flex min-h-full flex-col">
   <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px]" aria-hidden="true"></div>
-  <AppHeader {version} />
+  <AppHeader {busy} />
 
   <main class="relative mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12">
     {#if showOffload}

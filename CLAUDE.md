@@ -26,6 +26,7 @@ on `main`. Work inside one folder at a time; read that folder's `CLAUDE.md`.
    pairing identity, licence, logs). Replace the installed app in place
    (`rsync -a --delete` into its contents) and keep backups as zips
    (`ditto -c -k --keepParent`), never as a second `.app`.
+   `desktop/scripts/update-local.sh` (`npm run update:local`) does all of this.
 6. **Captured camera data lives once**, in `desktop/src-tauri/fixtures/osmosis/`.
 
 ## Commits

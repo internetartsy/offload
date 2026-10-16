@@ -33,6 +33,7 @@ const native = {
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
+  quit: () => invoke("quit_app"),
   // Cloud backup (paid plans): sends finished copies on to the person's cloud.
   cloudState: () => invoke("cloud_state"),
   cloudSaveDestination: (destination, secret) => invoke("cloud_save_destination", { destination, secret }),
