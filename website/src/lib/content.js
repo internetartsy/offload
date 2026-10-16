@@ -3,6 +3,7 @@
 export const nav = [
   { label: "Download", href: "#download" },
   { label: "How it works", href: "#how" },
+  { label: "Pricing", href: "#pricing" },
   { label: "Platforms", href: "#platforms" },
   { label: "Connect", href: "#connect" },
   { label: "FAQ", href: "#faq" },
@@ -210,6 +211,22 @@ export const tree = [
   { depth: 1, name: "Photos/" },
   { depth: 2, name: "DJI_20260903165023_0012_D.JPG", file: true },
 ];
+
+// One app, every feature on every plan; the plans differ only in length.
+export const pricing = {
+  plans: [
+    { name: "Free trial", price: "$0", period: "first month", per: "Every feature, on every computer", cta: "Start free" },
+    { name: "3 months", price: "$9", period: "for 3 months", per: "$3 a month", cta: "Choose 3 months" },
+    { name: "1 year", price: "$29", period: "for 12 months", per: "$2.42 a month, the lowest rate", cta: "Choose 1 year", best: true },
+  ],
+  includes: [
+    "Straight from the camera over its own Wi-Fi",
+    "Pick files before copying, pause and resume",
+    "Sorted by resolution, slow motion kept apart",
+    "Mac, Windows and Ubuntu",
+  ],
+  note: "Prices in US dollars. Files you copy are yours to keep whatever your plan.",
+};
 
 export const cameras = {
   groups: [
