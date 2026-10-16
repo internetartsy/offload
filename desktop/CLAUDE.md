@@ -108,5 +108,6 @@ join → datalink up (3 s) → 112 files listed → 3 clips copied (~37 MB/s).
   `dev.osmorelay.receiver`). On first start the app copies the Python app's
   save folder, recent folders and sorting switch if it has no settings yet
   (`places::adopt_legacy_settings`).
-- Never move an installed Offload.app to the Trash to update it: AppCleaner's
-  SmartDelete then deletes its settings. Replace it in place.
+- Never delete any copy of Offload.app (Trash, `rm -rf`, an old backup copy):
+  AppCleaner's SmartDelete then empties the app data folder. Replace it in
+  place and keep backups as zips (root `CLAUDE.md` rule 5).
