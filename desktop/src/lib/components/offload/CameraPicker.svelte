@@ -48,9 +48,9 @@
   ];
 </script>
 
-<div class="space-y-6">
-  <section class="pb-4 pt-6 text-center">
-    <div class="relative mx-auto mb-6 flex size-16 items-center justify-center">
+<div class="space-y-5">
+  <section class="pb-2 pt-4 text-center">
+    <div class="roomy-only relative mx-auto mb-5 flex size-16 items-center justify-center">
       {#if scanning}
         <span class="absolute inset-0 animate-pulse-ring rounded-full bg-white/40 dark:bg-white/15"></span>
         <span class="absolute inset-0 animate-pulse-ring rounded-full bg-white/40 [animation-delay:0.8s] dark:bg-white/15"></span>
@@ -62,11 +62,11 @@
     <h1 class="text-balance text-[34px] font-bold leading-tight tracking-tight text-white [text-shadow:0_2px_30px_rgb(120_20_10/0.2)] sm:text-[44px]">
       Bring your footage home
     </h1>
-    <p class="mx-auto mt-3 max-w-md text-pretty text-[16px] leading-relaxed text-white/85">
+    <p class="tall-only mx-auto mt-3 max-w-md text-pretty text-[16px] leading-relaxed text-white/85">
       Switch on your camera and keep it close. Clips copy straight to this computer over the camera's own Wi-Fi: no
       cable, no phone, no cloud.
     </p>
-    <div class="mt-6 flex justify-center">
+    <div class="mt-5 flex justify-center">
       <Button size="lg" variant="secondary" onclick={scan} disabled={busy || scanning}>
         {#if scanning}<Loader class="animate-spin" />{:else}<Bluetooth />{/if}
         {cameras ? "Search again" : "Find my camera"}
@@ -140,7 +140,7 @@
 
   <SaveFolder disabled={busy} />
 
-  <div class="grid gap-3 sm:grid-cols-3">
+  <div class="tall-only grid gap-3 sm:grid-cols-3">
     {#each steps as [title, text], i (title)}
       <div class="rounded-xl bg-card p-5">
         <div class="flex items-center gap-2">

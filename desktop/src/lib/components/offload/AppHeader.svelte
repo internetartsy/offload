@@ -8,7 +8,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { api } from "$lib/native.js";
 
-  /** The floating pill: logo, appearance, quit. Doubles as the window's drag area. */
+  /** The window toolbar: logo, appearance, quit. Doubles as the window's drag area. */
   let { busy = false } = $props();
 
   // Automatic (follows the computer: light by day, dark at night when it's
@@ -46,30 +46,20 @@
   }
 </script>
 
-<header class="sticky top-3 z-20 px-4" data-tauri-drag-region>
-  <div
-    class="mx-auto flex h-14 max-w-3xl items-center gap-1 rounded-[18px] bg-white/90 px-3 shadow-[0_1px_0_rgb(0_0_0/0.06),0_12px_32px_-14px_rgb(0_0_0/0.3)] backdrop-blur dark:bg-neutral-900/90"
-    data-tauri-drag-region
-  >
-    <div class="flex items-center gap-2.5 pl-1" data-tauri-drag-region>
-      <span class="relative size-7 rounded-lg bg-primary" aria-hidden="true">
-        <span class="absolute right-1.5 top-1.5 size-2 rounded-full bg-rec"></span>
-      </span>
-      <span class="text-[16px] font-semibold tracking-tight">Offload</span>
-    </div>
-    <div class="flex-1 self-stretch" data-tauri-drag-region></div>
-    <Button variant="ghost" size="icon" aria-label={LABEL[choice]} title={LABEL[choice]} onclick={cycle}>
-      {#if choice === "light"}<Sun />{:else if choice === "dark"}<Moon />{:else}<SunMoon />{/if}
-    </Button>
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label="Quit Offload"
-      title="Quit Offload"
-      class={armed ? "text-rec" : ""}
-      onclick={quit}
-    >
-      <Power />
-    </Button>
+<!-- A Mac toolbar in the title bar: room on the left for the window buttons,
+     drag anywhere that isn't a control. -->
+<header class="relative z-20 flex h-[52px] items-center gap-1 border-b border-black/5 bg-background/75 pl-[84px] pr-3 backdrop-blur-xl dark:border-white/10" data-tauri-drag-region>
+  <div class="flex items-center gap-2" data-tauri-drag-region>
+    <span class="relative size-6 rounded-md bg-primary" aria-hidden="true">
+      <span class="absolute right-1 top-1 size-1.5 rounded-full bg-rec"></span>
+    </span>
+    <span class="text-[14px] font-semibold tracking-tight" data-tauri-drag-region>Offload</span>
   </div>
+  <div class="flex-1 self-stretch" data-tauri-drag-region></div>
+  <Button variant="ghost" size="icon" class="size-8" aria-label={LABEL[choice]} title={LABEL[choice]} onclick={cycle}>
+    {#if choice === "light"}<Sun />{:else if choice === "dark"}<Moon />{:else}<SunMoon />{/if}
+  </Button>
+  <Button variant="ghost" size="icon" class={["size-8", armed && "text-rec"]} aria-label="Quit Offload" title="Quit Offload" onclick={quit}>
+    <Power />
+  </Button>
 </header>
