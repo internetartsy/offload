@@ -19,11 +19,14 @@ BACKUPS="${OFFLOAD_BACKUPS:-$HOME/Library/Caches/Offload update backups}"
 npm run tauri build -- --bundles app
 sh scripts/sign-local.sh "$NEW"
 
-if pgrep -x offload >/dev/null; then
+# Quit by path and only when running: `tell application "Offload"` would
+# launch some copy (even an old backup) when none is running.
+running() { pgrep -f "^$APP/Contents/MacOS/offload" >/dev/null; }
+if running; then
   echo "asking Offload to quit…"
-  osascript -e 'tell application "Offload" to quit' >/dev/null 2>&1 || true
+  osascript -e "if application \"$APP\" is running then tell application \"$APP\" to quit" >/dev/null 2>&1 || true
   i=0
-  while pgrep -x offload >/dev/null; do
+  while running; do
     i=$((i + 1))
     if [ "$i" -gt 30 ]; then
       echo "Offload is still running (a copy in progress?). Quit it, then run this again." >&2
