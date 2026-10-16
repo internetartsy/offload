@@ -32,8 +32,6 @@ const native = {
   setDestination: (path) => invoke("set_destination", { path }),
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
-  phone: () => invoke("phone"),
-  setPhone: (enabled) => invoke("set_phone", { enabled }),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
   // Cloud backup (paid plans): sends finished copies on to the person's cloud.
   cloudState: () => invoke("cloud_state"),

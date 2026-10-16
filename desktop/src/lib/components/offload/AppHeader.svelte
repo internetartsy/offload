@@ -1,12 +1,19 @@
 <script>
-  import { toggleMode, mode } from "mode-watcher";
+  import { mode, setMode, userPrefersMode } from "mode-watcher";
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
   import { Button } from "$lib/components/ui/button/index.js";
   import SettingsMenu from "./SettingsMenu.svelte";
 
-  /** The floating pill: logo, phone-beta flag, settings, theme. Doubles as the window's drag area. */
-  let { phoneEnabled = false, onPhoneChange, busy = false, version = "", phoneAvailable = true } = $props();
+  /** The floating pill: logo, settings, light/dark. Doubles as the window's drag area. */
+  let { version = "" } = $props();
+
+  const automatic = $derived(userPrefersMode.current === "system");
+
+  // Picking light or dark by hand turns off "Match day and night automatically".
+  function flip() {
+    setMode(mode.current === "dark" ? "light" : "dark");
+  }
 </script>
 
 <header class="sticky top-3 z-20 px-4" data-tauri-drag-region>
@@ -20,14 +27,15 @@
       </span>
       <span class="text-[16px] font-semibold tracking-tight">Offload</span>
     </div>
-    {#if phoneEnabled}
-      <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-        Phone beta on
-      </span>
-    {/if}
     <div class="flex-1 self-stretch" data-tauri-drag-region></div>
-    <SettingsMenu {phoneEnabled} {onPhoneChange} {busy} {version} {phoneAvailable} />
-    <Button variant="ghost" size="icon" aria-label="Toggle dark mode" onclick={toggleMode}>
+    <SettingsMenu {version} />
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={mode.current === "dark" ? "Switch to light" : "Switch to dark"}
+      title={automatic ? "Following day and night automatically. Click to choose by hand." : "Chosen by hand. Turn automatic back on in Settings."}
+      onclick={flip}
+    >
       {#if mode.current === "dark"}<Sun />{:else}<Moon />{/if}
     </Button>
   </div>
