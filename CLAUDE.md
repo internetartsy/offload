@@ -20,8 +20,12 @@ on `main`. Work inside one folder at a time; read that folder's `CLAUDE.md`.
    folder (`~/Movies/Offload` or one they chose). Copies never overwrite: a
    name clash gets `-1`, `-2` …
 4. **Don't close the running app** to rebuild; ask the person to quit it.
-5. **Never move an installed Offload.app to the Trash** to update it:
-   AppCleaner's SmartDelete then deletes its settings. Replace it in place.
+5. **Never delete any copy of Offload.app** (Trash, `rm -rf`, a backup
+   copy): AppCleaner's SmartDelete sees bundle id `app.offload.desktop` go
+   and empties `~/Library/Application Support/app.offload.desktop` (settings,
+   pairing identity, licence, logs). Replace the installed app in place
+   (`rsync -a --delete` into its contents) and keep backups as zips
+   (`ditto -c -k --keepParent`), never as a second `.app`.
 6. **Captured camera data lives once**, in `desktop/src-tauri/fixtures/osmosis/`.
 
 ## Commits
