@@ -42,6 +42,19 @@
     ],
     "macOS": {
       "minimumSystemVersion": "11.0"
+    },
+    "createUpdaterArtifacts": false,
+    "windows": {}
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM5M0FFMTJDMjVDNTc3QzEKUldUQmQ4VWxMT0U2T1VzVGtIL2dWTVVPRzM0ay9ycmxxZmJLbjJ1czA3cEx6ZHZUWnZMcU4zaTMK",
+      "endpoints": [
+        "https://github.com/internetartsy/offload-releases/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

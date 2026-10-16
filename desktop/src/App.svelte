@@ -8,6 +8,8 @@
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
   import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
+  import UpdateBanner from "$lib/components/offload/UpdateBanner.svelte";
+  import { checkForUpdate } from "$lib/updates.js";
 
   const TERMINAL = new Set(["done", "error", "cancelled"]);
 
@@ -20,6 +22,23 @@
   let asking = $state(null); // the camera whose save folder is being chosen
 
   appVersion().then((v) => (version = v)).catch(() => {});
+
+  // Updates: checked quietly at launch and every 6 hours; by hand from the footer.
+  let update = $state(null);
+  let checking = $state(false);
+  async function lookForUpdate(byHand = false) {
+    checking = true;
+    try {
+      update = await checkForUpdate();
+      if (byHand && !update) toast.success(`Offload ${version} is the latest version.`);
+    } catch (e) {
+      if (byHand) toast.error("Couldn't check for updates. Check the internet connection and try again.");
+    } finally {
+      checking = false;
+    }
+  }
+  lookForUpdate();
+  setInterval(() => lookForUpdate(), 6 * 60 * 60 * 1000);
   async function refreshCapabilities() {
     try {
       capabilities = await api.capabilities();
@@ -91,6 +110,7 @@
 <div class="relative flex min-h-full flex-col">
   <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px]" aria-hidden="true"></div>
   <AppHeader {busy} />
+  {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
 
   <main class="relative mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12">
     {#if showOffload}
@@ -111,6 +131,9 @@
   {/if}
 
   <footer class="relative mx-auto w-full max-w-3xl px-4 pb-6 text-[12px] text-muted-foreground">
-    Files are only read from the camera, never changed or deleted. · Offload {version || "…"}
+    Files are only read from the camera, never changed or deleted. · Offload {version || "…"} ·
+    <button class="underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
+      {checking ? "Checking…" : "Check for updates"}
+    </button>
   </footer>
 </div>
