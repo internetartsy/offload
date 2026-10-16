@@ -13,6 +13,7 @@
   import Stepper from "./Stepper.svelte";
   import FileList from "./FileList.svelte";
   import CopyField from "./CopyField.svelte";
+  import CloudPanel from "./CloudPanel.svelte";
 
   /** One transfer, from pairing to done: steps, choosing, progress, the files, the log. */
   let { job, onCancel, onReset, onBack, cancelling = false } = $props();
@@ -176,6 +177,8 @@
       </div>
     {/if}
   </div>
+
+  {#if job.phase === "done"}<CloudPanel {job} />{/if}
 
   {#if job.files.length}<FileList files={job.files} phase={job.phase} destination={job.destination} />{/if}
 

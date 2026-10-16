@@ -4,6 +4,7 @@
 //! and `resume` are new.
 
 pub mod camera;
+pub mod cloud;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -14,11 +15,15 @@ use tauri::{Manager, State};
 use camera::job::{real_environment, Offload};
 use camera::models::{self, find_model, resolve};
 use camera::places::Places;
+use cloud::config::{Destination, Destinations, Keychain, Secrets};
+use cloud::queue::{Batch, Uploader};
 
 struct AppState {
     job: Option<Offload>,
     places: Places,
     data_dir: PathBuf,
+    /// The cloud backup batch running (or finished) in this session.
+    upload: Option<Uploader>,
 }
 
 type Shared<'a> = State<'a, Mutex<AppState>>;
@@ -196,6 +201,162 @@ fn set_phone(enabled: bool) -> Result<Value, String> {
     Err("Receiving from a phone isn't in this version yet; it's still in the Python app's beta.".into())
 }
 
+// ---- cloud backup (paid plans) ---------------------------------------------
+
+fn cloud_queue_file(data_dir: &std::path::Path) -> PathBuf {
+    data_dir.join("cloud-queue.json")
+}
+
+fn require_cloud_plan(data_dir: &std::path::Path) -> Result<(), String> {
+    let plan = cloud::plan(data_dir);
+    if plan.cloud_backup { Ok(()) } else { Err(plan.reason.into()) }
+}
+
+/// Everything the cloud panel shows: the plan, saved destinations (never
+/// their secrets, only whether one is saved), the current or interrupted
+/// batch, and how many finished files the last copy can offer.
+#[tauri::command]
+fn cloud_state(state: Shared) -> Value {
+    let st = state.lock().unwrap();
+    let plan = cloud::plan(&st.data_dir);
+    let destinations: Vec<Value> = Destinations::new(&st.data_dir)
+        .list()
+        .into_iter()
+        .map(|d| {
+            let has_secret = !d.needs_secret() || Keychain.get(&d.id).ok().flatten().is_some();
+            let mut v = serde_json::to_value(&d).unwrap_or_default();
+            v["label"] = json!(d.label());
+            v["has_secret"] = json!(has_secret);
+            v
+        })
+        .collect();
+    let upload = match &st.upload {
+        Some(up) => up.snapshot(),
+        None => match Batch::load_unfinished(&cloud_queue_file(&st.data_dir)) {
+            Some(b) => {
+                let mut snap = cloud::queue::snapshot_of(&b, false, 0.0);
+                snap["phase"] = json!("interrupted");
+                snap
+            }
+            None => Value::Null,
+        },
+    };
+    let offerable = st.job.as_ref().filter(|j| j.finished()).map(|j| cloud::choose(&j.snapshot(), &cloud::Selection::default()).len()).unwrap_or(0);
+    json!({
+        "plan": {"cloud_backup": plan.cloud_backup, "reason": plan.reason},
+        "destinations": destinations,
+        "upload": upload,
+        "offerable": offerable,
+    })
+}
+
+/// Add or update a destination. `secret` (password or secret key) goes to the
+/// OS keychain; leave it empty when editing to keep the saved one.
+#[tauri::command]
+fn cloud_save_destination(state: Shared, mut destination: Destination, secret: Option<String>) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    if destination.id.is_empty() {
+        destination.id = uuid::Uuid::new_v4().to_string();
+    }
+    destination.validate()?;
+    if let Some(secret) = secret.filter(|s| !s.is_empty()) {
+        Keychain.set(&destination.id, &secret)?;
+    }
+    let id = destination.id.clone();
+    Destinations::new(&st.data_dir).save(destination)?;
+    Ok(json!({"id": id}))
+}
+
+#[tauri::command]
+fn cloud_remove_destination(state: Shared, id: String) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    Destinations::new(&st.data_dir).remove(&id)?;
+    Keychain.delete(&id)?;
+    Ok(json!({"removed": id}))
+}
+
+fn open_destination(data_dir: &std::path::Path, id: &str) -> Result<(Destination, cloud::target::OpendalTarget), String> {
+    let dest = Destinations::new(data_dir).get(id).ok_or("That destination no longer exists.")?;
+    let secret = if dest.needs_secret() { Keychain.get(id)? } else { None };
+    let target = cloud::target::open(&dest, secret.as_deref())?;
+    Ok((dest, target))
+}
+
+/// Sign in and write a small test file, so a wrong password shows up now
+/// rather than halfway through an upload.
+#[tauri::command]
+async fn cloud_test_destination(state: Shared<'_>, id: String) -> Result<Value, String> {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (dest, target) = open_destination(&data_dir, &id)?;
+        target.check()?;
+        Ok(json!({"ok": true, "destination": dest.label()}))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Upload the chosen files from the last finished copy, in the background.
+#[tauri::command]
+fn cloud_start(state: Shared, destination_id: String, selection: cloud::Selection) -> Result<Value, String> {
+    let mut st = state.lock().unwrap();
+    require_cloud_plan(&st.data_dir)?;
+    if st.upload.as_ref().is_some_and(|u| u.is_running()) {
+        return Err("A cloud upload is already running.".into());
+    }
+    let job = st.job.as_ref().filter(|j| j.finished()).ok_or("Copy files from the camera first; cloud backup sends what has been copied.")?;
+    let items = cloud::choose(&job.snapshot(), &selection);
+    if items.is_empty() {
+        return Err("None of the copied files match that choice.".into());
+    }
+    let (dest, target) = open_destination(&st.data_dir, &destination_id)?;
+    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), Box::new(target), cloud_queue_file(&st.data_dir));
+    let snap = up.snapshot();
+    st.upload = Some(up);
+    Ok(snap)
+}
+
+/// Pick up a batch that was interrupted by quitting the app.
+#[tauri::command]
+fn cloud_resume_interrupted(state: Shared) -> Result<Value, String> {
+    let mut st = state.lock().unwrap();
+    require_cloud_plan(&st.data_dir)?;
+    if st.upload.as_ref().is_some_and(|u| u.is_running()) {
+        return Err("A cloud upload is already running.".into());
+    }
+    let batch = Batch::load_unfinished(&cloud_queue_file(&st.data_dir)).ok_or("There is no unfinished upload.")?;
+    let (_, target) = open_destination(&st.data_dir, &batch.destination_id)?;
+    let up = Uploader::start(batch, Box::new(target), cloud_queue_file(&st.data_dir));
+    let snap = up.snapshot();
+    st.upload = Some(up);
+    Ok(snap)
+}
+
+fn uploading(state: &Shared) -> Result<Uploader, String> {
+    state.lock().unwrap().upload.clone().filter(|u| u.is_running()).ok_or_else(|| "No cloud upload is running.".into())
+}
+
+#[tauri::command]
+fn cloud_pause(state: Shared) -> Result<Value, String> {
+    let up = uploading(&state)?;
+    up.pause();
+    Ok(up.snapshot())
+}
+
+#[tauri::command]
+fn cloud_resume(state: Shared) -> Result<Value, String> {
+    let up = uploading(&state)?;
+    up.resume();
+    Ok(up.snapshot())
+}
+
+#[tauri::command]
+fn cloud_cancel(state: Shared) -> Result<Value, String> {
+    let up = uploading(&state)?;
+    up.cancel();
+    Ok(json!({"cancelling": true}))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -207,7 +368,7 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
-            app.manage(Mutex::new(AppState { job: None, places, data_dir }));
+            app.manage(Mutex::new(AppState { job: None, places, data_dir, upload: None }));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -229,7 +390,16 @@ pub fn run() {
             set_sorting,
             set_sort_mode,
             phone,
-            set_phone
+            set_phone,
+            cloud_state,
+            cloud_save_destination,
+            cloud_remove_destination,
+            cloud_test_destination,
+            cloud_start,
+            cloud_resume_interrupted,
+            cloud_pause,
+            cloud_resume,
+            cloud_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while running Offload");

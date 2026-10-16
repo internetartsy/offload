@@ -35,6 +35,16 @@ const native = {
   phone: () => invoke("phone"),
   setPhone: (enabled) => invoke("set_phone", { enabled }),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
+  // Cloud backup (paid plans): sends finished copies on to the person's cloud.
+  cloudState: () => invoke("cloud_state"),
+  cloudSaveDestination: (destination, secret) => invoke("cloud_save_destination", { destination, secret }),
+  cloudRemoveDestination: (id) => invoke("cloud_remove_destination", { id }),
+  cloudTestDestination: (id) => invoke("cloud_test_destination", { id }),
+  cloudStart: (destinationId, selection) => invoke("cloud_start", { destinationId, selection }),
+  cloudResumeInterrupted: () => invoke("cloud_resume_interrupted"),
+  cloudPause: () => invoke("cloud_pause"),
+  cloudResume: () => invoke("cloud_resume"),
+  cloudCancel: () => invoke("cloud_cancel"),
 };
 
 const engine = native;
@@ -49,6 +59,14 @@ export const api = {
     const path = await open({ directory: true, multiple: false, title: "Where should the files go?" });
     if (!path) return { ...(await engine.settings()), cancelled: true };
     return engine.setDestination(String(path));
+  },
+
+  /** Pick a folder for a cloud backup destination (a NAS share, a synced folder). */
+  async chooseCloudFolder() {
+    if (!inTauri) throw new Error(OUTSIDE_APP);
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const path = await open({ directory: true, multiple: false, title: "Back up to which folder?" });
+    return path ? String(path) : null;
   },
 
   /** Show a folder or a file in Finder / Explorer / Files. */
