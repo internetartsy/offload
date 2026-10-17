@@ -22,6 +22,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
 | Update the installed app on this Mac (keeps all settings) | `npm run update:local` |
+| Windows + Ubuntu installers on this Mac (Docker / OrbStack) | `sh scripts/build-in-docker.sh [linux\|windows]` → `dist-installers/` |
 | Package (.app + .dmg) | `npm run package` (Tauri builds the .app; `scripts/make-dmg.sh` wraps it with hdiutil) |
 
 ## Where things are
@@ -88,6 +89,11 @@ SmartDelete ignores (tested 2026-10-17). Setup: `docs/RELEASE.md`.
   the clock (light 07:00–19:00, dark otherwise; `src/lib/daynight.js`); the
   sun/moon button flips it by hand until the next change-over; the power
   button quits.
+- Windows 10/11 and Ubuntu 22.04+: same window, features and layout; they
+  keep their own title bar (the toolbar's room for window buttons is
+  macOS-only) and use their own words (`src/lib/platform.js`: Show in
+  File Explorer / Files, where to turn Bluetooth on). Ubuntu builds run on
+  22.04 so they also work there (an app built on 24.04 needs 24.04's glibc).
 - Bluetooth refuses to start outside a packaged `.app` on macOS (a dev build
   would be killed by macOS); test cameras with the packaged app.
 

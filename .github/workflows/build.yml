@@ -51,7 +51,9 @@ jobs:
             bundles: app
           - os: windows-2022
             bundles: nsis
-          - os: ubuntu-24.04
+          # Oldest supported Ubuntu, so the .deb and AppImage also run on
+          # 22.04 (an app built on 24.04 needs 24.04's glibc).
+          - os: ubuntu-22.04
             bundles: deb,appimage
     defaults:
       run:

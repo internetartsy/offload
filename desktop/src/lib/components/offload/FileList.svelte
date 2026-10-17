@@ -1,4 +1,5 @@
 <script>
+  import { fileManager } from "$lib/platform.js";
   import { toast } from "svelte-sonner";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -10,7 +11,7 @@
 
   /**
    * The camera's files. While choosing: tick what to download. While copying:
-   * Stop / Resume / Get on each row. Afterwards: Show in Finder.
+   * Stop / Resume / Get on each row. Afterwards: Show in the file browser.
    */
   let { files = [], phase, destination = "" } = $props();
   const choosing = $derived(phase === "choosing");
@@ -216,7 +217,7 @@
               {f.status === "stopped" ? "Resume" : "Get"}
             </Button>
           {:else if f.local && (f.status === "done" || f.status === "skipped")}
-            <Button variant="ghost" size="xs" class="w-14" onclick={() => api.reveal(f.local).catch((e) => toast.error(e.message))} title="Show in Finder">Show</Button>
+            <Button variant="ghost" size="xs" class="w-14" onclick={() => api.reveal(f.local).catch((e) => toast.error(e.message))} title="Show in {fileManager}">Show</Button>
           {:else}
             <span class="hidden w-14 shrink-0 sm:block"></span>
           {/if}

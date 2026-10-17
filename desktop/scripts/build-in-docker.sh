@@ -1,0 +1,67 @@
+#!/bin/sh
+# Build the Ubuntu and Windows installers on a Mac (or any machine with
+# Docker), in a throwaway Ubuntu 22.04 x86-64 container (the oldest Ubuntu
+# the site supports: a Linux app built on an older system runs on newer ones,
+# not the other way round):
+#   Ubuntu   offload_amd64.deb + Offload.AppImage
+#   Windows  Offload-Setup.exe (NSIS; cross-compiled with cargo-xwin)
+# The repo is mounted read-only and copied inside, so the host's
+# node_modules and target folders are never touched. Installers land in
+# desktop/dist-installers/. CI (build.yml) remains the source of signed
+# release builds; these are unsigned local builds for testing.
+#
+#   sh scripts/build-in-docker.sh            # both
+#   sh scripts/build-in-docker.sh linux      # Ubuntu only
+#   sh scripts/build-in-docker.sh windows    # Windows only
+set -e
+cd "$(dirname "$0")/.."
+WHAT="${1:-all}"
+OUT="$PWD/dist-installers"
+mkdir -p "$OUT"
+REPO="$(cd .. && pwd)"
+
+docker run --rm --platform linux/amd64 \
+  -v "$REPO":/src:ro -v "$OUT":/out \
+  -v offload-cargo-home:/root/.cargo -v offload-rustup:/root/.rustup -v offload-target:/work/src-tauri/target \
+  -e WHAT="$WHAT" -e APPIMAGE_EXTRACT_AND_RUN=1 \
+  ubuntu:22.04 bash -euo pipefail -c '
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq curl ca-certificates build-essential pkg-config file rsync xz-utils \
+      libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev \
+      nsis lld llvm clang >/dev/null
+    curl -fsSL https://deb.nodesource.com/setup_24.x | bash - >/dev/null
+    apt-get install -y -qq nodejs >/dev/null
+    # Rust, its downloads and the compiled output live in Docker volumes, so a
+    # second run neither re-downloads nor recompiles from scratch.
+    [ -x "$HOME/.cargo/bin/cargo" ] || curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null
+    . "$HOME/.cargo/env"
+
+    rsync -a --exclude node_modules --exclude src-tauri/target --exclude dist-installers /src/desktop/ /work/
+    cd /work && npm ci --no-audit --no-fund
+
+    if [ "$WHAT" = all ] || [ "$WHAT" = linux ]; then
+      # Each installer is copied as soon as it exists, so one failing step
+      # never throws away another that worked.
+      npm run tauri build -- --bundles deb
+      cp src-tauri/target/release/bundle/deb/*.deb /out/offload_amd64.deb
+      # The AppImage step downloads its tools from GitHub, which can time
+      # out; try it three times, and keep the .deb either way.
+      for try in 1 2 3; do
+        if npm run tauri build -- --bundles appimage; then
+          cp src-tauri/target/release/bundle/appimage/*.AppImage /out/Offload.AppImage
+          break
+        fi
+        echo "AppImage attempt $try failed; retrying" >&2
+        sleep 10
+      done
+    fi
+
+    if [ "$WHAT" = all ] || [ "$WHAT" = windows ]; then
+      rustup target add x86_64-pc-windows-msvc >/dev/null
+      command -v cargo-xwin >/dev/null || cargo install --locked cargo-xwin >/dev/null
+      npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+      cp src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe /out/Offload-Setup.exe
+    fi
+    ls -la /out
+  '
