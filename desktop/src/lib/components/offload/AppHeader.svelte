@@ -24,7 +24,6 @@
   function cycle() {
     const next = NEXT[choice] || "system";
     setMode(next);
-    toast(next === "system" ? "Appearance: automatic" : next === "light" ? "Appearance: light" : "Appearance: dark", { duration: 1500 });
   }
 
   // While a copy runs, the first click warns and the second (within 4 s) quits.
