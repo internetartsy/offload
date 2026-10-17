@@ -17,20 +17,21 @@ the save folder.
 ## System map
 
 ```
-                         ┌──────────────────────── this computer ────────────────────────┐
-  Camera ──Bluetooth────▶│ Offload app (desktop/)                                        │
-  (DJI)  ──its Wi-Fi────▶│  Svelte screens ⇄ native.js ⇄ Tauri commands (lib.rs)         │
-                         │   ├─ camera engine   src-tauri/src/camera/   copy → save folder│──▶ Save folder
-                         │   ├─ cloud backup    src-tauri/src/cloud/    paid only ────────│──▶ Your cloud
-                         │   ├─ licence check   src-tauri/src/license.rs (offline)        │   (WebDAV, S3,
-                         │   └─ updater         tauri-plugin-updater                      │    folder/NAS)
-                         └───────────▲───────────────────▲───────────────────▲───────────┘
-                                     │ license key→token │ latest.json +     │
-                                     │                   │ signed bundles    │
-  Website (website/) ──buy──▶ Checkout Worker ──signed token──┘   offload-releases (public GitHub)
-   pricing, download       website/api/checkout/                 ▲
-                            ▲  ▲                                 │ v* tag: CI builds, signs, publishes
-                 Stripe / Razorpay webhooks                     GitHub Actions (.github/workflows/build.yml)
+┌─ this computer ────────────────────────────────────────────────────┐
+│ Offload app (desktop/)                                             │
+│   Svelte screens ⇄ native.js ⇄ Tauri commands (lib.rs)             │
+│    ├─ camera engine  src-tauri/src/camera/   ──▶ save folder       │ ◀── camera: Bluetooth
+│    ├─ cloud backup   src-tauri/src/cloud/    ──▶ your own cloud    │     + its own Wi-Fi
+│    ├─ licence check  src-tauri/src/license.rs  (offline)           │
+│    └─ updater        tauri-plugin-updater                          │
+└──────────────▲─────────────────────────────────────▲───────────────┘
+               │ licence key ⇄ signed token          │ latest.json + signed bundles
+┌──────────────┴────────────────┐    ┌───────────────┴───────────────┐
+│ Checkout Worker (Cloudflare)  │    │ offload-releases (public)     │
+│ website/api/checkout/         │    │ filled by GitHub Actions on   │
+└──────▲─────────────▲──────────┘    │ a v* tag (build.yml)          │
+       │ buy         │ webhooks      └───────────────────────────────┘
+  Website (Vercel)  Stripe / Razorpay
 ```
 
 | Part | Runs on | Talks to | Never |
