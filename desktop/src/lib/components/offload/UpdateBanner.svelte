@@ -26,7 +26,7 @@
   }
 </script>
 
-<div class="relative z-10 mx-auto mt-3 w-full max-w-3xl px-4" role="status">
+<div class="relative z-10 mx-auto w-full max-w-3xl px-5 pt-4" role="status">
   <div class="flex flex-wrap items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-sm">
     <Download class="size-4 shrink-0 text-rec" />
     <div class="min-w-0 flex-1 text-[13px]">

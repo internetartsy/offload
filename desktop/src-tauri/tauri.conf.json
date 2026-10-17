@@ -14,12 +14,16 @@
       {
         "label": "main",
         "title": "Offload",
-        "width": 1180,
-        "height": 800,
-        "minWidth": 420,
-        "minHeight": 560,
+        "width": 1040,
+        "height": 760,
+        "minWidth": 640,
+        "minHeight": 540,
         "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 18,
+          "y": 28
+        }
       }
     ],
     "security": {

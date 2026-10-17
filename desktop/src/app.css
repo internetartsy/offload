@@ -137,15 +137,32 @@
   * {
     @apply border-border;
   }
+  /* A Mac window, not a web page: the window itself never scrolls or
+     bounces; only content panes scroll (.pane). */
   html,
-  body {
+  body,
+  #app {
     height: 100%;
+    overflow: hidden;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    /* A desktop window, not a page: no rubber-band scroll or text selection on chrome. */
     overscroll-behavior: none;
     user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+  /* Native controls use the arrow, not the web's pointing hand. */
+  a,
+  button,
+  [role="button"],
+  [role="tab"],
+  label {
+    cursor: default;
+  }
+  img,
+  a {
+    -webkit-user-drag: none;
   }
   input,
   textarea,
@@ -156,6 +173,25 @@
 }
 
 /* The website's hero: record red fading to white behind the top of the window. */
+/* A scrolling content pane: scrolls inside the window, never bounces. */
+.pane {
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-gutter: stable;
+}
+
+/* Short windows: the welcome block gives its room to the content. */
+@media (max-height: 690px) {
+  .tall-only {
+    display: none !important;
+  }
+}
+@media (max-height: 590px) {
+  .roomy-only {
+    display: none !important;
+  }
+}
+
 .hero-sky {
   background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 52%, var(--sky-3) 84%, var(--background) 100%);
 }
