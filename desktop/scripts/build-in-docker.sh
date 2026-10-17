@@ -1,6 +1,8 @@
 #!/bin/sh
 # Build the Ubuntu and Windows installers on a Mac (or any machine with
-# Docker), in a throwaway Ubuntu 24.04 x86-64 container:
+# Docker), in a throwaway Ubuntu 22.04 x86-64 container (the oldest Ubuntu
+# the site supports: a Linux app built on an older system runs on newer ones,
+# not the other way round):
 #   Ubuntu   offload_amd64.deb + Offload.AppImage
 #   Windows  Offload-Setup.exe (NSIS; cross-compiled with cargo-xwin)
 # The repo is mounted read-only and copied inside, so the host's
@@ -21,7 +23,7 @@ REPO="$(cd .. && pwd)"
 docker run --rm --platform linux/amd64 \
   -v "$REPO":/src:ro -v "$OUT":/out -v offload-cargo:/root/.cargo/registry \
   -e WHAT="$WHAT" -e APPIMAGE_EXTRACT_AND_RUN=1 \
-  ubuntu:24.04 bash -euo pipefail -c '
+  ubuntu:22.04 bash -euo pipefail -c '
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y -qq curl ca-certificates build-essential pkg-config file rsync xz-utils \

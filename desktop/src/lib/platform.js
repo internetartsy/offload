@@ -9,9 +9,9 @@ export const platform = /Mac/i.test(ua) ? "mac" : /Windows/i.test(ua) ? "windows
 /** What the system's file browser is called, for "Show in …" buttons. */
 export const fileManager = { mac: "Finder", windows: "File Explorer", linux: "Files" }[platform];
 
-/** Where to allow Offload to use Bluetooth. */
-export const bluetoothSettings = {
-  mac: "System Settings → Privacy & Security → Bluetooth",
-  windows: "Settings → Privacy & security → Bluetooth",
-  linux: "Settings → Bluetooth",
+/** What to do when Bluetooth is blocked or off, in the system's own words. */
+export const bluetoothHint = {
+  mac: "Switch Offload on in System Settings → Privacy & Security → Bluetooth, then search again.",
+  windows: "Turn Bluetooth on in Settings → Bluetooth & devices, then search again.",
+  linux: "Turn Bluetooth on in Settings → Bluetooth (and install bluez if it's missing), then search again.",
 }[platform];

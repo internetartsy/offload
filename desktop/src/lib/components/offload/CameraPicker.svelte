@@ -1,5 +1,5 @@
 <script>
-  import { bluetoothSettings } from "$lib/platform.js";
+  import { bluetoothHint } from "$lib/platform.js";
   import Bluetooth from "@lucide/svelte/icons/bluetooth";
   import Camera from "@lucide/svelte/icons/camera";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -81,7 +81,7 @@
         <strong class="font-semibold">Offload needs Bluetooth.</strong>
         {permission === "restricted"
           ? "Bluetooth is blocked on this computer by a device policy."
-          : `Switch Offload on in ${bluetoothSettings}, then search again.`}
+          : bluetoothHint}
       </span>
       {#if permission === "denied"}<Button size="sm" variant="outline" onclick={openSettings}>Open Bluetooth settings</Button>{/if}
     </div>
