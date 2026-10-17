@@ -105,7 +105,7 @@
 </script>
 
 <ModeWatcher />
-<Toaster position="bottom-center" />
+<Toaster position="bottom-center" offset={48} />
 
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
 <div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
