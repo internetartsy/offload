@@ -1,8 +1,9 @@
 # Offload architecture
 
-How one copy works, from Bluetooth to a file in the save folder, and why it is
-built this way. The code is in `desktop/src-tauri/src/camera/`. Module and
-command details are in [`desktop/CLAUDE.md`](../desktop/CLAUDE.md).
+The whole system first (what runs where, who holds which data and keys),
+then how one copy works, from Bluetooth to a file in the save folder, and why
+it is built this way. Module and command details are in
+[`desktop/CLAUDE.md`](../desktop/CLAUDE.md).
 
 ## Goal
 
@@ -13,7 +14,117 @@ Paid plans can then send finished copies on to the person's own cloud
 (`desktop/src-tauri/src/cloud/`, skill `cloud-backup`); that step only reads
 the save folder.
 
-## The pipeline
+## System map
+
+```
+                         ┌──────────────────────── this computer ────────────────────────┐
+  Camera ──Bluetooth────▶│ Offload app (desktop/)                                        │
+  (DJI)  ──its Wi-Fi────▶│  Svelte screens ⇄ native.js ⇄ Tauri commands (lib.rs)         │
+                         │   ├─ camera engine   src-tauri/src/camera/   copy → save folder│──▶ Save folder
+                         │   ├─ cloud backup    src-tauri/src/cloud/    paid only ────────│──▶ Your cloud
+                         │   ├─ licence check   src-tauri/src/license.rs (offline)        │   (WebDAV, S3,
+                         │   └─ updater         tauri-plugin-updater                      │    folder/NAS)
+                         └───────────▲───────────────────▲───────────────────▲───────────┘
+                                     │ license key→token │ latest.json +     │
+                                     │                   │ signed bundles    │
+  Website (website/) ──buy──▶ Checkout Worker ──signed token──┘   offload-releases (public GitHub)
+   pricing, download       website/api/checkout/                 ▲
+                            ▲  ▲                                 │ v* tag: CI builds, signs, publishes
+                 Stripe / Razorpay webhooks                     GitHub Actions (.github/workflows/build.yml)
+```
+
+| Part | Runs on | Talks to | Never |
+| --- | --- | --- | --- |
+| **Camera engine** | the computer | the camera only (Bluetooth, its Wi-Fi) | changes anything on the camera; overwrites in the save folder |
+| **Cloud backup** | the computer | the person's own storage | moves or deletes local footage; runs without a paid licence |
+| **Licence check** | the computer | nothing (offline signature check) | needs an account or a sign-in to use a plan |
+| **Updater** | the computer | `offload-releases` | installs anything not signed with the updater key |
+| **Checkout Worker** | Cloudflare | Stripe, Razorpay, Resend | holds footage; gives secrets to the website or the app |
+| **Website** | Vercel | the two Workers | sees card details (the providers' pages take payment) |
+
+### Data: where each thing lives
+
+| Data | Where | Written by | Notes |
+| --- | --- | --- | --- |
+| Footage | the save folder | camera engine | the person's data: never overwritten or deleted |
+| Copy ledger | `<save folder>/.osmorelay-copied.json` | camera engine | what was copied, with SHA-256 when verified |
+| Settings | `<data>/settings.json` | app | save folder, recent folders, layout |
+| Pairing identity | `<data>/pairing-identity` | app | the camera remembers its ✓ under it |
+| Licence | `<data>/license.json` (`{token}`) | app (Activate) | verified offline; cached in memory until it changes or ends |
+| Cloud destinations | `<data>/cloud-destinations.json` | app | no secrets in it |
+| Cloud passwords / keys | OS keychain (`app.offload.desktop.cloud`) | app | never in files, logs or snapshots |
+| Cloud ledger | `<data>/cloud-ledger.json` | cloud backup | uploads by content SHA-256 per destination; cached in memory |
+| Upload queue | `<data>/cloud-queue.json` | cloud backup | lets an interrupted upload resume |
+| Connection log | `<data>/logs/last-connection.log` | camera engine | Wi-Fi password withheld |
+| Orders, licences, events | Worker KV `CHECKOUT` | checkout Worker | amount fixed server side per order |
+
+`<data>` is `~/Library/Application Support/app.offload.desktop` on macOS.
+
+### Keys: what proves what
+
+| Key | Private half | Public half | Proves |
+| --- | --- | --- | --- |
+| Licence signing (Ed25519) | Worker secret `LICENSE_SIGNING_KEY`; maintainer copy `~/.offload/license-signing.key` | `license::PUBLIC_KEY` in the app | a licence token was issued by Offload's checkout |
+| Updater signing (minisign) | CI secret `TAURI_SIGNING_PRIVATE_KEY`; maintainer copy `~/.tauri/offload-updater.key` | `plugins.updater.pubkey` in `tauri.conf.json` | an update bundle is Offload's |
+| Apple Developer ID / Authenticode | CI secrets | — | the installer is from Offload (Gatekeeper, SmartScreen) |
+| Stripe / Razorpay webhook secrets | Worker secrets | — | a "paid" message came from the provider |
+
+Losing a private key: licences can't be issued (licence key) or installed
+copies can never update again (updater key). Leaking one: someone else can
+issue licences or ship "updates". Neither key belongs in the repo.
+
+## Paid plan: from payment to unlocked feature
+
+```
+ website pricing ─POST /checkout─▶ Worker: price from plans.js, order stored (amount, currency, email)
+       │                              └─▶ Stripe Checkout page  /  Razorpay order
+       ▼
+ buyer pays ─▶ provider ─signed webhook─▶ Worker: verify signature on the raw body
+                                          → match the stored order (same amount and currency)
+                                          → grant or extend the licence once (stacks from its end date)
+                                          → email the licence key
+ app: Activate (key) ─POST /licence─▶ Worker ─▶ signed token ─▶ app verifies offline, saves {token}
+```
+
+- **Verify once, cache in memory.** `license::current` checks the signature
+  and end date, then serves the answer from memory until `license.json`
+  changes or the plan ends.
+- **Paid accounts only for cloud, checked in the engine.** Adding, editing,
+  testing destinations and uploading all call `require_cloud_plan`; the free
+  plan gets no cloud options. Removing a destination (and its saved password)
+  is always allowed.
+- **Ending mid-upload.** A running batch finishes; new ones are refused.
+- **Development builds** skip the licence check so the feature can be built
+  and tested; release builds never do.
+
+## Cloud backup: saved once only
+
+```
+ finished copy ─▶ choose (whole session / categories / slow motion / files)
+   ─▶ for each file: fingerprint (copy's SHA-256, else hashed once and cached)
+        ├─ ledger says this destination has this content ─▶ skipped (no network)
+        ├─ cloud already has the same size at that path  ─▶ skipped, recorded
+        └─ upload in 8 MiB chunks ─▶ cloud reports same size back ─▶ done, recorded
+```
+
+One upload path (`target.rs`, on opendal) serves every destination: WebDAV
+(Nextcloud, a NAS, your own server), S3-compatible (AWS, R2, MinIO) and a
+folder. The batch runs on its own thread and saves its queue after every
+change; stopping aborts the partial upload so nothing half-sent looks
+complete. Rules and file map: skill `cloud-backup`.
+
+## Updates
+
+Installed copies read `latest.json` from the public `offload-releases` repo
+at launch, every 6 hours and from "Check for updates". A newer version
+downloads, its signature is checked against the updater public key, it
+replaces the app in place and restarts, waiting while a copy runs. Settings,
+pairing, licence and cloud data live outside the app, so they carry over. On
+this Mac, `npm run update:local` does the same from a local build. Never
+delete a copy of `Offload.app`: AppCleaner's SmartDelete then empties
+`<data>` (root `CLAUDE.md` rule 5).
+
+## The pipeline (one copy)
 
 ```
  Svelte UI ──commands/polling──▶ Tauri (lib.rs) ──▶ Offload job (job.rs)
@@ -145,6 +256,8 @@ server to the loopback address.
 
 ## Tests
 
+The app (Rust, `cd desktop/src-tauri && cargo test`):
+
 - **Protocol state machine:** `pairing.rs` unit tests, no radio.
 - **File-list decoding:** golden tests against captured camera data in
   `fixtures/osmosis/`.
@@ -152,5 +265,17 @@ server to the loopback address.
   datalink + HTTP on localhost). Covers resume, skip, sort, disk guard, pause,
   stop, choose and a slow handshake.
 
-Tests never touch the real Bluetooth radio, Wi-Fi, save folders or folder
-pickers.
+- **Cloud backup:** destinations, the upload path against memory and a
+  temp folder, the queue (verify, skip, resume, cancel), the ledger (saved
+  once only, renamed content, other destinations, restart), and
+  `tests/cloud.rs` end to end: simulated camera → copy → upload.
+- **Licences:** tokens signed by the checkout Worker's own code
+  (`fixtures/license/tokens.json`) verify; expired, tampered and foreign-key
+  tokens are refused; the memory cache follows the file and the end date.
+
+The Workers (Node, no network): `node --test website/api/download-link.test.mjs
+website/api/checkout/checkout.test.mjs` with fake providers and real
+signatures (forged, stale, wrong-amount and repeated webhooks).
+
+Tests never touch the real Bluetooth radio, Wi-Fi, save folders, folder
+pickers, keychain, clouds or payment providers.
