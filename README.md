@@ -1,6 +1,6 @@
 # Offload
 
-Gets DJI Osmo footage onto your computer over Wi-Fi. No cloud, no cables, no phone.
+Gets DJI Osmo footage onto your computer over Wi-Fi. No cables, no phone, and copying never goes through the cloud (paid plans can add cloud backup afterwards).
 
 **Offload 2.0** is a native app (Tauri + Rust, with a Svelte interface) for
 macOS, Windows and Ubuntu. It pairs with the camera over Bluetooth, joins the

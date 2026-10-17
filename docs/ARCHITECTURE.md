@@ -7,8 +7,11 @@ command details are in [`desktop/CLAUDE.md`](../desktop/CLAUDE.md).
 ## Goal
 
 Copy footage from a DJI Osmo camera to a Mac, Windows or Ubuntu computer with
-no cable, no phone and no cloud, and never change anything on the camera or
-overwrite anything in the save folder.
+no cable and no phone, without the copy ever going through the cloud, and
+never change anything on the camera or overwrite anything in the save folder.
+Paid plans can then send finished copies on to the person's own cloud
+(`desktop/src-tauri/src/cloud/`, skill `cloud-backup`); that step only reads
+the save folder.
 
 ## The pipeline
 
