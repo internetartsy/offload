@@ -38,6 +38,16 @@
   let form = $state({ name: "", endpoint: "", username: "", root: "Offload", region: "auto", bucket: "", access_key_id: "", path: "" });
   let secret = $state("");
 
+  // Paid plan
+  let licenseCode = $state("");
+  async function activate() {
+    const r = await act(() => api.licenseActivate(licenseCode));
+    if (r?.active) {
+      licenseCode = "";
+      toast.success(`Cloud backup is on until ${r.expires_at.slice(0, 10)}.`);
+    }
+  }
+
   const copied = $derived(job.files.filter((f) => f.status === "done" && f.local));
   const categories = $derived(
     [...new Set(copied.map((f) => f.category))].map((c) => ({ name: c, count: copied.filter((f) => f.category === c).length })),
@@ -141,6 +151,7 @@
         Cloud backup
         {#if cloud && !cloud.plan.cloud_backup}<Badge variant="muted"><Lock class="mr-1 size-3" />Paid plans</Badge>{/if}
       </h3>
+      {#if cloud?.license?.active}<p class="mt-0.5 text-[12px] font-medium text-ok">Paid until {cloud.license.expires_at.slice(0, 10)}</p>{/if}
       <p class="mt-0.5 text-[13px] text-muted-foreground">
         Send finished copies on to your own cloud: Nextcloud or any WebDAV server, S3-compatible storage, or a NAS folder.
       </p>
@@ -151,9 +162,14 @@
   </div>
 
   {#if cloud && !cloud.plan.cloud_backup}
-    <p class="mt-4 rounded-lg bg-background p-3 text-[13px]">
-      {cloud.plan.reason} Your files are copied to this computer as usual on every plan.
-    </p>
+    <div class="mt-4 grid gap-3 rounded-lg bg-background p-3">
+      <p class="text-[13px]">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
+      <form class="flex flex-wrap gap-2" onsubmit={(e) => { e.preventDefault(); if (licenseCode.trim()) activate(); }}>
+        <label class="sr-only" for="license-code">License key</label>
+        <input id="license-code" class="cloud-input min-w-0 flex-1 font-mono" bind:value={licenseCode} placeholder="OFFL-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
+        <Button size="sm" type="submit" disabled={busy || !licenseCode.trim()}>Activate</Button>
+      </form>
+    </div>
   {:else if upload?.phase === "interrupted"}
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background p-3">
       <span class="text-[13px]">An upload to {upload.destination} stopped when Offload closed. {upload.totals.waiting} files left.</span>

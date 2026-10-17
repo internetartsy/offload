@@ -26,9 +26,12 @@ the person's own cloud. The copy on their computer stays the source of truth.
    test fixture. Snapshots expose only `has_secret`.
 5. **Paid only, checked in the engine.** `cloud_start` and
    `cloud_resume_interrupted` call `require_cloud_plan`; the UI's lock is a
-   courtesy, not the check. `cloud::plan` lets debug builds through and reads
-   `<data>/license.json` in release: a placeholder until signed licences
-   (step 3). Don't widen it.
+   courtesy, not the check. `cloud::plan` lets debug builds through; release
+   builds need a license token in `<data>/license.json`, Ed25519-signed by the
+   checkout Worker and checked offline against `license::PUBLIC_KEY`
+   (`src-tauri/src/license.rs`). Don't widen it.
+   A license that ends mid-upload lets the running batch finish; new uploads
+   are refused (the check runs when a batch starts or resumes).
 6. **Background and resumable.** One batch at a time, on its own thread,
    saved to `<data>/cloud-queue.json` after every change. A file interrupted
    mid-upload restarts from zero (aborted, never left looking complete).

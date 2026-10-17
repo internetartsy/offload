@@ -69,25 +69,24 @@ pub fn remote_path(save_folder: Option<&Path>, local: &Path) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
     pub cloud_backup: bool,
-    pub reason: &'static str,
+    pub reason: String,
 }
 
-/// Cloud backup is for paid plans. Development builds always have it, so the
-/// feature can be built and tested. Release builds read `<data>/license.json`
-/// for now: a placeholder until step 3 replaces it with a signed licence
-/// checked against the payment service.
+/// Cloud backup is for paid plans: a license token signed by the checkout
+/// Worker, checked offline (`crate::license`). Development builds always have
+/// it, so the feature can be built and tested without a purchase.
 pub fn plan(data_dir: &Path) -> Plan {
     if cfg!(debug_assertions) {
-        return Plan { cloud_backup: true, reason: "development build" };
+        return Plan { cloud_backup: true, reason: "development build".into() };
     }
-    let paid = std::fs::read(data_dir.join("license.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .is_some_and(|v| v["plan"] == "paid");
-    if paid {
-        Plan { cloud_backup: true, reason: "paid plan" }
-    } else {
-        Plan { cloud_backup: false, reason: "Cloud backup is part of the paid plans." }
+    plan_from(crate::license::current(data_dir, crate::license::PUBLIC_KEY, crate::license::now()))
+}
+
+/// The plan a license check result gives.
+pub fn plan_from(license: Result<crate::license::License, crate::license::LicenseError>) -> Plan {
+    match license {
+        Ok(l) => Plan { cloud_backup: true, reason: format!("Paid until {}", &l.expires_at[..10.min(l.expires_at.len())]) },
+        Err(e) => Plan { cloud_backup: false, reason: e.message() },
     }
 }
 
@@ -144,6 +143,15 @@ mod tests {
         let pick = root.join("2026-10-12/1080p/C_1080.MP4").to_string_lossy().into_owned();
         let sel = Selection { files: vec![pick], categories: vec!["4K".into()], ..Default::default() };
         assert_eq!(names(&choose(&snap, &sel)), vec!["C_1080.MP4"]);
+    }
+
+    #[test]
+    fn only_a_running_license_unlocks_cloud_backup() {
+        use crate::license::{License, LicenseError};
+        let l = License { key: "OFFL-A".into(), email: "a@b.co".into(), plan: "1y".into(), expires_at: "2027-10-17T00:00:00.000Z".into(), issued_at: String::new() };
+        assert_eq!(plan_from(Ok(l)), Plan { cloud_backup: true, reason: "Paid until 2027-10-17".into() });
+        assert!(!plan_from(Err(LicenseError::Missing)).cloud_backup);
+        assert!(plan_from(Err(LicenseError::Expired("2026-01-17".into()))).reason.contains("ended on 2026-01-17"));
     }
 
     #[test]

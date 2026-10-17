@@ -68,7 +68,13 @@ pick what to send (whole session, quality categories, slow motion only, or
 single files), and it uploads in the background with progress, pause and
 resume. Engine: `src-tauri/src/cloud/` on opendal; secrets in the OS keychain;
 queue in `<data>/cloud-queue.json`. Rules and map: skill `cloud-backup`.
-Next steps: Google Drive (OAuth), the paid-plan licence, share links.
+Paid plans: `src-tauri/src/license.rs` checks the checkout Worker's signed
+token offline (public key `PUBLIC_KEY`; the private half is the Worker secret,
+kept on the maintainer's Mac in `~/.offload/license-signing.key`). The cloud
+panel's Activate field takes a license key (`license_activate`, needs
+`LICENSE_ENDPOINT`) or a pasted token. Fixture tokens signed by the Worker's
+own code: `fixtures/license/tokens.json`.
+Next steps: Google Drive (OAuth), share links.
 
 ## In-app updates
 

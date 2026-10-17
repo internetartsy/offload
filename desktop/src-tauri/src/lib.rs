@@ -5,6 +5,7 @@
 
 pub mod camera;
 pub mod cloud;
+pub mod license;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -196,6 +197,37 @@ fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
     Ok(st.places.view())
 }
 
+// ---- paid plan (license) ----------------------------------------------------
+
+fn license_view(data_dir: &std::path::Path) -> Value {
+    match license::current(data_dir, license::PUBLIC_KEY, license::now()) {
+        Ok(l) => json!({"active": true, "plan": l.plan, "email": l.email, "expires_at": l.expires_at}),
+        Err(e) => json!({"active": false, "message": e.message()}),
+    }
+}
+
+#[tauri::command]
+fn license_state(state: Shared) -> Value {
+    license_view(&state.lock().unwrap().data_dir)
+}
+
+/// Turn on a paid plan: a license key (`OFFL-…`, swapped for a token at the
+/// checkout Worker) or a token pasted as is. Saved only once it checks out.
+#[tauri::command]
+async fn license_activate(state: Shared<'_>, code: String) -> Result<Value, String> {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    let code = code.trim().to_string();
+    let token = if code.contains('.') {
+        code
+    } else {
+        let endpoint = license::LICENSE_ENDPOINT.ok_or("License keys can't be checked yet. Paste the license token from your email instead.")?;
+        license::fetch_token(endpoint, &code).await?
+    };
+    license::verify(&token, license::PUBLIC_KEY, license::now()).map_err(|e| e.message())?;
+    license::save(&data_dir, &token)?;
+    Ok(license_view(&data_dir))
+}
+
 // ---- cloud backup (paid plans) ---------------------------------------------
 
 fn cloud_queue_file(data_dir: &std::path::Path) -> PathBuf {
@@ -204,7 +236,7 @@ fn cloud_queue_file(data_dir: &std::path::Path) -> PathBuf {
 
 fn require_cloud_plan(data_dir: &std::path::Path) -> Result<(), String> {
     let plan = cloud::plan(data_dir);
-    if plan.cloud_backup { Ok(()) } else { Err(plan.reason.into()) }
+    if plan.cloud_backup { Ok(()) } else { Err(plan.reason) }
 }
 
 /// Everything the cloud panel shows: the plan, saved destinations (never
@@ -239,6 +271,7 @@ fn cloud_state(state: Shared) -> Value {
     let offerable = st.job.as_ref().filter(|j| j.finished()).map(|j| cloud::choose(&j.snapshot(), &cloud::Selection::default()).len()).unwrap_or(0);
     json!({
         "plan": {"cloud_backup": plan.cloud_backup, "reason": plan.reason},
+        "license": license_view(&st.data_dir),
         "destinations": destinations,
         "upload": upload,
         "offerable": offerable,
@@ -395,7 +428,9 @@ pub fn run() {
             cloud_resume_interrupted,
             cloud_pause,
             cloud_resume,
-            cloud_cancel
+            cloud_cancel,
+            license_state,
+            license_activate
         ])
         .run(tauri::generate_context!())
         .expect("error while running Offload");
