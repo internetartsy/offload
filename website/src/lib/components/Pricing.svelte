@@ -38,7 +38,7 @@
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5H7Z"/><path d="m9.5 13.5 2 2 3.5-4"/></svg>
       </span>
       <div>
-        <h3>{pricing.cloud.title} <span class="soon">Soon</span></h3>
+        <h3>{pricing.cloud.title}</h3>
         <p>{pricing.cloud.text}</p>
       </div>
     </aside>

@@ -91,7 +91,7 @@ export const features = [
   { title: "Never copies twice", text: "A small record in the folder remembers what came over. Move the folder and it still knows.", art: "check" },
   { title: "Pause, stop, resume", text: "Pause the whole copy or stop one clip, and carry on from the last byte. Wi-Fi drops mid-clip? It resumes by itself.", art: "resume" },
   { title: "Stops before the disk fills", text: "Offload checks the free space before each file and stops cleanly, keeping everything copied so far.", art: "disk" },
-  { title: "Show in Finder", text: "Jump to the folder or straight to one clip from the finished screen.", art: "reveal" },
+  { title: "Show the files", text: "Jump to the folder or straight to one clip in Finder, File Explorer or Files from the finished screen.", art: "reveal" },
 ];
 
 export const platforms = {
@@ -212,9 +212,10 @@ export const tree = [
   { depth: 2, name: "DJI_20260903165023_0012_D.JPG", file: true },
 ];
 
-// One app, every feature on every plan; the plans differ only in length.
 // Copying is the same on every plan; paid plans add cloud backup once a
-// transfer is done (not built yet, so it is marked soon).
+// transfer is done (NAS, Nextcloud/WebDAV, S3-compatible today; Google Drive
+// next, so it is marked soon). Checkout isn't live yet: the buttons go to
+// Download and the note says when plans go on sale.
 export const pricing = {
   plans: [
     {
@@ -223,16 +224,16 @@ export const pricing = {
     },
     {
       name: "3 months", price: "$9", period: "for 3 months", per: "$3 a month", cta: "Choose 3 months",
-      extras: [{ text: "Cloud backup when the copy is done", soon: true }],
+      extras: [{ text: "Cloud backup to your NAS, Nextcloud or S3" }, { text: "Google Drive", soon: true }],
     },
     {
       name: "1 year", price: "$29", period: "for 12 months", per: "$2.42 a month, the lowest rate", cta: "Choose 1 year", best: true,
-      extras: [{ text: "Cloud backup when the copy is done", soon: true }],
+      extras: [{ text: "Cloud backup to your NAS, Nextcloud or S3" }, { text: "Google Drive", soon: true }],
     },
   ],
   cloud: {
     title: "Cloud backup, once the transfer is done",
-    text: "On a paid plan, switch on cloud backup and Offload sends each finished copy on to your cloud, after it is safely on your computer. Copying itself never waits on the internet.",
+    text: "On a paid plan, Offload sends each finished copy on to your own storage: a NAS or any folder, Nextcloud or another WebDAV server, or S3, R2 and MinIO. It goes only after the clip is safely on your computer, each clip is saved once even if you rename it, and copying itself never waits on the internet.",
   },
   includesTitle: "In every plan",
   includes: [
@@ -241,7 +242,7 @@ export const pricing = {
     "Sorted by resolution, slow motion kept apart",
     "Mac, Windows and Ubuntu",
   ],
-  note: "Prices in US dollars. Files you copy are yours to keep whatever your plan.",
+  note: "Prices in US dollars. Paid plans go on sale with the next release. Files you copy are yours to keep whatever your plan.",
 };
 
 export const cameras = {
@@ -277,7 +278,7 @@ export const finalCta = {
 };
 
 export const faq = [
-  { q: "Does anything go to the cloud?", a: "Not unless you ask. Copying runs between the camera and your computer over Wi-Fi. On a paid plan you can switch on cloud backup (coming soon), which uploads each clip only after it is safely on your computer." },
+  { q: "Does anything go to the cloud?", a: "Not unless you ask. Copying runs between the camera and your computer over Wi-Fi. On a paid plan you can switch on cloud backup to your own storage (a NAS, Nextcloud or S3), which uploads each clip only after it is safely on your computer." },
   { q: "Can it delete clips on my camera?", a: "No. Offload only reads from the camera. Clean up the card on the camera itself." },
   { q: "Why does my Mac lose internet while copying?", a: "It's connected to the camera's Wi-Fi, which has no internet. Your usual network comes back when the camera's Wi-Fi turns off." },
   { q: "Does it know which clips are D-Log?", a: "Not yet. The camera's file list doesn't say which colour profile a clip used, so Offload sorts by resolution, frame rate and orientation." },
