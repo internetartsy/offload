@@ -9,7 +9,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Tauri 2 + Svelte 5 + Tailwind + shadcn-svelte, Offload red tokens and Geist | done |
-| 2 | Screens as components with a stand-in camera (picker, save dialog, file chooser, transfer, settings, phone beta), storage summary, pause/resume | done |
+| 2 | Screens as components with a stand-in camera (picker, save dialog, file chooser, transfer, settings), storage summary, pause/resume; the Settings menu and phone beta were later removed | done |
 | 3 | Protocol in Rust (DUML, manifest, models, pairing state machine): golden tests pass, and every decoded field matches Python on all 5 captures | done |
 | 4 | Rust engine: btleplug pairing, Wi-Fi join, UDP datalink, resumable HTTP, the transfer job (choose, stop/resume, pause), save folders, Bluetooth permission states; screens wired to it; no stand-in data in the app | done (live camera test pending) |
 
