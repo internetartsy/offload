@@ -39,8 +39,10 @@ const TARGET_SESSION: u16 = 0xF002; // App -> session endpoint (type 0x10, id 7)
 const TARGET_1C: u16 = 0x1C02; // App -> type 0x1C, id 0
 /// A Pocket 4 Pro can take several seconds to bring its AP up after `0x48`.
 const AP_SWITCH_RECHECK: f64 = 3.0;
-/// Stop hammering `0x48` if the mode never becomes `00 00`.
-const MAX_AP_SWITCH: u8 = 5;
+/// Stop hammering `0x48` if the mode never becomes `00 00`. Sized to cover the
+/// driver's `NO_WIFI_DETAILS_AFTER` window, so the retries are still going when
+/// it gives up and reports the failure instead of polling a camera that is down.
+const MAX_AP_SWITCH: u8 = 12;
 /// The identity moblin/dji-remote and Osmosis send to cameras. Shared by
 /// every app built on that code, so they all contend for one remembered
 /// approval slot on the camera; Offload sends its own per-install identity
@@ -148,13 +150,28 @@ pub struct PairingProtocol {
     /// Reply to `0x07/0x39`, raw, for the log.
     pub wifi_mode: Option<Vec<u8>>,
     /// How many times we have sent `0x07/0x48` this session.
-    ap_switch_attempts: u8,
+    pub ap_switch_attempts: u8,
     outbox: Vec<Outgoing>,
     events: Vec<Event>,
 }
 
 fn access_point_up(mode: &[u8]) -> bool {
     mode.len() >= 2 && mode[0] == 0x00 && mode[1] == 0x00
+}
+
+/// The camera's Wi-Fi mode in words, for the log and the error a person reads.
+/// `00 00` is its own access point (what we need); `00 01` is a station on
+/// another network and `00 06` / `00 ff` mean the access point is down, which
+/// is why the SSID and password getters stay silent.
+pub fn wifi_mode_label(mode: &[u8]) -> String {
+    match mode {
+        [0x00, 0x00] => "its own access point".to_string(),
+        [0x00, 0x01] => "joined to another network".to_string(),
+        [0x00, 0x06] => "access point down (00 06)".to_string(),
+        [0x00, 0xff] => "access point down (00 ff)".to_string(),
+        [] => "empty".to_string(),
+        _ => format!("unknown ({})", duml::hex(mode)),
+    }
 }
 
 impl PairingProtocol {
@@ -276,10 +293,6 @@ impl PairingProtocol {
     }
 
     fn bring_up_access_point(&mut self) {
-        if self.ap_switch_attempts >= MAX_AP_SWITCH {
-            self.request_credentials_again_after(0.0);
-            return;
-        }
         self.ap_switch_attempts += 1;
         self.send(wifi_to_access_point(), 0.0);
         self.send(wifi_mode_query(), AP_SWITCH_RECHECK);
@@ -463,6 +476,37 @@ mod tests {
         proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x02]));
         assert_eq!(proto.awaiting_unknown_status(), None);
         assert_eq!(proto.take_events(), vec![Event::Approve]);
+    }
+
+    #[test]
+    fn a_camera_whose_access_point_never_comes_up_keeps_being_switched() {
+        // Live Pocket 4 Pro after a previous card read: 00 ff over and over. The
+        // getters it would answer with stay silent while the AP is down, so the
+        // retries have to keep going for the driver's whole give-up window.
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
+        proto.take_outgoing();
+        for expected in 1..=MAX_AP_SWITCH {
+            proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0xff]));
+            let out = cmds(&proto.take_outgoing());
+            assert_eq!(out, vec![(0x07, 0x48), (0x07, 0x39)], "switch {expected}");
+            assert_eq!(proto.ap_switch_attempts, expected);
+            assert_eq!(proto.ssid, None, "no SSID while the access point is down");
+            assert_eq!(proto.password, None);
+        }
+        // Eventually it answers and the getters are asked for.
+        proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x00]));
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)]);
+    }
+
+    #[test]
+    fn wifi_modes_are_named_for_the_log_and_the_error() {
+        assert_eq!(wifi_mode_label(&[0x00, 0x00]), "its own access point");
+        assert_eq!(wifi_mode_label(&[0x00, 0x01]), "joined to another network");
+        assert_eq!(wifi_mode_label(&[0x00, 0x06]), "access point down (00 06)");
+        assert_eq!(wifi_mode_label(&[0x00, 0xff]), "access point down (00 ff)");
+        assert_eq!(wifi_mode_label(&[]), "empty");
+        assert_eq!(wifi_mode_label(&[0x00, 0x42]), "unknown (0042)");
     }
 
     #[test]
