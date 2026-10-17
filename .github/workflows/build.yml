@@ -273,6 +273,18 @@ jobs:
         working-directory: website
         run: npm audit --audit-level=moderate
 
+  # The website's Workers (download email, paid-plan checkout) against fakes;
+  # no network, no real keys.
+  website-api-tests:
+    name: website api tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - run: node --test website/api/download-link.test.mjs website/api/checkout/checkout.test.mjs
+
   phone-receiver-tests:
     name: phone receiver tests
     runs-on: ubuntu-24.04
