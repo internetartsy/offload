@@ -1,4 +1,5 @@
 <script>
+  import { fileManager } from "$lib/platform.js";
   import Folder from "@lucide/svelte/icons/folder";
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -7,7 +8,7 @@
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { api } from "$lib/native.js";
 
-  /** Where footage is saved: the folder, Show in Finder, and a switcher of recent folders. */
+  /** Where footage is saved: the folder, Show in Finder / File Explorer / Files, and a switcher of recent folders. */
   let { disabled = false } = $props();
   let places = $state(null);
   let open = $state(false);
@@ -38,7 +39,7 @@
       <div class="text-[12px] text-muted-foreground">Save to</div>
       <div class="truncate font-mono text-[13px]" title={places.destination}>{places.display}</div>
     </div>
-    <Button variant="ghost" size="sm" onclick={() => run(() => api.reveal())} disabled={busy}>Show in Finder</Button>
+    <Button variant="ghost" size="sm" onclick={() => run(() => api.reveal())} disabled={busy}>Show in {fileManager}</Button>
     <Popover.Root bind:open>
       <Popover.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} disabled={disabled || busy}>
         Change… <ChevronDown class={["transition-transform", open && "rotate-180"]} />

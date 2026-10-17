@@ -1,4 +1,5 @@
 <script>
+  import { fileManager } from "$lib/platform.js";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Camera from "@lucide/svelte/icons/camera";
   import Folder from "@lucide/svelte/icons/folder";
@@ -163,7 +164,7 @@
         <Folder class="size-4 shrink-0 text-muted-foreground" />
         <code class="min-w-0 flex-1 truncate font-mono text-[12.5px]" title={job.destination}>{job.destination}</code>
         <Button variant="outline" size="sm" onclick={() => api.reveal(job.destination).catch((e) => toast.error(e.message))}>
-          Show in Finder
+          Show in {fileManager}
         </Button>
       </div>
     {/if}

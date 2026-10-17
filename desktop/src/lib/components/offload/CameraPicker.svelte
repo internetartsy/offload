@@ -1,4 +1,5 @@
 <script>
+  import { bluetoothSettings } from "$lib/platform.js";
   import Bluetooth from "@lucide/svelte/icons/bluetooth";
   import Camera from "@lucide/svelte/icons/camera";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -37,7 +38,7 @@
       error = e.message;
     } finally {
       scanning = false;
-      onScanned(); // the first search is when macOS asks; pick up the answer
+      onScanned(); // the first search is when the system asks; pick up the answer
     }
   }
 
@@ -80,7 +81,7 @@
         <strong class="font-semibold">Offload needs Bluetooth.</strong>
         {permission === "restricted"
           ? "Bluetooth is blocked on this computer by a device policy."
-          : "Switch Offload on in System Settings → Privacy & Security → Bluetooth, then search again."}
+          : `Switch Offload on in ${bluetoothSettings}, then search again.`}
       </span>
       {#if permission === "denied"}<Button size="sm" variant="outline" onclick={openSettings}>Open Bluetooth settings</Button>{/if}
     </div>

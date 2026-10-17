@@ -38,3 +38,6 @@ phone/ios/OsmoRelayApp/OsmoRelay.xcodeproj/
 
 # Website (Svelte)
 website/node_modules/
+
+# Local cross-builds (desktop/scripts/build-in-docker.sh)
+desktop/dist-installers/
