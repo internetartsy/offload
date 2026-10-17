@@ -88,11 +88,13 @@
 <ModeWatcher />
 <Toaster position="bottom-center" />
 
-<div class="relative flex min-h-full flex-col">
-  <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px]" aria-hidden="true"></div>
+<!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
+<div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
+  <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
   <AppHeader {busy} />
 
-  <main class="relative mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12">
+  <main class="pane relative min-h-0">
+    <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8">
     {#if showOffload}
       <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
     {:else}
@@ -104,13 +106,15 @@
       {/if}
       <CameraPicker {capabilities} onConnect={(cam) => (asking = cam)} onScanned={refreshCapabilities} {busy} />
     {/if}
+    </div>
   </main>
 
   {#if asking}
     <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => (asking = null)} />
   {/if}
 
-  <footer class="relative mx-auto w-full max-w-3xl px-4 pb-6 text-[12px] text-muted-foreground">
-    Files are only read from the camera, never changed or deleted. · Offload {version || "…"}
+  <footer class="relative flex items-center gap-2 border-t bg-background/85 px-4 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" data-tauri-drag-region>
+    <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>Files are only read from the camera, never changed or deleted.</span>
+    <span class="shrink-0 tabular-nums">Offload {version || "…"}</span>
   </footer>
 </div>
