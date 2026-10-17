@@ -8,6 +8,7 @@ use std::time::Duration;
 use offload_lib::camera::job::{Offload, SortMode};
 use offload_lib::camera::models::model_by_id;
 use offload_lib::cloud::config::{Destination, Kind};
+use offload_lib::cloud::ledger::Ledger;
 use offload_lib::cloud::queue::{Batch, Uploader};
 use offload_lib::cloud::{choose, target, Selection};
 #[path = "support/simulator.rs"]
@@ -42,13 +43,14 @@ fn folder(path: &Path) -> Destination {
 fn a_finished_copy_goes_on_to_the_cloud_verified() {
     let save = temp("save");
     let cloud = temp("cloud");
+    let data = temp("data");
     let snap = finished_copy(&save);
     let copied = snap["totals"]["copied"].as_u64().unwrap() as usize;
 
     let items = choose(&snap, &Selection::default());
     assert_eq!(items.len(), copied);
     let dest = folder(&cloud);
-    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), Box::new(target::open(&dest, None).unwrap()), save.join(".cloud-queue.json"));
+    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), Box::new(target::open(&dest, None).unwrap()), save.join(".cloud-queue.json"), Some(Ledger::open(&data)));
     up.join();
 
     let result = up.snapshot();
@@ -62,7 +64,7 @@ fn a_finished_copy_goes_on_to_the_cloud_verified() {
     }
 
     // Sending the session again finds everything already there.
-    let again = Uploader::start(Batch::new(&dest.id, &dest.label(), choose(&snap, &Selection::default())), Box::new(target::open(&dest, None).unwrap()), save.join(".cloud-queue.json"));
+    let again = Uploader::start(Batch::new(&dest.id, &dest.label(), choose(&snap, &Selection::default())), Box::new(target::open(&dest, None).unwrap()), save.join(".cloud-queue.json"), Some(Ledger::open(&data)));
     again.join();
     assert_eq!(again.snapshot()["totals"]["skipped"].as_u64().unwrap() as usize, copied);
 }

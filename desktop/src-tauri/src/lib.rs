@@ -246,7 +246,8 @@ fn require_cloud_plan(data_dir: &std::path::Path) -> Result<(), String> {
 fn cloud_state(state: Shared) -> Value {
     let st = state.lock().unwrap();
     let plan = cloud::plan(&st.data_dir);
-    let destinations: Vec<Value> = Destinations::new(&st.data_dir)
+    // Paid accounts only: on the free plan the panel gets no cloud options at all.
+    let destinations: Vec<Value> = if !plan.cloud_backup { Vec::new() } else { Destinations::new(&st.data_dir)
         .list()
         .into_iter()
         .map(|d| {
@@ -256,7 +257,7 @@ fn cloud_state(state: Shared) -> Value {
             v["has_secret"] = json!(has_secret);
             v
         })
-        .collect();
+        .collect() };
     let upload = match &st.upload {
         Some(up) => up.snapshot(),
         None => match Batch::load_unfinished(&cloud_queue_file(&st.data_dir)) {
@@ -283,6 +284,7 @@ fn cloud_state(state: Shared) -> Value {
 #[tauri::command]
 fn cloud_save_destination(state: Shared, mut destination: Destination, secret: Option<String>) -> Result<Value, String> {
     let st = state.lock().unwrap();
+    require_cloud_plan(&st.data_dir)?;
     if destination.id.is_empty() {
         destination.id = uuid::Uuid::new_v4().to_string();
     }
@@ -298,8 +300,10 @@ fn cloud_save_destination(state: Shared, mut destination: Destination, secret: O
 #[tauri::command]
 fn cloud_remove_destination(state: Shared, id: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
+    // Allowed on every plan, so a saved password can always be removed.
     Destinations::new(&st.data_dir).remove(&id)?;
     Keychain.delete(&id)?;
+    cloud::ledger::Ledger::open(&st.data_dir).forget(&id);
     Ok(json!({"removed": id}))
 }
 
@@ -315,6 +319,7 @@ fn open_destination(data_dir: &std::path::Path, id: &str) -> Result<(Destination
 #[tauri::command]
 async fn cloud_test_destination(state: Shared<'_>, id: String) -> Result<Value, String> {
     let data_dir = state.lock().unwrap().data_dir.clone();
+    require_cloud_plan(&data_dir)?;
     tauri::async_runtime::spawn_blocking(move || {
         let (dest, target) = open_destination(&data_dir, &id)?;
         target.check()?;
@@ -338,7 +343,8 @@ fn cloud_start(state: Shared, destination_id: String, selection: cloud::Selectio
         return Err("None of the copied files match that choice.".into());
     }
     let (dest, target) = open_destination(&st.data_dir, &destination_id)?;
-    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), Box::new(target), cloud_queue_file(&st.data_dir));
+    let ledger = cloud::ledger::Ledger::open(&st.data_dir);
+    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), Box::new(target), cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
     st.upload = Some(up);
     Ok(snap)
@@ -354,7 +360,8 @@ fn cloud_resume_interrupted(state: Shared) -> Result<Value, String> {
     }
     let batch = Batch::load_unfinished(&cloud_queue_file(&st.data_dir)).ok_or("There is no unfinished upload.")?;
     let (_, target) = open_destination(&st.data_dir, &batch.destination_id)?;
-    let up = Uploader::start(batch, Box::new(target), cloud_queue_file(&st.data_dir));
+    let ledger = cloud::ledger::Ledger::open(&st.data_dir);
+    let up = Uploader::start(batch, Box::new(target), cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
     st.upload = Some(up);
     Ok(snap)

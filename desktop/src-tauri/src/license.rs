@@ -109,16 +109,52 @@ pub fn saved_token(data_dir: &Path) -> Option<String> {
     v["token"].as_str().map(str::to_string)
 }
 
-/// The license this install holds right now.
+/// The license this install holds right now. Verified once and kept in
+/// memory; checked again only when `license.json` changes (size or time) or
+/// the plan reaches its end date.
 pub fn current(data_dir: &Path, public_key_b64: &str, now: i64) -> Result<License, LicenseError> {
-    let token = saved_token(data_dir).ok_or(LicenseError::Missing)?;
-    verify(&token, public_key_b64, now)
+    let path = file(data_dir);
+    let stamp = std::fs::metadata(&path).ok().map(|m| (m.len(), m.modified().ok()));
+    let cache_key = (path.clone(), public_key_b64.to_string());
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(hit) = cache.get(&cache_key).filter(|c| c.stamp == stamp && c.fresh_at(now)) {
+        return hit.result.clone();
+    }
+    let result = match saved_token(data_dir) {
+        Some(token) => verify(&token, public_key_b64, now),
+        None => Err(LicenseError::Missing),
+    };
+    cache.insert(cache_key, Cached { stamp, result: result.clone() });
+    result
 }
 
-/// Keep a token that has just been checked.
+type Stamp = Option<(u64, Option<std::time::SystemTime>)>;
+
+struct Cached {
+    stamp: Stamp,
+    result: Result<License, LicenseError>,
+}
+
+impl Cached {
+    /// A running license stops being good at its end date; everything else
+    /// only changes when the file does.
+    fn fresh_at(&self, now: i64) -> bool {
+        match &self.result {
+            Ok(l) => unix_seconds(&l.expires_at).is_some_and(|end| end > now),
+            Err(_) => true,
+        }
+    }
+}
+
+static CACHE: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<(PathBuf, String), Cached>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Keep a token that has just been checked (the next `current` re-reads it).
 pub fn save(data_dir: &Path, token: &str) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(&serde_json::json!({ "token": token.trim() })).map_err(|e| e.to_string())?;
-    crate::cloud::config::write_atomically(&file(data_dir), &bytes)
+    crate::cloud::config::write_atomically(&file(data_dir), &bytes)?;
+    CACHE.lock().unwrap_or_else(|e| e.into_inner()).retain(|(path, _), _| path != &file(data_dir));
+    Ok(())
 }
 
 /// Swap a license key (`OFFL-…`) for a token at the checkout Worker.
@@ -178,6 +214,26 @@ mod tests {
         assert_eq!(verify(f["valid"].as_str().unwrap(), PUBLIC_KEY, OCT_17_2026), Err(LicenseError::BadSignature));
         assert_eq!(verify("not-a-token", test_key, OCT_17_2026), Err(LicenseError::Malformed));
         assert!(LicenseError::Expired("2026-01-17".into()).message().contains("2026-01-17"));
+    }
+
+    #[test]
+    fn verified_once_then_served_from_memory_until_the_file_or_the_date_changes() {
+        let dir = std::env::temp_dir().join(format!("offload-license-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = fixture();
+        let key = f["test_public_key"].as_str().unwrap();
+        save(&dir, f["valid"].as_str().unwrap()).unwrap();
+        assert!(current(&dir, key, OCT_17_2026).is_ok());
+        // Served from memory: the cached result stands until the file changes.
+        let cache_key = (file(&dir), key.to_string());
+        assert!(CACHE.lock().unwrap().contains_key(&cache_key));
+        // Past the end date the cache is not trusted (2099 token: still fine in 2098).
+        assert!(current(&dir, key, unix_seconds("2098-12-31T00:00:00Z").unwrap()).is_ok());
+        assert_eq!(current(&dir, key, unix_seconds("2099-01-02T00:00:00Z").unwrap()), Err(LicenseError::Expired("2099-01-01".into())));
+        // A new token replaces the cached answer at once.
+        save(&dir, f["expired"].as_str().unwrap()).unwrap();
+        assert_eq!(current(&dir, key, OCT_17_2026), Err(LicenseError::Expired("2026-01-17".into())));
     }
 
     #[test]

@@ -6,6 +6,7 @@
 //! deleted, and only files whose copy finished are offered.
 
 pub mod config;
+pub mod ledger;
 pub mod queue;
 pub mod target;
 
@@ -36,6 +37,7 @@ pub struct Selection {
 pub fn choose(snapshot: &Value, selection: &Selection) -> Vec<Item> {
     let save_folder = snapshot["destination"].as_str().map(Path::new);
     let files = snapshot["files"].as_array().cloned().unwrap_or_default();
+    let digests = save_folder.map(copy_digests).unwrap_or_default();
     files
         .iter()
         .filter(|f| f["status"] == "done")
@@ -53,9 +55,30 @@ pub fn choose(snapshot: &Value, selection: &Selection) -> Vec<Item> {
             }
             let size = std::fs::metadata(local).ok()?.len();
             let name = f["name"].as_str().unwrap_or("");
-            Some(Item::new(Path::new(local), &remote_path(save_folder, Path::new(local)), name, category, size))
+            let mut item = Item::new(Path::new(local), &remote_path(save_folder, Path::new(local)), name, category, size);
+            item.sha256 = digests.get(local).cloned();
+            Some(item)
         })
         .collect()
+}
+
+/// SHA-256 per local file from the copy's own ledger in the save folder
+/// (written when the copy was verified), so cloud backup doesn't read big
+/// videos a second time just to fingerprint them.
+fn copy_digests(save_folder: &Path) -> std::collections::HashMap<String, String> {
+    let ledger: Value = std::fs::read(save_folder.join(crate::camera::job::LEDGER))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    ledger
+        .as_object()
+        .map(|entries| {
+            entries
+                .values()
+                .filter_map(|e| Some((e["local"].as_str()?.to_string(), e["sha256"].as_str()?.to_string())))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// `local`'s path inside the save folder, with `/` separators, so the cloud

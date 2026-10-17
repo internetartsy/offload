@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::config::write_atomically;
+use super::ledger::Ledger;
 use super::target::{CloudTarget, STOPPED};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,6 +35,9 @@ pub struct Item {
     pub verified: bool,
     #[serde(default)]
     pub error: Option<String>,
+    /// Content fingerprint: what "already in the cloud" is decided by.
+    #[serde(default)]
+    pub sha256: Option<String>,
 }
 
 impl Item {
@@ -48,6 +52,7 @@ impl Item {
             status: "queued".into(),
             verified: false,
             error: None,
+            sha256: None,
         }
     }
 
@@ -92,6 +97,8 @@ struct Inner {
     /// Smoothed bytes per second and the last (time, bytes) sample.
     rate: Mutex<(f64, Option<(Instant, u64)>)>,
     thread: Mutex<Option<JoinHandle<()>>>,
+    /// Content already saved per destination (each file saved once only).
+    ledger: Option<Ledger>,
 }
 
 #[derive(Clone)]
@@ -102,7 +109,7 @@ pub struct Uploader {
 impl Uploader {
     /// Start uploading `batch` in the background. Items still `queued` or
     /// `uploading` are sent; finished ones are left as they are.
-    pub fn start(mut batch: Batch, target: Box<dyn CloudTarget>, file: PathBuf) -> Self {
+    pub fn start(mut batch: Batch, target: Box<dyn CloudTarget>, file: PathBuf, ledger: Option<Ledger>) -> Self {
         for item in batch.items.iter_mut().filter(|i| i.status == "uploading") {
             item.status = "queued".into(); // interrupted mid-file: send it again from the start
             item.sent = 0;
@@ -117,6 +124,7 @@ impl Uploader {
                 paused: AtomicBool::new(false),
                 rate: Mutex::new((0.0, None)),
                 thread: Mutex::new(None),
+                ledger,
             }),
         };
         up.save();
@@ -207,12 +215,49 @@ impl Uploader {
                     continue;
                 }
             }
-            match target.remote_size(&item.remote) {
-                Ok(Some(n)) if n == item.size => {
+            // Saved once only: content this destination already has (by
+            // fingerprint, whatever its name) is not sent again, and the
+            // ledger answers without asking the server.
+            let destination = self.inner.batch.lock().unwrap().destination_id.clone();
+            let sha = match &self.inner.ledger {
+                Some(ledger) => match ledger.fingerprint(&local, item.sha256.as_deref()) {
+                    Ok(sum) => Some(sum),
+                    Err(e) => {
+                        self.set(index, |i| {
+                            i.status = "error".into();
+                            i.error = Some(e);
+                        });
+                        index += 1;
+                        continue;
+                    }
+                },
+                None => item.sha256.clone(),
+            };
+            if let (Some(ledger), Some(sum)) = (&self.inner.ledger, &sha) {
+                if ledger.uploaded(&destination, sum).is_some_and(|u| u.size == item.size) {
                     self.set(index, |i| {
                         i.status = "skipped".into();
                         i.sent = i.size;
                         i.verified = true;
+                        i.sha256 = Some(sum.clone());
+                    });
+                    index += 1;
+                    continue;
+                }
+            }
+            let remember = |remote: &str| {
+                if let (Some(ledger), Some(sum)) = (&self.inner.ledger, &sha) {
+                    ledger.record(&destination, sum, remote, item.size);
+                }
+            };
+            match target.remote_size(&item.remote) {
+                Ok(Some(n)) if n == item.size => {
+                    remember(&item.remote);
+                    self.set(index, |i| {
+                        i.status = "skipped".into();
+                        i.sent = i.size;
+                        i.verified = true;
+                        i.sha256 = sha.clone();
                     });
                     index += 1;
                     continue;
@@ -237,7 +282,11 @@ impl Uploader {
             match target.upload(&local, &item.remote, &|n| self.note_progress(index, n), &halt) {
                 Ok(_) => {
                     let verified = matches!(target.remote_size(&item.remote), Ok(Some(n)) if n == item.size);
+                    if verified {
+                        remember(&item.remote);
+                    }
                     self.set(index, |i| {
+                        i.sha256 = sha.clone();
                         i.sent = i.size;
                         i.verified = verified;
                         if verified {
@@ -325,7 +374,7 @@ mod tests {
         let dir = workspace("all");
         let items = vec![clip(&dir, "a.mp4", 300_000), clip(&dir, "b.mp4", 10)];
         let queue = dir.join("cloud-queue.json");
-        let up = Uploader::start(Batch::new("d", "Memory", items), Box::new(OpendalTarget::memory()), queue.clone());
+        let up = Uploader::start(Batch::new("d", "Memory", items), Box::new(OpendalTarget::memory()), queue.clone(), None);
         up.join();
         let snap = up.snapshot();
         assert_eq!(snap["phase"], "done");
@@ -342,7 +391,7 @@ mod tests {
         let item = clip(&dir, "a.mp4", 1000);
         let target = OpendalTarget::memory();
         target.upload(Path::new(&item.local), &item.remote, &|_| {}, &|| false).unwrap();
-        let up = Uploader::start(Batch::new("d", "Memory", vec![item]), Box::new(target), dir.join("q.json"));
+        let up = Uploader::start(Batch::new("d", "Memory", vec![item]), Box::new(target), dir.join("q.json"), None);
         up.join();
         assert_eq!(up.snapshot()["totals"]["skipped"], 1);
     }
@@ -353,7 +402,7 @@ mod tests {
         let mut item = clip(&dir, "gone.mp4", 10);
         std::fs::remove_file(&item.local).unwrap();
         item.size = 10;
-        let up = Uploader::start(Batch::new("d", "Memory", vec![item]), Box::new(OpendalTarget::memory()), dir.join("q.json"));
+        let up = Uploader::start(Batch::new("d", "Memory", vec![item]), Box::new(OpendalTarget::memory()), dir.join("q.json"), None);
         up.join();
         let snap = up.snapshot();
         assert_eq!(snap["totals"]["failed"], 1);
@@ -375,7 +424,7 @@ mod tests {
         std::fs::write(&queue, serde_json::to_vec(&batch).unwrap()).unwrap();
 
         let unfinished = Batch::load_unfinished(&queue).expect("app quit mid-upload");
-        let up = Uploader::start(unfinished, Box::new(OpendalTarget::memory()), queue.clone());
+        let up = Uploader::start(unfinished, Box::new(OpendalTarget::memory()), queue.clone(), None);
         up.join();
         let snap = up.snapshot();
         assert_eq!(snap["phase"], "done");
@@ -384,10 +433,41 @@ mod tests {
     }
 
     #[test]
+    fn content_saved_once_is_never_sent_again_even_under_another_name() {
+        use crate::cloud::ledger::Ledger;
+        let dir = workspace("ledger");
+        let first = clip(&dir, "a.mp4", 4000);
+        let target = std::sync::Arc::new(OpendalTarget::memory());
+        struct Shared(std::sync::Arc<OpendalTarget>);
+        impl CloudTarget for Shared {
+            fn remote_size(&self, r: &str) -> Result<Option<u64>, String> { self.0.remote_size(r) }
+            fn upload(&self, l: &Path, r: &str, s: &dyn Fn(u64), h: &dyn Fn() -> bool) -> Result<u64, String> { self.0.upload(l, r, s, h) }
+        }
+        let up = Uploader::start(Batch::new("nas", "NAS", vec![first]), Box::new(Shared(target.clone())), dir.join("q.json"), Some(Ledger::open(&dir)));
+        up.join();
+        assert_eq!(up.snapshot()["totals"]["uploaded"], 1);
+
+        // The same bytes copied again under another name and folder.
+        let again_path = dir.join("again.mp4");
+        std::fs::copy(dir.join("a.mp4"), &again_path).unwrap();
+        let again = Item::new(&again_path, "2026-10-13/again.mp4", "again.mp4", "4K", 4000);
+        let up = Uploader::start(Batch::new("nas", "NAS", vec![again]), Box::new(Shared(target.clone())), dir.join("q.json"), Some(Ledger::open(&dir)));
+        up.join();
+        let snap = up.snapshot();
+        assert_eq!(snap["totals"]["skipped"], 1);
+        assert_eq!(target.remote_size("2026-10-13/again.mp4").unwrap(), None, "nothing was sent");
+        // A different destination still gets its own copy.
+        let other = Item::new(&again_path, "again.mp4", "again.mp4", "4K", 4000);
+        let up = Uploader::start(Batch::new("r2", "R2", vec![other]), Box::new(OpendalTarget::memory()), dir.join("q.json"), Some(Ledger::open(&dir)));
+        up.join();
+        assert_eq!(up.snapshot()["totals"]["uploaded"], 1);
+    }
+
+    #[test]
     fn cancel_stops_and_records_cancelled() {
         let dir = workspace("cancel");
         let items: Vec<Item> = (0..5).map(|n| clip(&dir, &format!("{n}.mp4"), 2_000_000)).collect();
-        let up = Uploader::start(Batch::new("d", "Memory", items), Box::new(OpendalTarget::memory()), dir.join("q.json"));
+        let up = Uploader::start(Batch::new("d", "Memory", items), Box::new(OpendalTarget::memory()), dir.join("q.json"), None);
         up.cancel();
         up.join();
         assert_eq!(up.snapshot()["phase"], "cancelled");
