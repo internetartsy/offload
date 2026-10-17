@@ -1,8 +1,8 @@
 <script>
-  import { mode, setMode, userPrefersMode } from "mode-watcher";
+  import { mode } from "mode-watcher";
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
-  import SunMoon from "@lucide/svelte/icons/sun-moon";
+  import { flipAppearance, followClock, LIGHT_FROM, DARK_FROM } from "$lib/daynight.js";
   import Power from "@lucide/svelte/icons/power";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -11,20 +11,13 @@
   /** The window toolbar: logo, appearance, quit. Doubles as the window's drag area. */
   let { busy = false } = $props();
 
-  // Automatic (follows the computer: light by day, dark at night when it's
-  // set to Auto) → Light → Dark → Automatic.
-  const NEXT = { system: "light", light: "dark", dark: "system" };
-  const LABEL = {
-    system: "Appearance: automatic, matches day and night",
-    light: "Appearance: always light",
-    dark: "Appearance: always dark",
-  };
-  const choice = $derived(userPrefersMode.current || "system");
-
-  function cycle() {
-    const next = NEXT[choice] || "system";
-    setMode(next);
-  }
+  // Light by day, dark at night (07:00 / 19:00); the button flips it by hand
+  // until the next change-over.
+  $effect(() => followClock());
+  const dark = $derived(mode.current === "dark");
+  const label = $derived(
+    `${dark ? "Dark" : "Light"} now. Switches by itself at ${String(LIGHT_FROM).padStart(2, "0")}:00 and ${DARK_FROM}:00; click to switch now.`,
+  );
 
   // While a copy runs, the first click warns and the second (within 4 s) quits.
   let armed = $state(false);
@@ -55,8 +48,8 @@
     <span class="text-[14px] font-semibold tracking-tight" data-tauri-drag-region>Offload</span>
   </div>
   <div class="flex-1 self-stretch" data-tauri-drag-region></div>
-  <Button variant="ghost" size="icon" class="size-8" aria-label={LABEL[choice]} title={LABEL[choice]} onclick={cycle}>
-    {#if choice === "light"}<Sun />{:else if choice === "dark"}<Moon />{:else}<SunMoon />{/if}
+  <Button variant="ghost" size="icon" class="size-8" aria-label={label} title={label} onclick={() => flipAppearance()}>
+    {#if dark}<Moon />{:else}<Sun />{/if}
   </Button>
   <Button variant="ghost" size="icon" class={["size-8", armed && "text-rec"]} aria-label="Quit Offload" title="Quit Offload" onclick={quit}>
     <Power />

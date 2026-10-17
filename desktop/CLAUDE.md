@@ -84,9 +84,10 @@ SmartDelete ignores (tested 2026-10-17). Setup: `docs/RELEASE.md`.
 
 - New: job-wide Pause / Resume (`paused` in the snapshot).
 - Not here: receiving from a phone (the Python app's beta) and the GoPro
-  driver (Python `dev` branch). There is no Settings menu: the header's
-  sun/moon button cycles Automatic (default, follows the computer's day and
-  night) → Light → Dark, and the power button quits.
+  driver (Python `dev` branch). There is no Settings menu: appearance follows
+  the clock (light 07:00–19:00, dark otherwise; `src/lib/daynight.js`); the
+  sun/moon button flips it by hand until the next change-over; the power
+  button quits.
 - Bluetooth refuses to start outside a packaged `.app` on macOS (a dev build
   would be killed by macOS); test cameras with the packaged app.
 
