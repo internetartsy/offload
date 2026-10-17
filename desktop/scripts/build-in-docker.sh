@@ -1,8 +1,6 @@
 #!/bin/sh
 # Build the Ubuntu and Windows installers on a Mac (or any machine with
-# Docker), in a throwaway Ubuntu 22.04 x86-64 container (the oldest Ubuntu
-# the site supports: a Linux app built on an older system runs on newer ones,
-# not the other way round):
+# Docker), in throwaway Ubuntu x86-64 containers:
 #   Ubuntu   offload_amd64.deb + Offload.AppImage
 #   Windows  Offload-Setup.exe (NSIS; cross-compiled with cargo-xwin)
 # The repo is mounted read-only and copied inside, so the host's
@@ -20,11 +18,16 @@ OUT="$PWD/dist-installers"
 mkdir -p "$OUT"
 REPO="$(cd .. && pwd)"
 
+# Ubuntu installers are built on 22.04 (oldest supported, see above); the
+# Windows installer on 24.04, whose NSIS (3.09) has the Win\RestartManager.nsh
+# Tauri's installer script needs (22.04 ships 3.08 without it). Each gets its
+# own cache volumes so the two toolchains never mix.
+build() {
 docker run --rm --platform linux/amd64 \
   -v "$REPO":/src:ro -v "$OUT":/out \
-  -v offload-cargo-home:/root/.cargo -v offload-rustup:/root/.rustup -v offload-target:/work/src-tauri/target \
-  -e WHAT="$WHAT" -e APPIMAGE_EXTRACT_AND_RUN=1 \
-  ubuntu:22.04 bash -euo pipefail -c '
+  -v "offload-cargo-home-$2":/root/.cargo -v "offload-rustup-$2":/root/.rustup -v "offload-target-$2":/work/src-tauri/target \
+  -e WHAT="$2" -e APPIMAGE_EXTRACT_AND_RUN=1 \
+  "$1" bash -euo pipefail -c '
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
     apt-get install -y -qq curl ca-certificates build-essential pkg-config file rsync xz-utils \
@@ -65,3 +68,10 @@ docker run --rm --platform linux/amd64 \
     fi
     ls -la /out
   '
+}
+
+case "$WHAT" in
+  linux) build ubuntu:22.04 linux ;;
+  windows) build ubuntu:24.04 windows ;;
+  *) build ubuntu:22.04 linux && build ubuntu:24.04 windows ;;
+esac
