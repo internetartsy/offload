@@ -70,6 +70,16 @@ resume. Engine: `src-tauri/src/cloud/` on opendal; secrets in the OS keychain;
 queue in `<data>/cloud-queue.json`. Rules and map: skill `cloud-backup`.
 Next steps: Google Drive (OAuth), the paid-plan licence, share links.
 
+## In-app updates
+
+`tauri-plugin-updater` checks `offload-releases` (public) for `latest.json`
+at launch, every 6 h and from the footer; `UpdateBanner.svelte` installs in
+place and restarts (`plugin-process`), and waits while a copy runs. Update
+bundles are only built when `TAURI_SIGNING_PRIVATE_KEY` is set (CI), so local
+builds and `npm run update:local` need no key. On macOS the updater renames
+the old app to `current_app` before deleting it, which AppCleaner's
+SmartDelete ignores (tested 2026-10-17). Setup: `docs/RELEASE.md`.
+
 ## Differences from the Python app
 
 - New: job-wide Pause / Resume (`paused` in the snapshot).

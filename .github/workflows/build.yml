@@ -18,6 +18,12 @@
 #   Windows — Authenticode code-signing certificate:
 #     WINDOWS_CERTIFICATE           base64 of the .pfx
 #     WINDOWS_CERTIFICATE_PASSWORD  its password
+#   In-app updates — the updater key (public half in tauri.conf.json); with it
+#   each build also makes signed update bundles, and a v* tag publishes them
+#   plus latest.json to the public releases repo the app checks:
+#     TAURI_SIGNING_PRIVATE_KEY     contents of ~/.tauri/offload-updater.key
+#     RELEASES_TOKEN                token that can write releases to
+#                                   internetartsy/offload-releases
 #
 # Actions are pinned to commit SHAs (tag in the comment); Dependabot
 # (.github/dependabot.yml) proposes updates.
@@ -56,6 +62,7 @@ jobs:
       MAC_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
       MAC_NOTARIZE: ${{ secrets.APPLE_ID != '' && secrets.APPLE_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
       WIN_SIGNING: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+      UPDATER_SIGNING: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -67,6 +74,9 @@ jobs:
           fi
           if [ "${{ runner.os }}" = Windows ] && [ "$WIN_SIGNING" != true ]; then
             echo "::error::A release needs the WINDOWS_CERTIFICATE secrets (see the top of build.yml)."; exit 1
+          fi
+          if [ "$UPDATER_SIGNING" != true ]; then
+            echo "::error::A release needs TAURI_SIGNING_PRIVATE_KEY so installed copies can update (see the top of build.yml)."; exit 1
           fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -137,6 +147,7 @@ jobs:
           NOTARY_ID: ${{ secrets.APPLE_ID }}
           NOTARY_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           NOTARY_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           # Tauri signs (and notarizes) whenever these are set, even to "",
           # so export them only when signing is configured.
@@ -150,6 +161,12 @@ jobs:
           if [ "${{ runner.os }}" = Windows ] && [ "$WIN_SIGNING" = true ]; then
             EXTRA=(--config "$RUNNER_TEMP/windows-signing.json")
           fi
+          # Signed update bundles only when the updater key is here; without it
+          # Tauri would refuse to build (PRs, forks, local builds).
+          if [ "$UPDATER_SIGNING" = true ]; then
+            export TAURI_SIGNING_PRIVATE_KEY="$UPDATER_KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+            EXTRA+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
           npm run tauri build -- --bundles "${{ matrix.bundles }}" "${EXTRA[@]}"
 
       - name: Collect installers (stable names)
@@ -162,7 +179,17 @@ jobs:
             Linux)   cp "$B"/deb/*.deb ../installers/offload_amd64.deb
                      cp "$B"/appimage/*.AppImage ../installers/Offload.AppImage ;;
           esac
-          ls -la ../installers
+          # Update bundles + signatures for latest.json (stable names too).
+          if [ "$UPDATER_SIGNING" = true ]; then
+            mkdir -p ../installers/updater
+            case "${{ runner.os }}" in
+              macOS)   cp "$B"/macos/Offload.app.tar.gz ../installers/updater/Offload_macos_aarch64.app.tar.gz
+                       cp "$B"/macos/Offload.app.tar.gz.sig ../installers/updater/Offload_macos_aarch64.app.tar.gz.sig ;;
+              Windows) cp "$B"/nsis/*-setup.exe.sig ../installers/updater/Offload-Setup.exe.sig ;;
+              Linux)   cp "$B"/appimage/*.AppImage.sig ../installers/updater/Offload.AppImage.sig ;;
+            esac
+          fi
+          ls -laR ../installers
 
       # The app inside is already notarized and stapled by Tauri; the disk
       # image gets its own signature, notarization ticket and staple so
@@ -197,7 +224,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Offload-${{ runner.os }}
-          path: installers/*
+          path: installers
           if-no-files-found: error
 
   # Known-vulnerability scan of both dependency trees. Kept in its own job so
@@ -273,5 +300,41 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
-          files: installers/*
+          files: |
+            installers/Offload.dmg
+            installers/Offload-Setup.exe
+            installers/offload_amd64.deb
+            installers/Offload.AppImage
           generate_release_notes: true
+
+      # What installed copies read to find this version (plugins.updater in
+      # tauri.conf.json points at the releases repo's latest/latest.json).
+      - name: latest.json for in-app updates
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          BASE="https://github.com/internetartsy/offload-releases/releases/download/$TAG"
+          sig() { cat "installers/updater/$1.sig"; }
+          jq -n --arg v "${TAG#v}" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg base "$BASE" \
+            --arg mac "$(sig Offload_macos_aarch64.app.tar.gz)" --arg win "$(sig Offload-Setup.exe)" --arg linux "$(sig Offload.AppImage)" \
+            '{version: $v, notes: "See the release notes on GitHub.", pub_date: $date, platforms: {
+               "darwin-aarch64": {signature: $mac, url: "\($base)/Offload_macos_aarch64.app.tar.gz"},
+               "windows-x86_64": {signature: $win, url: "\($base)/Offload-Setup.exe"},
+               "linux-x86_64":   {signature: $linux, url: "\($base)/Offload.AppImage"}}}' > installers/latest.json
+          cat installers/latest.json
+
+      # Installed copies can't read this private repo, so the installers,
+      # update bundles and latest.json also go to the public releases repo.
+      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          repository: internetartsy/offload-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          files: |
+            installers/Offload.dmg
+            installers/Offload-Setup.exe
+            installers/offload_amd64.deb
+            installers/Offload.AppImage
+            installers/updater/Offload_macos_aarch64.app.tar.gz
+            installers/latest.json
+          fail_on_unmatched_files: true

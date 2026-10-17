@@ -33,6 +33,29 @@ Repository secrets (Settings → Secrets and variables → Actions):
 Without these secrets, pushes and pull requests still build unsigned
 installers. A `v*` tag fails on purpose, so an unsigned release never ships.
 
+## In-app updates (one-time setup)
+
+Installed copies check for a newer version at launch, every 6 hours and from
+"Check for updates" in the footer, then install it in place and restart. The
+save folder, camera pairing, licence and cloud destinations live outside the
+app and carry over.
+
+1. **Updater key.** The private half is `~/.tauri/offload-updater.key` on the
+   maintainer's Mac (made with `npx tauri signer generate`); the public half
+   is `plugins.updater.pubkey` in `desktop/src-tauri/tauri.conf.json`. Keep
+   the private key safe: losing it means installed copies can never update
+   again, and leaking it lets someone else sign "updates".
+   Add its contents as the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
+2. **Public releases repo** `internetartsy/offload-releases` (empty, public):
+   this repo is private, so installed copies download from there. A tagged
+   build publishes the installers, the update bundles and `latest.json` to it.
+3. **`RELEASES_TOKEN`** secret: a fine-grained token with *Contents: read and
+   write* on `internetartsy/offload-releases` only.
+
+Without the key, builds still work (no update bundles); a `v*` tag refuses to
+publish. Bump `version` in `tauri.conf.json`, `Cargo.toml` and `package.json`
+before tagging; installed copies only update to a higher version.
+
 ## Steps
 
 1. **Bump the version** in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`,
