@@ -80,3 +80,49 @@ node --test website/api/download-link.test.mjs
 Seven tests run the Worker against fake Resend, Turnstile, rate limiter and KV.
 They cover a valid send, bad origins, missing configuration, Turnstile
 failures, per-IP and per-recipient limits, and bad input.
+
+---
+
+# Paid-plan checkout
+
+A second Worker, `checkout/checkout.js` (own `checkout/wrangler.toml`), sells
+the 3-month and 1-year plans and turns a payment into a licence the Offload
+app can check offline. Stripe and Razorpay sit behind one adapter interface
+(`checkout/gateways.js`); everything else is shared logic. Built and tested
+before any payment account exists: without keys it answers 503 and charges
+nothing.
+
+## Flow
+
+1. **Website** (pricing button) → `POST /checkout {plan, provider, currency, email}`
+   - Stripe: answers `{url}`; the page redirects to Stripe's hosted checkout.
+   - Razorpay: answers `{orderId, keyId, amount, currency}`; the page opens
+     Razorpay Checkout, then posts its result to `POST /razorpay/verify`.
+2. **Provider** → `POST /webhook/stripe` or `/webhook/razorpay` (signed).
+   The Worker checks the signature on the raw body, matches the payment to the
+   order it stored in step 1 (same amount and currency, or it is refused),
+   grants or extends the licence once, and remembers the event so a re-sent
+   webhook does nothing. The buyer is emailed the licence key (Resend, if set).
+3. **Offload app** → `POST /licence {key}` → `{token, expires_at}`: an
+   Ed25519-signed token the app verifies offline with the public key built
+   into it. Buying again extends a running licence from its end date.
+
+| Plan | USD | INR |
+| --- | --- | --- |
+| `3m` | $9 | `PRICE_INR_3M` (paise; not offered until set) |
+| `1y` | $29 | `PRICE_INR_1Y` |
+
+## Setup (needs your accounts)
+
+1. **Licence key pair:** `node website/api/checkout/scripts/licence-keys.mjs`.
+   Private key → `npx wrangler secret put LICENSE_SIGNING_KEY`; the public key
+   goes into the Offload app. Keep the private key out of the repo.
+2. **KV:** `npx wrangler kv namespace create CHECKOUT` → id into `checkout/wrangler.toml`.
+3. **Stripe** (and/or Razorpay): API keys as Worker secrets; a webhook pointing
+   at `/webhook/stripe` for `checkout.session.completed` (Razorpay:
+   `/webhook/razorpay` for `payment.captured`).
+4. `cd website/api/checkout && npx wrangler deploy`, then set the Worker URL in
+   the website's pricing buttons.
+
+Tests: `node --test website/api/checkout/checkout.test.mjs` (fakes only, real
+signatures). CI runs them with the email Worker's tests.
