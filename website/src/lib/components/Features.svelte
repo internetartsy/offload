@@ -7,14 +7,27 @@
 
   let grid;
 
+  const artAnimations = {
+    folders: { rotation: -6, scale: 0.7, y: 20 },
+    sort: { x: 40, scale: 0.85, rotation: 3 },
+    check: { scale: 0.6, rotation: 0, y: -15 },
+    resume: { x: -30, scale: 0.8, rotation: -3 },
+    disk: { scale: 0.5, rotation: 8 },
+    reveal: { y: 30, scale: 0.75, rotation: -5 },
+  };
+
   onMount(() => {
     if (reduced()) return;
     const ctx = gsap.context(() => {
-      gsap.utils.toArray(".art svg").forEach((svg) => {
+      document.querySelectorAll(".card").forEach((card) => {
+        const svg = card.querySelector(".art svg");
+        if (!svg) return;
+        const kind = card.dataset.art;
+        const anim = artAnimations[kind] || {};
         gsap.from(svg, {
-          scale: 0.8, rotation: -4, autoAlpha: 0,
-          duration: 0.8, ease: "back.out(1.4)",
-          scrollTrigger: { trigger: svg, start: "top 88%", once: true },
+          ...anim, autoAlpha: 0,
+          duration: 1, ease: "back.out(1.6)",
+          scrollTrigger: { trigger: card, start: "top 88%", once: true },
         });
       });
     }, grid);
@@ -27,7 +40,7 @@
     <SectionHead eyebrow="The details" title="The small things that save an evening" center />
     <div class="grid" bind:this={grid} use:reveal={{ y: 50, stagger: 0.1 }}>
       {#each features as f, i}
-        <article class="card" class:wide={i === 0 || i === 3} data-stagger>
+        <article class="card" class:wide={i === 0 || i === 3} data-stagger data-art={f.art}>
           <div class="art"><FeatureArt kind={f.art} /></div>
           <h3>{f.title}</h3>
           <p>{f.text}</p>

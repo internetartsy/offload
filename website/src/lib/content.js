@@ -225,7 +225,7 @@ export const pricing = {
     "Sorted by resolution, slow motion kept apart",
     "Mac today, Windows and Ubuntu when they launch",
   ],
-  note: "Prices in US dollars. Paid plans go on sale with the next release. Files you copy are yours to keep whatever your plan.",
+  note: "",
 };
 
 export const cameras = {
@@ -249,7 +249,7 @@ export const cameras = {
       tag: "Any camera",
       tone: "phone",
       how: "Save clips to your phone with the camera's own app, then send them to your computer with Offload's phone route.",
-      models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Hover Air X1", "Hover Air Versa", "Osmo 360", "Akaso", "SJCAM", "Sony", "Any action camera"],
+      models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Hover Air X1", "Hover Air Versa", "Osmo 360", "Akaso", "SJCAM", "Sony"],
     },
   ],
   note: "Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",

@@ -37,7 +37,7 @@
     <ul class="includes">
       {#each pricing.includes as item}<li>{item}</li>{/each}
     </ul>
-    <p class="note">{pricing.note}</p>
+    {#if pricing.note}<p class="note">{pricing.note}</p>{/if}
   </div>
 </section>
 

@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { gsap, ScrollTrigger, reveal, reduced } from "../motion.js";
 
-  const all = cameras.groups.flatMap((g) => g.models.filter((m) => m !== "Any action camera"));
+  const all = cameras.groups.flatMap((g) => g.models);
 
   const brands = ["DJI", "GoPro", "Insta360", "Hover Air", "Akaso", "SJCAM", "Sony"];
 
