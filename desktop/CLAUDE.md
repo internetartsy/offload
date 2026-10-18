@@ -22,7 +22,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
 | Update the installed app on this Mac (keeps all settings) | `npm run update:local` |
-| Windows + Ubuntu installers on this Mac (Docker / OrbStack) | `sh scripts/build-in-docker.sh [linux\|windows]` → `dist-installers/` |
+| Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |
 | Package (.app + .dmg) | `npm run package` (Tauri builds the .app; `scripts/make-dmg.sh` wraps it with hdiutil) |
 
 ## Where things are
