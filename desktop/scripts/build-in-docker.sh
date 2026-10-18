@@ -8,9 +8,9 @@
 # desktop/dist-installers/. CI (build.yml) remains the source of signed
 # release builds; these are unsigned local builds for testing.
 #
-#   sh scripts/build-in-docker.sh            # both
-#   sh scripts/build-in-docker.sh linux      # Ubuntu only
-#   sh scripts/build-in-docker.sh windows    # Windows only
+#   npm run installers            # both
+#   npm run installers:linux      # Ubuntu only
+#   npm run installers:windows    # Windows only
 set -e
 cd "$(dirname "$0")/.."
 WHAT="${1:-all}"

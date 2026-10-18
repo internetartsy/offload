@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "package": "tauri build && sh scripts/make-dmg.sh",
-    "update:local": "sh scripts/update-local.sh"
+    "update:local": "sh scripts/update-local.sh",
+    "installers": "sh scripts/build-in-docker.sh",
+    "installers:linux": "sh scripts/build-in-docker.sh linux",
+    "installers:windows": "sh scripts/build-in-docker.sh windows"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",
