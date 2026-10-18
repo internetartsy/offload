@@ -55,4 +55,5 @@
 
 <style>
   .problem { padding-block: 48px; }
+  @media (max-width: 760px) { .problem { padding-block: 28px; } }
 </style>

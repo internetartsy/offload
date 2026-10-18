@@ -122,9 +122,10 @@
   .proof strong { font-size: clamp(28px, 3.4vw, 40px); font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .proof span { font-size: 13.5px; line-height: 1.4; color: var(--muted); }
   @media (max-width: 760px) {
-    .hero { padding-top: 120px; }
-    .proof { grid-template-columns: 1fr 1fr; row-gap: 22px; }
+    .hero { padding-top: 120px; padding-bottom: 0; }
+    .proof { grid-template-columns: 1fr 1fr; row-gap: 16px; margin-top: 28px; }
     .proof li:nth-child(3) { border-left: 0; }
+    .proof li { padding: 6px 16px; }
     .stage { padding-top: 44px; }
   }
 </style>
