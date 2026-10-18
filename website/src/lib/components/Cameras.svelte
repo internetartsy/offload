@@ -1,18 +1,26 @@
 <script>
   import SectionHead from "./SectionHead.svelte";
   import { cameras } from "../content.js";
+  import { reveal } from "../motion.js";
+
+  const all = cameras.groups.flatMap((g) => g.models.filter((m) => m !== "Any action camera"));
 </script>
 
 <section class="section" id="cameras">
+  <div class="marquee" aria-hidden="true">
+    <div class="belt">
+      {#each [0, 1] as _}{#each all as m}<span>{m}</span>{/each}{/each}
+    </div>
+  </div>
   <div class="wrap">
     <SectionHead
       eyebrow="Cameras"
       title="Works with your action camera"
       lead="DJI Osmo cameras connect straight to Offload. GoPro is on the way, and every other camera comes in through your phone."
     />
-    <div class="groups">
+    <div class="groups" use:reveal={{ stagger: 0.12 }}>
       {#each cameras.groups as group}
-        <article class="group">
+        <article class="group" data-stagger>
           <div class="top">
             <h3>{group.title}</h3>
             <span class="tag {group.tone}">{group.tag}</span>
@@ -29,6 +37,11 @@
 </section>
 
 <style>
+  .marquee { overflow: hidden; margin-bottom: 72px; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+  .belt { display: flex; gap: 56px; padding-right: 56px; width: max-content; animation: belt 48s linear infinite; }
+  .belt span { font-size: clamp(28px, 4vw, 52px); font-weight: 700; letter-spacing: -0.03em; color: var(--card-2); white-space: nowrap; }
+  .belt span:nth-child(3n + 1) { color: var(--text); }
+  @keyframes belt { to { transform: translateX(-50%); } }
   .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .group { background: var(--card); border-radius: var(--radius); padding: 24px; display: grid; gap: 12px; align-content: start; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

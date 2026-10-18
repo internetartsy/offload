@@ -44,7 +44,6 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
 body {
   margin: 0;
   background: var(--bg);
@@ -70,6 +69,5 @@ img, svg { max-width: 100%; }
 .lead { color: var(--muted); font-size: 18px; max-width: 58ch; }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

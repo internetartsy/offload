@@ -33,15 +33,6 @@
         </article>
       {/each}
     </div>
-    <aside class="cloud">
-      <span class="cloud-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5H7Z"/><path d="m9.5 13.5 2 2 3.5-4"/></svg>
-      </span>
-      <div>
-        <h3>{pricing.cloud.title}</h3>
-        <p>{pricing.cloud.text}</p>
-      </div>
-    </aside>
     <p class="includes-title">{pricing.includesTitle}</p>
     <ul class="includes">
       {#each pricing.includes as item}<li>{item}</li>{/each}
@@ -71,10 +62,6 @@
   .off .mark { color: var(--faint); }
   .soon { font: 600 11px var(--font); padding: 2px 8px; border-radius: 999px; background: var(--sky-3); color: var(--rec); vertical-align: middle; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .cloud { display: flex; gap: 16px; align-items: flex-start; background: var(--card); border-radius: var(--radius); padding: 22px 24px; margin-top: 16px; }
-  .cloud-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--bg); color: var(--rec); }
-  .cloud h3 { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .cloud p { color: var(--muted); font-size: 14px; margin-top: 4px; max-width: 70ch; }
   .includes-title { text-align: center; font: 600 13px var(--font); color: var(--muted); margin-top: 28px; }
   .includes { list-style: none; padding: 0; margin: 10px auto 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; color: var(--text); font-size: 14px; }
   .includes li::before { content: "✓"; color: var(--ok); font-weight: 700; margin-right: 8px; }
