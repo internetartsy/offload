@@ -15,11 +15,11 @@
 </section>
 
 <style>
-  .final { padding-block: 40px 96px; }
+  .final { padding-block: 16px 64px; }
   .inner {
     display: grid; justify-items: center; text-align: center; gap: 16px;
-    background: linear-gradient(180deg, var(--sky-3), var(--card));
-    border-radius: 32px; padding-block: 72px;
+    background: linear-gradient(180deg, var(--sky-3), var(--card)); box-shadow: var(--card-shadow);
+    border-radius: 32px; padding-block: 64px;
   }
   h2 { font-size: clamp(30px, 4.6vw, 48px); font-weight: 600; }
   p { color: var(--muted); font-size: 17px; }

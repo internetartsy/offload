@@ -5,7 +5,10 @@
   --sky-2: #ff8a7a;
   --sky-3: #ffe6e1;
   --bg: #ffffff;
-  --card: #f4f5f6;
+  --page: #f6f2ef;
+  --chip: #f3efeb;
+  --card-shadow: 0 0 0 1px rgb(60 30 20 / 0.05), 0 1px 2px rgb(60 30 20 / 0.04), 0 12px 32px -20px rgb(60 30 20 / 0.18);
+  --card: #ffffff;
   --card-2: #eceef0;
   --ink: #0e1012;
   --text: #16181b;
@@ -27,7 +30,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --sky-1: #8f1d17; --sky-2: #4a1210; --sky-3: #1f0c0b;
-    --bg: #0b0c0e; --card: #15171a; --card-2: #1c1f23; --ink: #f2f3f5;
+    --bg: #0b0c0e; --page: #0e0f11; --chip: #1c1f23; --card: #16181b; --card-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px -20px rgb(0 0 0 / 0.6); --card-2: #1c1f23; --ink: #f2f3f5;
     --text: #e8eaed; --muted: #9aa0a8; --faint: #6f7680; --line: #262a2f;
     --rec: #ff5a5a; --ok: #4cc38a; --glow: rgb(230 70 60 / 0.35);
     --hero-ink: #f2f3f5; --hero-sub: #b4bac2;
@@ -36,7 +39,7 @@
 }
 :root[data-theme="dark"] {
   --sky-1: #8f1d17; --sky-2: #4a1210; --sky-3: #1f0c0b;
-  --bg: #0b0c0e; --card: #15171a; --card-2: #1c1f23; --ink: #f2f3f5;
+  --bg: #0b0c0e; --page: #0e0f11; --chip: #1c1f23; --card: #16181b; --card-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px -20px rgb(0 0 0 / 0.6); --card-2: #1c1f23; --ink: #f2f3f5;
   --text: #e8eaed; --muted: #9aa0a8; --faint: #6f7680; --line: #262a2f;
   --rec: #ff5a5a; --ok: #4cc38a; --glow: rgb(230 70 60 / 0.35);
     --hero-ink: #f2f3f5; --hero-sub: #b4bac2;
@@ -46,7 +49,14 @@
 *, *::before, *::after { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--bg);
+  /* Warm off-white with a faint film grain and two soft REC-red glows, so
+     the space between sections has texture instead of flat white. */
+  background-color: var(--page);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.2 0 0 0 0 0.15 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(60% 40% at 0% 35%, rgb(240 68 58 / 0.06), transparent 70%),
+    radial-gradient(50% 40% at 100% 70%, rgb(240 68 58 / 0.05), transparent 70%);
+  background-attachment: scroll, fixed, fixed;
   color: var(--text);
   font: 16px/1.6 var(--font);
   -webkit-font-smoothing: antialiased;
@@ -59,7 +69,8 @@ img, svg { max-width: 100%; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 
 .wrap { max-width: var(--max); margin: 0 auto; padding-inline: 20px; }
-.section { padding-block: 96px; }
+.section { padding-block: 64px; }
+@media (max-width: 640px) { .section { padding-block: 48px; } }
 .eyebrow {
   font: 500 13px/1 var(--font);
   color: var(--muted);

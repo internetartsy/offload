@@ -31,9 +31,9 @@
 
 <style>
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .card { background: var(--card); border-radius: var(--radius); padding: 30px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .card { background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 30px; display: grid; gap: 16px; align-content: start; min-width: 0; }
   .route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .stop { background: var(--bg); border-radius: 999px; padding: 5px 12px; font: 500 13px var(--font); }
+  .stop { background: var(--chip); border-radius: 999px; padding: 5px 12px; font: 500 13px var(--font); }
   .arrow { color: var(--faint); }
   h3 { font-size: 24px; font-weight: 600; }
   ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--muted); }

@@ -54,5 +54,5 @@
 <Footer />
 
 <style>
-  .problem { padding-block: 140px; }
+  .problem { padding-block: 72px; }
 </style>

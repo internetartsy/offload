@@ -40,7 +40,7 @@
 </section>
 
 <style>
-  .table-wrap { overflow-x: auto; background: var(--card); border-radius: var(--radius); }
+  .table-wrap { overflow-x: auto; background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); }
   table { border-collapse: collapse; width: 100%; min-width: 700px; }
   th, td { text-align: left; vertical-align: top; padding: 18px 20px; }
   tbody tr + tr > * { border-top: 1px solid var(--line); }
@@ -48,7 +48,7 @@
   tbody th { font-weight: 600; width: 22%; }
   small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
   td p { color: var(--muted); font-size: 14px; margin-top: 8px; }
-  .pill { display: inline-flex; align-items: center; gap: 7px; font: 600 12.5px var(--font); background: var(--bg); padding: 4px 10px; border-radius: 999px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font: 600 12.5px var(--font); background: var(--chip); padding: 4px 10px; border-radius: 999px; }
   .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
   .yes::before { background: var(--ok); }
   .part::before { border: 1.5px solid var(--muted); }

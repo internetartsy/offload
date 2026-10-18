@@ -80,9 +80,9 @@
 
 <style>
   .hero {
-    padding-block: 150px 40px; text-align: center; overflow: hidden; position: relative;
+    padding-block: 150px 24px; text-align: center; overflow: hidden; position: relative;
     background:
-      radial-gradient(120% 70% at 50% 0%, var(--sky-1) 0%, var(--sky-2) 35%, var(--sky-3) 62%, var(--bg) 82%);
+      radial-gradient(120% 70% at 50% 0%, var(--sky-1) 0%, var(--sky-2) 35%, var(--sky-3) 62%, transparent 82%);
   }
   .inner { display: grid; justify-items: center; gap: 22px; }
   .tag {
@@ -114,7 +114,7 @@
   }
 
   .proof {
-    list-style: none; margin: 56px auto 0; padding: 0; max-width: 980px;
+    list-style: none; margin: 44px auto 0; padding: 0; max-width: 980px;
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; text-align: left;
   }
   .proof li { display: grid; gap: 6px; padding: 8px 22px; border-left: 1px solid var(--line); }
