@@ -11,7 +11,7 @@ export const nav = [
 
 // The hook: who it's for, the job it does, and proof it does it.
 export const hero = {
-  tag: "For action cameras · Mac, Windows, Ubuntu",
+  tag: "For action cameras · Mac today · Windows and Ubuntu soon",
   lead: "Your clips, off any action camera and onto your computer.",
   leadEnd: "No cable, no phone, no cloud.",
   sub: "Pairs over Bluetooth, copies over Wi-Fi at full quality, sorts by resolution as it lands. DJI today, GoPro next, every other camera through your phone.",
@@ -22,7 +22,7 @@ export const proof = [
   { value: "37 MB/s", label: "full-quality copy over the camera's own Wi-Fi" },
   { value: "15 s", label: "to list 112 clips from the card" },
   { value: "Once", label: "you approve the computer on the camera, then it just connects" },
-  { value: "4 MB", label: "native app for Mac, Windows and Ubuntu" },
+  { value: "4 MB", label: "native Mac app, with Windows and Ubuntu on the way" },
 ];
 
 export const audience = {
@@ -102,8 +102,8 @@ export const platforms = {
       sub: "camera → computer",
       cells: [
         { status: "yes", text: "Live-tested with an Osmo Pocket 4 Pro. Joins the camera's Wi-Fi automatically." },
-        { status: "part", text: "Runs, untested with a camera. Joins the camera's Wi-Fi automatically with netsh." },
-        { status: "part", text: "Runs, untested with a camera. Joins the camera's Wi-Fi automatically with NetworkManager." },
+        { status: "soon", text: "Built and running, being tested with cameras. Joins the camera's Wi-Fi automatically with netsh." },
+        { status: "soon", text: "Built and running, being tested with cameras. Joins the camera's Wi-Fi automatically with NetworkManager." },
       ],
     },
     {
@@ -125,7 +125,7 @@ export const platforms = {
       ],
     },
   ],
-  note: "“Runs, untested” means the code paths exist and the automated tests pass, but nobody has copied from a real camera on that system yet. Receiving from a phone moves into the Offload app in a later update; until then the receiver runs on its own. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
+  note: "Windows 10 / 11 and Ubuntu 22.04+ are coming: the same app, with the same window and features as on the Mac, goes out once it has copied from a real camera on each system. “Runs, untested” means the code paths exist and the automated tests pass, but nobody has copied from a real camera on that system yet. Receiving from a phone moves into the Offload app in a later update; until then the receiver runs on its own. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
 };
 
 export const connect = [
@@ -153,7 +153,7 @@ export const connect = [
   },
   {
     id: "windows",
-    label: "Windows",
+    label: "Windows · soon",
     desktop: {
       title: "Camera → Windows PC",
       steps: [
@@ -174,7 +174,7 @@ export const connect = [
   },
   {
     id: "ubuntu",
-    label: "Ubuntu",
+    label: "Ubuntu · soon",
     desktop: {
       title: "Camera → Ubuntu",
       steps: [
@@ -240,7 +240,7 @@ export const pricing = {
     "Straight from the camera over its own Wi-Fi",
     "Pick files before copying, pause and resume",
     "Sorted by resolution, slow motion kept apart",
-    "Mac, Windows and Ubuntu",
+    "Mac today, Windows and Ubuntu when they launch",
   ],
   note: "Prices in US dollars. Paid plans go on sale with the next release. Files you copy are yours to keep whatever your plan.",
 };
@@ -318,6 +318,7 @@ export const downloads = {
     {
       id: "windows",
       name: "Windows",
+      soon: true,
       req: "Windows 10 or 11 · 64-bit",
       how: "Run the setup and follow the wizard. It adds Start-menu and desktop shortcuts and an uninstaller.",
       files: [
@@ -327,6 +328,7 @@ export const downloads = {
     {
       id: "ubuntu",
       name: "Ubuntu",
+      soon: true,
       req: "Ubuntu 22.04 or later · 64-bit",
       how: "Double-click the .deb to install it in the App Center (or: sudo apt install ./offload_amd64.deb), or run the AppImage.",
       files: [

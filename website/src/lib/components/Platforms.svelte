@@ -26,6 +26,7 @@
                 <td>
                   {#if cell.status === "yes"}<span class="pill yes">Supported</span>{/if}
                   {#if cell.status === "part"}<span class="pill part">Runs, untested</span>{/if}
+                  {#if cell.status === "soon"}<span class="pill soon">Coming soon</span>{/if}
                   <p>{cell.text}</p>
                 </td>
               {/each}
@@ -51,6 +52,7 @@
   .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
   .yes::before { background: var(--ok); }
   .part::before { border: 1.5px solid var(--muted); }
+  .soon::before { background: var(--rec); }
   .note { color: var(--muted); font-size: 14px; margin-top: 16px; max-width: 75ch; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
