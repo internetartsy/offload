@@ -69,8 +69,9 @@ img, svg { max-width: 100%; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 
 .wrap { max-width: var(--max); margin: 0 auto; padding-inline: 20px; }
-.section { padding-block: 64px; }
-@media (max-width: 640px) { .section { padding-block: 48px; } }
+.section { padding-block: 56px; }
+.section + .section { padding-top: 40px; }
+@media (max-width: 640px) { .section { padding-block: 40px; } .section + .section { padding-top: 28px; } }
 .eyebrow {
   font: 500 13px/1 var(--font);
   color: var(--muted);
