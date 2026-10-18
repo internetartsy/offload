@@ -64,7 +64,7 @@
 </section>
 
 <style>
-  .brand-bar { display: flex; justify-content: center; margin-bottom: 28px; }
+  .brand-bar { display: flex; justify-content: center; margin-bottom: 20px; }
   .brand-track { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; padding-inline: 20px; }
   .brand-chip {
     font: 700 clamp(16px, 2vw, 22px) var(--font); letter-spacing: -0.02em;
@@ -78,7 +78,7 @@
     box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.18);
   }
 
-  .marquee { overflow: hidden; margin-bottom: 40px; mask-image: linear-gradient(90deg, transparent 2%, #000 14%, #000 86%, transparent 98%); }
+  .marquee { overflow: hidden; margin-bottom: 24px; mask-image: linear-gradient(90deg, transparent 2%, #000 14%, #000 86%, transparent 98%); }
   .belt { display: flex; gap: 48px; padding-right: 48px; width: max-content; animation: belt 60s linear infinite; }
   .belt span { font-size: clamp(15px, 1.8vw, 18px); font-weight: 500; letter-spacing: -0.01em; color: var(--faint); white-space: nowrap; opacity: 0.5; transition: opacity 0.3s; }
   .belt span:hover { opacity: 1; }

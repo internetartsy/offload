@@ -38,21 +38,21 @@
 </section>
 
 <style>
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .card {
-    background: var(--card); box-shadow: var(--card-shadow); border-radius: 28px; padding: 26px; display: grid; gap: 8px; align-content: start; min-width: 0;
+    background: var(--card); box-shadow: var(--card-shadow); border-radius: 24px; padding: 22px; display: grid; gap: 6px; align-content: start; min-width: 0;
     transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.45s;
   }
   .card:hover { transform: translateY(-5px); box-shadow: 0 28px 56px -28px rgb(0 0 0 / 0.3); }
   .card:hover .art { background: color-mix(in srgb, var(--rec) 8%, var(--chip)); }
-  .wide { grid-column: span 2; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 28px; }
-  .wide .art { grid-row: span 2; margin-bottom: 0; }
+  .wide { grid-column: span 2; grid-template-columns: auto 1fr; align-items: center; column-gap: 22px; }
+  .wide .art { grid-row: span 2; margin-bottom: 0; max-width: 200px; }
   .art {
-    background: var(--chip); border-radius: 18px; padding: 16px 20px; margin-bottom: 10px;
+    background: var(--chip); border-radius: 16px; padding: 14px 18px; margin-bottom: 8px;
     transition: background 0.45s;
   }
-  h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
-  p { color: var(--muted); font-size: 15px; }
+  h3 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  p { color: var(--muted); font-size: 14.5px; }
   @media (max-width: 900px) {
     .grid { grid-template-columns: 1fr 1fr; }
     .wide { grid-column: span 2; }
@@ -60,6 +60,6 @@
   @media (max-width: 560px) {
     .grid { grid-template-columns: 1fr; }
     .wide { grid-column: auto; grid-template-columns: 1fr; }
-    .wide .art { grid-row: auto; margin-bottom: 10px; }
+    .wide .art { grid-row: auto; margin-bottom: 8px; max-width: none; }
   }
 </style>

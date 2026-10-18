@@ -54,6 +54,18 @@
           repeat: -1, yoyo: true, delay: i * 0.4,
         });
       });
+
+      // Mac card shrinks as you scroll past, simulating upload to cloud
+      gsap.to(".mac", {
+        scale: 0.6, autoAlpha: 0.3, borderRadius: "50%",
+        ease: "none",
+        scrollTrigger: {
+          trigger: ".flow",
+          start: "top 20%",
+          end: "bottom top",
+          scrub: 0.8,
+        },
+      });
     }, section);
     return () => ctx.revert();
   });
@@ -92,9 +104,9 @@
   .cloud {
     --c-bg: #0b0c0e; --c-card: #16181c; --c-line: #2a2e34; --c-text: #f2f3f5; --c-muted: #9aa0a8;
     background: radial-gradient(80% 60% at 50% 0%, #3a0f0c 0%, var(--c-bg) 60%);
-    color: var(--c-text); padding-block: 80px; overflow: hidden;
+    color: var(--c-text); padding-block: 64px; overflow: hidden;
   }
-  header { display: grid; gap: 18px; justify-items: center; text-align: center; margin-bottom: 48px; }
+  header { display: grid; gap: 14px; justify-items: center; text-align: center; margin-bottom: 36px; }
   .badge { font: 600 12px var(--font); letter-spacing: 0.06em; text-transform: uppercase; color: #ff6b5e; }
   h2 { font-size: clamp(32px, 5vw, 60px); font-weight: 700; letter-spacing: -0.035em; max-width: 18ch; }
   header p { color: var(--c-muted); font-size: 18px; max-width: 62ch; }

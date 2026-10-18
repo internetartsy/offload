@@ -120,7 +120,7 @@
     background: var(--w-bg); border-radius: 18px; overflow: hidden; text-align: left;
     border: 1px solid var(--line);
     box-shadow: 0 1px 0 rgb(255 255 255 / 0.4) inset, 0 50px 100px -30px rgb(60 10 5 / 0.45), 0 18px 36px -18px rgb(0 0 0 / 0.3);
-    display: grid; grid-template-rows: auto auto 1fr auto; aspect-ratio: 16 / 11; width: 100%;
+    display: grid; grid-template-rows: auto auto 1fr auto; width: 100%;
     font-size: 13px; container-type: inline-size;
   }
   .toolbar { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
@@ -141,7 +141,7 @@
   .stepper li.on span { background: var(--ink); color: var(--bg); }
   .stepper li.now span { background: var(--rec); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--rec) 22%, transparent); }
 
-  .stage { position: relative; min-height: 0; }
+  .stage { position: relative; min-height: 260px; }
   .scene {
     position: absolute; inset: 0; padding: 18px 20px; display: grid; align-content: center; justify-items: center; gap: 10px;
     opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(4px);
@@ -199,7 +199,7 @@
 
   .status { border-top: 1px solid var(--line); padding: 8px 16px; color: var(--faint); font-size: 11.5px; text-align: center; }
 
-  @media (max-width: 640px) { .window { aspect-ratio: auto; height: 400px; } }
+  @media (max-width: 640px) { .stage { min-height: 220px; } }
   @container (max-width: 520px) {
     .window { font-size: 12px; }
     .stepper li { font-size: 0; gap: 0; justify-content: center; }

@@ -54,6 +54,6 @@
 <Footer />
 
 <style>
-  .problem { padding-block: 48px; }
-  @media (max-width: 760px) { .problem { padding-block: 28px; } }
+  .problem { padding-block: 36px; }
+  @media (max-width: 760px) { .problem { padding-block: 20px; } }
 </style>
