@@ -110,7 +110,7 @@ export const platforms = {
       label: "Receive from phone",
       sub: "separate receiver for now",
       cells: [
-        { status: "part", text: "Run the receiver from phone/receiver; it shows a pairing QR code." },
+        { status: "part", text: "Run the phone receiver; it shows a pairing QR code." },
         { status: "part", text: "Same receiver. Windows Firewall asks once; allow private networks." },
         { status: "part", text: "Same receiver. If ufw is on, allow the port it shows (8787)." },
       ],
@@ -195,12 +195,6 @@ export const connect = [
   },
 ];
 
-// Building from source, the phone receiver and the code all live on GitHub.
-export const source = {
-  repo: "https://github.com/internetartsy/offload",
-  text: "Want to build it yourself or run the phone receiver? The code and build guides are on GitHub.",
-};
-
 export const tree = [
   { depth: 0, name: "Offload/", dim: "~/Movies/" },
   { depth: 1, name: "4K 60fps Landscape/" },
@@ -269,7 +263,7 @@ export const cameras = {
       models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Hover Air X1", "Hover Air Versa", "Osmo 360", "Akaso", "SJCAM", "Sony", "Any action camera"],
     },
   ],
-  note: "The DJI protocol comes from the open-source Osmosis project, which tested these models on hardware. Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",
+  note: "Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",
 };
 
 export const finalCta = {
@@ -292,7 +286,7 @@ export const footer = {
     { title: "Ways in", links: [{ label: "From the camera", href: "#ways" }, { label: "From your phone (soon)", href: "#ways" }, { label: "Cameras", href: "#cameras" }] },
     { title: "Help", links: [{ label: "FAQ", href: "#faq" }, { label: "Where files go", href: "#files" }] },
   ],
-  legal: "MIT licence. Camera protocol from the open-source Osmosis project (MIT).",
+  legal: "© 2026 Offload. All rights reserved.",
 };
 
 // Downloads go out by email: the visitor enters an address and the mail
