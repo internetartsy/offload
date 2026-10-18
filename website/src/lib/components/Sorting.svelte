@@ -70,7 +70,7 @@
 </section>
 
 <style>
-  header { display: grid; gap: 14px; text-align: center; justify-items: center; margin-bottom: 36px; }
+  header { display: grid; gap: 14px; text-align: center; justify-items: center; margin-bottom: 28px; }
   .board { display: grid; gap: 40px; }
   .pile { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; min-height: 44px; }
   .chip {

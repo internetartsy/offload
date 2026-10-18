@@ -10,7 +10,7 @@
 </header>
 
 <style>
-  header { display: grid; gap: 14px; margin-bottom: 32px; }
+  header { display: grid; gap: 12px; margin-bottom: 26px; }
   .center { justify-items: center; text-align: center; }
   .center .lead { margin-inline: auto; }
 </style>

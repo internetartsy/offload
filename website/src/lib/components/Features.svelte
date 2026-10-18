@@ -1,14 +1,31 @@
 <script>
+  import { onMount } from "svelte";
   import SectionHead from "./SectionHead.svelte";
   import FeatureArt from "./FeatureArt.svelte";
   import { features } from "../content.js";
-  import { reveal } from "../motion.js";
+  import { gsap, reveal, reduced } from "../motion.js";
+
+  let grid;
+
+  onMount(() => {
+    if (reduced()) return;
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray(".art svg").forEach((svg) => {
+        gsap.from(svg, {
+          scale: 0.8, rotation: -4, autoAlpha: 0,
+          duration: 0.8, ease: "back.out(1.4)",
+          scrollTrigger: { trigger: svg, start: "top 88%", once: true },
+        });
+      });
+    }, grid);
+    return () => ctx.revert();
+  });
 </script>
 
 <section class="section" id="features">
   <div class="wrap">
     <SectionHead eyebrow="The details" title="The small things that save an evening" center />
-    <div class="grid" use:reveal={{ y: 50, stagger: 0.1 }}>
+    <div class="grid" bind:this={grid} use:reveal={{ y: 50, stagger: 0.1 }}>
       {#each features as f, i}
         <article class="card" class:wide={i === 0 || i === 3} data-stagger>
           <div class="art"><FeatureArt kind={f.art} /></div>
@@ -24,12 +41,16 @@
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .card {
     background: var(--card); box-shadow: var(--card-shadow); border-radius: 28px; padding: 26px; display: grid; gap: 8px; align-content: start; min-width: 0;
-    transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.4s;
+    transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.45s;
   }
-  .card:hover { transform: translateY(-4px); box-shadow: 0 24px 50px -28px rgb(0 0 0 / 0.35); }
+  .card:hover { transform: translateY(-5px); box-shadow: 0 28px 56px -28px rgb(0 0 0 / 0.3); }
+  .card:hover .art { background: color-mix(in srgb, var(--rec) 8%, var(--chip)); }
   .wide { grid-column: span 2; grid-template-columns: 1fr 1fr; align-items: center; column-gap: 28px; }
   .wide .art { grid-row: span 2; margin-bottom: 0; }
-  .art { background: var(--chip); border-radius: 18px; padding: 16px 20px; margin-bottom: 10px; }
+  .art {
+    background: var(--chip); border-radius: 18px; padding: 16px 20px; margin-bottom: 10px;
+    transition: background 0.45s;
+  }
   h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
   p { color: var(--muted); font-size: 15px; }
   @media (max-width: 900px) {
