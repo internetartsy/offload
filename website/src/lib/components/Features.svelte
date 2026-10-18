@@ -45,12 +45,13 @@
   }
   .card:hover { transform: translateY(-5px); box-shadow: 0 28px 56px -28px rgb(0 0 0 / 0.3); }
   .card:hover .art { background: color-mix(in srgb, var(--rec) 8%, var(--chip)); }
-  .wide { grid-column: span 2; grid-template-columns: auto 1fr; align-items: center; column-gap: 22px; }
-  .wide .art { grid-row: span 2; margin-bottom: 0; max-width: 200px; }
+  .wide { grid-column: span 2; grid-template-columns: 1fr 1.6fr; align-items: center; align-content: center; column-gap: 22px; padding: 28px 30px; }
+  .wide .art { grid-row: 1 / -1; margin-bottom: 0; align-self: stretch; display: grid; place-items: center; min-height: 120px; }
   .art {
     background: var(--chip); border-radius: 16px; padding: 14px 18px; margin-bottom: 8px;
     transition: background 0.45s;
   }
+  .card:not(.wide) .art { max-height: 120px; overflow: hidden; display: grid; place-items: center; }
   h3 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
   p { color: var(--muted); font-size: 14.5px; }
   @media (max-width: 900px) {
@@ -59,7 +60,7 @@
   }
   @media (max-width: 560px) {
     .grid { grid-template-columns: 1fr; }
-    .wide { grid-column: auto; grid-template-columns: 1fr; }
-    .wide .art { grid-row: auto; margin-bottom: 8px; max-width: none; }
+    .wide { grid-column: auto; grid-template-columns: 1fr; align-content: start; padding: 22px; }
+    .wide .art { grid-row: auto; margin-bottom: 8px; align-self: auto; min-height: auto; max-height: 120px; overflow: hidden; }
   }
 </style>
