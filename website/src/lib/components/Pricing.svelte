@@ -43,7 +43,7 @@
 
 <style>
   .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
-  .plan { background: var(--card); border-radius: var(--radius); padding: 28px 24px; display: grid; gap: 10px; align-content: start; border: 2px solid transparent; }
+  .plan { background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 28px 24px; display: grid; gap: 10px; align-content: start; border: 2px solid transparent; }
   .plan.best { border-color: var(--rec); background: var(--bg); box-shadow: 0 18px 50px -24px var(--glow); }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 26px; }
   h3 { font-size: 18px; font-weight: 600; }

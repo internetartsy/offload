@@ -70,7 +70,7 @@
 </section>
 
 <style>
-  header { display: grid; gap: 14px; text-align: center; justify-items: center; margin-bottom: 56px; }
+  header { display: grid; gap: 14px; text-align: center; justify-items: center; margin-bottom: 36px; }
   .board { display: grid; gap: 40px; }
   .pile { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; min-height: 44px; }
   .chip {
@@ -78,11 +78,11 @@
     box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.4); will-change: transform; position: relative; z-index: 2;
   }
   .folders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .folder { background: var(--card); border-radius: var(--radius); padding: 18px; min-height: 180px; display: grid; align-content: start; gap: 14px; }
+  .folder { background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 18px; min-height: 180px; display: grid; align-content: start; gap: 14px; }
   .fname { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
   .fname svg { width: 22px; flex: none; fill: var(--rec); }
   .slots { display: grid; gap: 8px; }
-  .slot { font: 12px var(--mono); padding: 9px 12px; border-radius: 10px; background: var(--bg); color: var(--muted); }
+  .slot { font: 12px var(--mono); padding: 9px 12px; border-radius: 10px; background: var(--chip); color: var(--muted); }
   @media (max-width: 760px) {
     .folders { grid-template-columns: 1fr; }
     .folder { min-height: 0; }

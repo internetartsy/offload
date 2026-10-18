@@ -37,13 +37,13 @@
 </section>
 
 <style>
-  .marquee { overflow: hidden; margin-bottom: 72px; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+  .marquee { overflow: hidden; margin-bottom: 48px; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
   .belt { display: flex; gap: 56px; padding-right: 56px; width: max-content; animation: belt 48s linear infinite; }
   .belt span { font-size: clamp(28px, 4vw, 52px); font-weight: 700; letter-spacing: -0.03em; color: var(--card-2); white-space: nowrap; }
   .belt span:nth-child(3n + 1) { color: var(--text); }
   @keyframes belt { to { transform: translateX(-50%); } }
   .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .group { background: var(--card); border-radius: var(--radius); padding: 24px; display: grid; gap: 12px; align-content: start; }
+  .group { background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 24px; display: grid; gap: 12px; align-content: start; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   h3 { font-size: 20px; font-weight: 600; }
   .tag { font: 600 12px var(--font); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
@@ -52,7 +52,7 @@
   .phone { background: var(--bg); color: var(--text); border: 1px solid var(--line); }
   .how { color: var(--muted); font-size: 14px; }
   .cams { display: flex; flex-wrap: wrap; gap: 8px; }
-  .cam { background: var(--bg); padding: 7px 14px; border-radius: 999px; font: 500 14px var(--font); }
+  .cam { background: var(--chip); padding: 7px 14px; border-radius: 999px; font: 500 14px var(--font); }
   .note { color: var(--muted); font-size: 14px; margin-top: 18px; max-width: 75ch; }
   @media (max-width: 900px) { .groups { grid-template-columns: minmax(0, 1fr); } }
 </style>

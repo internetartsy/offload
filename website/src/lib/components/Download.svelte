@@ -130,14 +130,14 @@
 </section>
 
 <style>
-  .card { background: var(--card); border-radius: var(--radius); padding: 28px; max-width: 720px; }
+  .card { background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 28px; max-width: 720px; }
   form { display: grid; gap: 14px; }
-  .systems { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--bg); border-radius: 999px; justify-self: start; }
+  .systems { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--chip); border-radius: 999px; justify-self: start; }
   .systems button { border: 0; background: transparent; color: var(--muted); font: 600 14px var(--font); padding: 8px 18px; border-radius: 999px; cursor: pointer; }
   .systems button.on { background: var(--ink); color: var(--bg); }
   .req { color: var(--muted); font-size: 13.5px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; }
-  input { flex: 1 1 240px; min-width: 0; font: 500 16px var(--font); padding: 13px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  input { flex: 1 1 240px; min-width: 0; font: 500 16px var(--font); padding: 13px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--text); }
   input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
   .go { flex: 0 0 auto; border: 0; cursor: pointer; font: 600 15px var(--font); padding: 13px 22px; border-radius: 999px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 28px -10px var(--glow); }
   .go:disabled { opacity: 0.45; cursor: not-allowed; }

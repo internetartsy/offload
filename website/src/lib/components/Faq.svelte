@@ -25,7 +25,7 @@
 <style>
   .narrow { max-width: 760px; }
   .list { display: grid; gap: 10px; }
-  .item { background: var(--card); border-radius: 18px; }
+  .item { background: var(--card); box-shadow: var(--card-shadow); border-radius: 18px; }
   h3 { font-size: 17px; font-weight: 600; }
   button {
     width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px;

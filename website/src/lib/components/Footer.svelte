@@ -26,7 +26,7 @@
 </footer>
 
 <style>
-  footer { border-top: 1px solid var(--line); padding-block: 56px 40px; }
+  footer { border-top: 1px solid var(--line); padding-block: 44px 32px; }
   .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 40px; }
   .brand { display: flex; gap: 12px; align-items: start; }
   .mark { width: 30px; height: 30px; border-radius: 9px; background: var(--ink); position: relative; flex: none; }

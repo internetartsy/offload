@@ -19,7 +19,7 @@
 
 <style>
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .card { background: var(--card); border-radius: var(--radius); padding: 22px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+  .card { background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 22px; display: grid; gap: 8px; align-content: start; min-width: 0; }
   h3 { font-size: 18px; font-weight: 600; }
   p { color: var(--muted); font-size: 14.5px; }
   @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }

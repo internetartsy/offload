@@ -60,8 +60,7 @@
 </section>
 
 <style>
-  .story { background: var(--bg); }
-  .pin { min-height: 100svh; display: grid; align-items: center; padding-block: 80px 40px; }
+  .pin { min-height: 100svh; display: grid; align-items: center; padding-block: 72px 24px; }
   .grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 56px; align-items: center; width: 100%; }
   .grid > * { min-width: 0; }
   .copy { display: grid; gap: 18px; }
@@ -71,7 +70,7 @@
     opacity: 0.38; transition: opacity 0.4s, background 0.4s;
   }
   li.past { opacity: 0.6; }
-  li.on { opacity: 1; background: var(--card); }
+  li.on { opacity: 1; background: var(--card); box-shadow: var(--card-shadow); }
   .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); font: 600 13px var(--font); transition: background 0.4s, color 0.4s; }
   li.on .n { background: var(--rec); color: #fff; }
   li.past .n { background: var(--ink); color: var(--bg); }

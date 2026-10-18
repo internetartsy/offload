@@ -13,7 +13,7 @@
 </div>
 
 <style>
-  .guide { background: var(--card); border-radius: var(--radius); padding: 26px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .guide { background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 26px; display: grid; gap: 16px; align-content: start; min-width: 0; }
   h3 { font-size: 20px; font-weight: 600; }
   ol { margin: 0; padding-left: 22px; display: grid; gap: 16px; min-width: 0; }
   li { min-width: 0; }

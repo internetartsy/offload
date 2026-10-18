@@ -54,7 +54,7 @@
 </section>
 
 <style>
-  .tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--card); border-radius: 999px; margin-bottom: 22px; }
+  .tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--card); box-shadow: var(--card-shadow); border-radius: 999px; margin-bottom: 22px; }
   button { border: 0; background: transparent; color: var(--muted); font: 600 14px var(--font); padding: 9px 20px; border-radius: 999px; cursor: pointer; }
   button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
   .guides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
