@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "installers": "npm --prefix desktop run installers",
+    "installers:linux": "npm --prefix desktop run installers:linux",
+    "installers:windows": "npm --prefix desktop run installers:windows",
+    "update:local": "npm --prefix desktop run update:local"
+  }
+}
