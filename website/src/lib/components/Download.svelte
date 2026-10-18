@@ -86,7 +86,7 @@
     <SectionHead
       eyebrow="Download"
       title="Get the download link in your inbox"
-      lead="Enter your email and we'll send the installer for your computer straight away. Offload is a small native app: about 4 MB on a Mac."
+      lead="Enter your email and we'll send the installer straight away. Offload is a small native app: about 4 MB on a Mac. Windows and Ubuntu are coming soon."
     />
     <div class="card">
       {#if status === "sent"}
@@ -100,11 +100,14 @@
           <div class="systems" role="radiogroup" aria-label="Your computer">
             {#each downloads.systems as s}
               <button type="button" role="radio" aria-checked={system === s.id} class:on={system === s.id} onclick={() => (system = s.id)}>
-                {s.name}
+                {s.name}{#if s.soon}<small>&nbsp;· soon</small>{/if}
               </button>
             {/each}
           </div>
           <p class="req">{chosen.req} · {chosen.files.map((f) => f.file).join(" or ")}</p>
+          {#if chosen.soon}
+            <p class="soon">Offload for {chosen.name} is coming soon: the same app as on the Mac, released once it has been tested with real cameras. The Mac app is ready today.</p>
+          {:else}
           <div class="row">
             <label class="sr" for="dl-email">Email</label>
             <input id="dl-email" type="email" placeholder="you@example.com" autocomplete="email" bind:value={email} required />
@@ -119,6 +122,7 @@
           {/if}
           <p class="how">{chosen.how}</p>
           <p class="fine">We only use your email to send this link.</p>
+          {/if}
         </form>
       {/if}
     </div>
