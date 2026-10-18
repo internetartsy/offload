@@ -1,4 +1,5 @@
 {
+  "name": "offload",
   "private": true,
   "scripts": {
     "installers": "npm --prefix desktop run installers",
