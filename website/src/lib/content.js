@@ -195,17 +195,6 @@ export const connect = [
   },
 ];
 
-export const tree = [
-  { depth: 0, name: "Offload/", dim: "~/Movies/" },
-  { depth: 1, name: "4K 60fps Landscape/" },
-  { depth: 2, name: "DJI_20260802195620_0122_D.MP4", file: true },
-  { depth: 1, name: "1080p 30fps Portrait/" },
-  { depth: 2, name: "DJI_20261012013118_0093_D.MP4", file: true },
-  { depth: 2, name: "DJI_20261009234059_0087_D.MP4", file: true },
-  { depth: 1, name: "Photos/" },
-  { depth: 2, name: "DJI_20260903165023_0012_D.JPG", file: true },
-];
-
 // Copying is the same on every plan; paid plans add cloud backup once a
 // transfer is done (NAS, Nextcloud/WebDAV, S3-compatible today; Google Drive
 // next, so it is marked soon). Checkout isn't live yet: the buttons go to
