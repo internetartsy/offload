@@ -1,5 +1,6 @@
 <script>
   import { nav } from "../content.js";
+  import { Download } from "@lucide/svelte";
 </script>
 
 <div class="bar">
@@ -12,7 +13,7 @@
         <a href={item.href}>{item.label}</a>
       {/each}
     </div>
-    <a class="go" href="#download">Download</a>
+    <a class="go" href="#download"><Download size={14} aria-hidden="true" /> Download</a>
   </nav>
 </div>
 
@@ -38,6 +39,7 @@
   .links a { text-decoration: none; color: var(--muted); }
   .links a:hover { color: var(--text); }
   .go {
+    display: inline-flex; align-items: center; gap: 6px;
     background: var(--ink); color: var(--bg); text-decoration: none;
     font: 600 14px var(--font); padding: 9px 16px; border-radius: 999px; white-space: nowrap;
   }

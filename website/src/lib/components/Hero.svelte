@@ -10,6 +10,7 @@
   import AppWindow from "./AppWindow.svelte";
   import { hero, proof } from "../content.js";
   import { gsap, reduced, countUp } from "../motion.js";
+  import { Download, ArrowDown } from "@lucide/svelte";
 
   let root, stage, device;
   let p = $state(0.35);
@@ -59,8 +60,8 @@
     </h1>
     <p class="sub">{hero.sub}</p>
     <div class="cta">
-      <Button href="#download">Download for Mac</Button>
-      <a class="more" href="#how">See how it works <span aria-hidden="true">↓</span></a>
+      <Button href="#download"><Download size={16} aria-hidden="true" /> Download for Mac</Button>
+      <a class="more" href="#how">See how it works <ArrowDown size={14} aria-hidden="true" /></a>
     </div>
   </div>
 
@@ -102,9 +103,9 @@
   .end { display: block; margin-top: 0.18em; font-size: 0.42em; letter-spacing: -0.02em; font-weight: 600; opacity: 0.85; }
   .sub { color: var(--hero-sub); font-size: clamp(16px, 1.6vw, 19px); max-width: 54ch; }
   .cta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 22px; margin-top: 6px; }
-  .more { color: var(--hero-ink); font-weight: 600; text-decoration: none; font-size: 15px; }
-  .more span { display: inline-block; transition: transform 0.25s; }
-  .more:hover span { transform: translateY(3px); }
+  .more { display: inline-flex; align-items: center; gap: 6px; color: var(--hero-ink); font-weight: 600; text-decoration: none; font-size: 15px; }
+  :global(.more svg) { display: inline-block; transition: transform 0.25s ease; }
+  .more:hover :global(svg) { transform: translateY(3px); }
 
   .stage { position: relative; perspective: 1600px; padding: 70px 20px 0; max-width: 1040px; margin: 0 auto; }
   .device { transform-origin: 50% 100%; will-change: transform; }

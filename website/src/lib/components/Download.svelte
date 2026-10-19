@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import SectionHead from "./SectionHead.svelte";
   import { downloads } from "../content.js";
+  import { CheckCircle2, Mail } from "@lucide/svelte";
 
   // Lead with the visitor's own system (Mac unless the browser says otherwise).
   let system = $state("mac");
@@ -91,7 +92,10 @@
     <div class="card">
       {#if status === "sent"}
         <div class="sent" role="status">
-          <h3>Check your inbox</h3>
+          <div class="sent-header">
+            <CheckCircle2 size={24} class="sent-icon" />
+            <h3>Check your inbox</h3>
+          </div>
           <p>We sent the {chosen.name} download link to <strong>{email.trim()}</strong>. It can take a minute; look in spam if it doesn't show up.</p>
           <button class="link" onclick={() => (status = "idle")}>Send to another address</button>
         </div>
@@ -112,6 +116,7 @@
             <label class="sr" for="dl-email">Email</label>
             <input id="dl-email" type="email" placeholder="you@example.com" autocomplete="email" bind:value={email} required />
             <button type="submit" class="go" disabled={!valid || !token || status === "sending" || !enabled}>
+              <Mail size={16} aria-hidden="true" />
               {status === "sending" ? "Sending…" : `Email me the ${chosen.name} link`}
             </button>
           </div>
@@ -139,13 +144,15 @@
   .row { display: flex; flex-wrap: wrap; gap: 10px; }
   input { flex: 1 1 240px; min-width: 0; font: 500 16px var(--font); padding: 13px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--text); }
   input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
-  .go { flex: 0 0 auto; border: 0; cursor: pointer; font: 600 15px var(--font); padding: 13px 22px; border-radius: 999px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 28px -10px var(--glow); }
+  .go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; border: 0; cursor: pointer; font: 600 15px var(--font); padding: 13px 22px; border-radius: 999px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 28px -10px var(--glow); }
   .go:disabled { opacity: 0.45; cursor: not-allowed; }
   .check { min-height: 65px; }
   .err { color: var(--rec); font-size: 14px; }
   .soon { color: var(--muted); font-size: 14px; }
   .how, .fine { color: var(--muted); font-size: 13.5px; }
-  .sent h3 { font-size: 22px; font-weight: 600; }
+  .sent-header { display: flex; align-items: center; gap: 10px; }
+  :global(.sent-icon) { color: var(--ok); flex: none; }
+  .sent h3 { font-size: 22px; font-weight: 600; margin: 0; }
   .sent p { color: var(--muted); margin-top: 8px; }
   .link { margin-top: 14px; border: 0; background: none; padding: 0; color: var(--text); font: 600 14px var(--font); cursor: pointer; text-decoration: underline; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

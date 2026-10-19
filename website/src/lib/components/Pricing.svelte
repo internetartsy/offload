@@ -1,6 +1,7 @@
 <script>
   import SectionHead from "./SectionHead.svelte";
   import { pricing } from "../content.js";
+  import { Check, Minus } from "@lucide/svelte";
 </script>
 
 <section class="section" id="pricing">
@@ -23,7 +24,13 @@
           <ul class="extras">
             {#each plan.extras as extra}
               <li class:off={extra.off}>
-                <span class="mark" aria-hidden="true">{extra.off ? "–" : "+"}</span>
+                <span class="mark" aria-hidden="true">
+                  {#if extra.off}
+                    <Minus size={13} strokeWidth={2.5} />
+                  {:else}
+                    <Check size={13} strokeWidth={2.5} />
+                  {/if}
+                </span>
                 {extra.text}{#if extra.off}<span class="sr"> (not included)</span>{/if}
                 {#if extra.soon}<span class="soon">Soon</span>{/if}
               </li>
@@ -35,7 +42,9 @@
     </div>
     <p class="includes-title">{pricing.includesTitle}</p>
     <ul class="includes">
-      {#each pricing.includes as item}<li>{item}</li>{/each}
+      {#each pricing.includes as item}
+        <li><Check size={14} strokeWidth={2.5} class="include-check" /> <span>{item}</span></li>
+      {/each}
     </ul>
     {#if pricing.note}<p class="note">{pricing.note}</p>{/if}
   </div>
@@ -64,7 +73,8 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .includes-title { text-align: center; font: 600 13px var(--font); color: var(--muted); margin-top: 28px; }
   .includes { list-style: none; padding: 0; margin: 10px auto 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; color: var(--text); font-size: 14px; }
-  .includes li::before { content: "✓"; color: var(--ok); font-weight: 700; margin-right: 8px; }
+  .includes li { display: inline-flex; align-items: center; gap: 6px; }
+  :global(.include-check) { color: var(--ok); flex: none; }
   .note { color: var(--muted); font-size: 13px; text-align: center; margin-top: 14px; }
   @media (max-width: 900px) { .plans { grid-template-columns: minmax(0, 1fr); } .per { min-height: 0; } }
 </style>
