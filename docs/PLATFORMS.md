@@ -218,8 +218,16 @@ status bar, the rounded corners and the home indicator
 
 ## What the website claims
 
-`website/src/lib/content.js` lists iPad and Android tablets as live today and
-Windows and Ubuntu as coming soon. Against the tree, Windows and Ubuntu build
-and run but have not copied from a camera, and the tablet builds have not been
-generated yet — the engine and interface are ready for them, the native Wi-Fi
-join is not. The table above is what the code supports.
+The site is its own repo now
+([`offload-site`](https://github.com/internetartsy/offload-site), copy in
+`src/lib/content.js`), so the two can drift. It carries its own guard against
+that: `claims.json` records what this repo ships and `npm run check:claims`
+fails the site's CI when the copy claims more, with iPad, iPadOS and Android
+tablet named as not shipped so no page can offer them.
+
+Against this tree that is right. Windows and Ubuntu build and run but have not
+copied from a camera. The tablet builds are not generated at all yet: the
+engine and the interface are ready for them, the native Wi-Fi join is not, so
+nothing is downloadable and the site must not say otherwise. The table above is
+what the code supports; when a platform here starts shipping, `claims.json`
+changes in the other repo too.

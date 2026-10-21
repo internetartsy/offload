@@ -28,7 +28,7 @@ the save folder.
                │ licence key ⇄ signed token          │ latest.json + signed bundles
 ┌──────────────┴────────────────┐    ┌───────────────┴───────────────┐
 │ Checkout Worker (Cloudflare)  │    │ offload-releases (public)     │
-│ website/api/checkout/         │    │ filled by GitHub Actions on   │
+│ offload-site api/checkout/    │    │ filled by GitHub Actions on   │
 └──────▲─────────────▲──────────┘    │ a v* tag (build.yml)          │
        │ buy         │ webhooks      └───────────────────────────────┘
   Website (Vercel)  Stripe / Razorpay
@@ -274,8 +274,9 @@ The app (Rust, `cd desktop/src-tauri && cargo test`):
   (`fixtures/license/tokens.json`) verify; expired, tampered and foreign-key
   tokens are refused; the memory cache follows the file and the end date.
 
-The Workers (Node, no network): `node --test website/api/download-link.test.mjs
-website/api/checkout/checkout.test.mjs` with fake providers and real
+The Workers (Node, no network) now live in internetartsy/offload-site and run
+there: `node --test api/download-link.test.mjs
+api/checkout/checkout.test.mjs` with fake providers and real
 signatures (forged, stale, wrong-amount and repeated webhooks).
 
 Tests never touch the real Bluetooth radio, Wi-Fi, save folders, folder

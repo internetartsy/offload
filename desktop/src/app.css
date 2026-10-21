@@ -28,7 +28,8 @@
 }
 
 /*
- * Offload tokens, the same palette as the website (website/src/app.css):
+ * Offload tokens, the same palette as the site (src/app.css in
+ * internetartsy/offload-site):
  * record-red sky fading to white, soft grey cards, ink-black actions.
  * The shadcn-svelte slots (background, primary, muted …) point at them, so
  * every copied-in component picks up the Offload look without edits.
