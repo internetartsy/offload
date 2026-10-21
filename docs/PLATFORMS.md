@@ -218,7 +218,8 @@ status bar, the rounded corners and the home indicator
 
 ## What the website claims
 
-`website/src/lib/content.js` lists iPad and Android tablets as live today and
+The site ([`offload-site`](https://github.com/internetartsy/offload-site), `src/lib/content.js`) lists iPad and
+Android tablets as live today and
 Windows and Ubuntu as coming soon. Against the tree, Windows and Ubuntu build
 and run but have not copied from a camera, and the tablet builds have not been
 generated yet — the engine and interface are ready for them, the native Wi-Fi

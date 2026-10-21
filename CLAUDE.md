@@ -3,12 +3,14 @@
 Offload 2.0 is the Tauri app in `desktop/` (Rust engine + Svelte screens).
 The Python desktop app it replaced is on the `python` branch; don't revive it
 on `main`. Work inside one folder at a time; read that folder's `CLAUDE.md`.
+The product site used to be `website/` here and now lives in its own repo,
+`internetartsy/offload-site`.
 
 | Folder | Read |
 | --- | --- |
 | `desktop/` — Offload (Tauri 2, Rust, Svelte 5) | `desktop/CLAUDE.md`, skill `offload-desktop` |
 | `phone/` — V2 phone apps + the Python receiver | `phone/CLAUDE.md`, skill `offload-phone` |
-| `website/` — product site (Svelte 5) | `website/src/lib/content.js` holds all copy |
+| the product site | its own repo, [`offload-site`](https://github.com/internetartsy/offload-site) |
 
 Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/PLATFORMS.md).
 
