@@ -15,20 +15,33 @@ the person's own cloud. The copy on their computer stays the source of truth.
    space" after an upload. (`CLAUDE.md` rule 3.)
 2. **Only finished copies.** Offer files whose transfer status is `done` and
    that are still on disk (`cloud::choose`). Never upload a partial `.part`.
-3. **Done means verified.** A file counts as uploaded only when the cloud
-   reports the same size back (`queue.rs`). A size mismatch is an error and the
-   file is sent again next time. A file already in the cloud at the same size
-   is `skipped`, not re-sent.
+3. **Done means verified; saved once only.** A file counts as uploaded only
+   when the cloud reports the same size back (`queue.rs`). Every upload is
+   recorded by content (SHA-256) per destination in `<data>/cloud-ledger.json`
+   (`ledger.rs`, kept in memory after the first read): content a destination
+   already has is `skipped` without a network call, even under another name
+   or folder. Fingerprints come from the copy's own verification
+   (`.osmorelay-copied.json` in the save folder) when it has one; otherwise a
+   file is hashed once and cached by size and time. Removing a destination
+   forgets its records.
 4. **Secrets live in the OS keychain** (`config::Keychain`, service
    `app.offload.desktop.cloud`, account = destination id). Never put a
    password, secret key or OAuth token in `cloud-destinations.json`,
    `settings.json`, the connection log, a snapshot sent to the window, or a
    test fixture. Snapshots expose only `has_secret`.
-5. **Paid only, checked in the engine.** `cloud_start` and
-   `cloud_resume_interrupted` call `require_cloud_plan`; the UI's lock is a
-   courtesy, not the check. `cloud::plan` lets debug builds through and reads
-   `<data>/license.json` in release: a placeholder until signed licences
-   (step 3). Don't widen it.
+5. **Paid accounts only, no free tier, checked in the engine.** Adding,
+   editing, testing destinations and uploading all call `require_cloud_plan`
+   (`cloud_save_destination`, `cloud_test_destination`, `cloud_start`,
+   `cloud_resume_interrupted`); on the free plan `cloud_state` returns no
+   destinations. Only removing one (and its keychain secret) is always
+   allowed. The UI's lock is a courtesy, not the check. The license is
+   verified once and cached in memory until `license.json` changes or the
+   plan ends (`license::current`). `cloud::plan` lets debug builds through; release
+   builds need a license token in `<data>/license.json`, Ed25519-signed by the
+   checkout Worker and checked offline against `license::PUBLIC_KEY`
+   (`src-tauri/src/license.rs`). Don't widen it.
+   A license that ends mid-upload lets the running batch finish; new uploads
+   are refused (the check runs when a batch starts or resumes).
 6. **Background and resumable.** One batch at a time, on its own thread,
    saved to `<data>/cloud-queue.json` after every change. A file interrupted
    mid-upload restarts from zero (aborted, never left looking complete).

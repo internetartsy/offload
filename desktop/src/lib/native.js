@@ -44,6 +44,8 @@ const native = {
   cloudPause: () => invoke("cloud_pause"),
   cloudResume: () => invoke("cloud_resume"),
   cloudCancel: () => invoke("cloud_cancel"),
+  licenseState: () => invoke("license_state"),
+  licenseActivate: (code) => invoke("license_activate", { code }),
 };
 
 const engine = native;
