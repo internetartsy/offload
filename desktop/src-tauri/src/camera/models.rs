@@ -64,6 +64,7 @@ pub fn models() -> Vec<CameraModel> {
     let mut pocket3 = CameraModel::dji("Osmo Pocket 3", 0x0020, true);
     pocket3.single_sd = true;
     vec![
+        CameraModel::dji("Osmo Action", 0x0006, false),
         CameraModel::dji("Osmo Action 2", 0x0010, false),
         CameraModel::dji("Osmo Action 3", 0x0012, false),
         CameraModel::dji("Osmo Action 4", 0x0014, true),
@@ -107,10 +108,11 @@ fn product_type_to_model(product: u16) -> Option<u16> {
     })
 }
 
-const NAME_HINTS: [(&str, u16); 10] = [
+const NAME_HINTS: [(&str, u16); 11] = [
     ("pocket4p", 0x0022), ("pocket4", 0x0021), ("pocket3", 0x0020), ("nano", 0x0019),
     ("action6", 0x0018), ("action5", 0x0015), ("action4", 0x0014),
     ("action3", 0x0012), ("action2", 0x0010), ("osmo360", 0x0017),
+    ("action", 0x0006),
 ];
 
 /// Decode the manufacturer payload (company id stripped) to a classic model id.
@@ -235,6 +237,8 @@ mod tests {
 
     #[test]
     fn classic_advert_and_unsupported_360() {
+        let a = classify_dji("u", Some("OsmoAction-1"), Some(-60), &mfr(0x08AA, &[0x06, 0x00])).unwrap();
+        assert_eq!(a.model.unwrap().name, "Osmo Action");
         let a4 = classify_dji("u", Some("OsmoAction4-1"), Some(-60), &mfr(0x08AA, &[0x14, 0x00])).unwrap();
         assert_eq!(a4.model.unwrap().name, "Osmo Action 4");
         let o360 = classify_dji("u", Some("Osmo360-1"), Some(-60), &mfr(0x08AA, &[0x17, 0x00])).unwrap();
