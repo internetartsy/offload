@@ -48,7 +48,7 @@
 
 <!-- A Mac toolbar in the title bar: room on the left for the window buttons,
      drag anywhere that isn't a control. -->
-<header class={["safe-top relative z-20 flex h-[52px] items-center gap-1 border-b border-black/5 bg-background/75 pr-3 backdrop-blur-xl dark:border-white/10", mac ? "pl-[96px]" : "pl-4"]} data-tauri-drag-region>
+<header class={["safe-top relative z-20 flex min-h-[52px] items-center gap-1 border-b border-black/5 bg-background/75 pr-3 backdrop-blur-xl dark:border-white/10", mac ? "pl-[96px]" : "pl-4"]} data-tauri-drag-region>
   <div class="flex items-center gap-2" data-tauri-drag-region>
     <span class="relative size-6 rounded-md bg-primary" aria-hidden="true">
       <span class="absolute right-1 top-1 size-1.5 rounded-full bg-rec"></span>

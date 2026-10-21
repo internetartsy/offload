@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 import { ipads, ipadsIn, layoutFor, minAndroidWidth, REGULAR_FROM, tapTarget, WIDE_FROM } from "./tablets.js";
 
-test("a rotation keeps the same layout for every iPad", () => {
+test("a rotation never drops an iPad below its upright layout", () => {
   for (const { name, points } of ipads) {
     const [w, h] = points;
     const upright = layoutFor(w, h);

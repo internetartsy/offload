@@ -115,7 +115,7 @@
 
   <main class="pane relative min-h-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
-    <div class="safe-x mx-auto w-full px-5 py-6 sm:py-8" style="max-width: {viewport.columnMax}px">
+    <div class="safe-x mx-auto w-full py-6 sm:py-8" style="--gutter: 1.25rem; max-width: {viewport.columnMax}px">
     {#if showOffload}
       <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
     {:else}
@@ -134,7 +134,7 @@
     <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => (asking = null)} />
   {/if}
 
-  <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 px-4 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" data-tauri-drag-region>
+  <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>copy only. your camera's clips stay untouched ✌️</span>
     <button title={version ? `Offload ${version}` : undefined} class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
       {checking ? "Checking…" : "Check for updates"}

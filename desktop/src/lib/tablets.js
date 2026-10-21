@@ -33,8 +33,9 @@ export const androidTablets = [
 export const minAndroidWidth = 600;
 
 /**
- * The three layouts, by the window's shorter side so a rotation picks the
- * same one both ways up:
+ * The three layouts. `wide` goes by the window's width, so a tablet on its
+ * side gets the full layout; below that the choice goes by the shorter side,
+ * so a narrow split view stays `compact` whichever way the tablet is held.
  * - `compact` — a phone, or a tablet in a narrow split view: one column,
  *   nothing optional.
  * - `regular` — a tablet upright: one column with tablet-sized targets.
@@ -47,7 +48,7 @@ export const REGULAR_FROM = 600;
 /** Where `wide` starts: an 11" iPad on its side, and the desktop window's own width. */
 export const WIDE_FROM = 1024;
 
-/** The layout for a window, measured on its shorter side. */
+/** The layout for a window: `wide` on its width, the other two on its shorter side. */
 export function layoutFor(width, height = Infinity) {
   const shorter = Math.min(width, height);
   if (width >= WIDE_FROM) return "wide";

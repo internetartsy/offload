@@ -5,7 +5,8 @@
 //! camera's Wi-Fi is joined, how a save folder is chosen, and whether
 //! Bluetooth has to be asked for at runtime — so every platform difference in
 //! the engine is named here rather than spelled out again at each call site.
-//! The window reads the same answers from `capabilities` (`src/lib/host.js`).
+//! The window reads the same answers from `capabilities`; the words that go
+//! with them live in `src/lib/platform.js`.
 //!
 //! Bluetooth, the datalink and the resumable HTTP copy need nothing
 //! platform-specific: btleplug covers all five, and sockets are sockets.

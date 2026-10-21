@@ -197,16 +197,23 @@
   --tap: 0px;
 }
 
-/* The safe area, on the edges the system can cover. */
+/* The safe area, on the edges the system can cover. These rules sit outside
+   Tailwind's layers, so they outrank a `px-*` utility on the same element and
+   would leave it with no padding at all once the insets are 0 (every desktop).
+   So the element's own gutter comes in as `--gutter` and the inset is added to
+   it rather than replacing it. */
 .safe-x {
-  padding-left: max(env(safe-area-inset-left), 0px);
-  padding-right: max(env(safe-area-inset-right), 0px);
+  padding-left: calc(env(safe-area-inset-left, 0px) + var(--gutter, 0px));
+  padding-right: calc(env(safe-area-inset-right, 0px) + var(--gutter, 0px));
 }
 .safe-top {
-  padding-top: env(safe-area-inset-top);
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--gutter-t, 0px));
 }
+/* `padding-block` from a `py-*` utility sets the bottom too, so this would
+   wipe it out on a desktop just as `.safe-x` would: the gutter comes in the
+   same way. */
 .safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gutter-b, 0px));
 }
 
 /* Upright or narrow: bigger targets. A tablet on its side falls through to the

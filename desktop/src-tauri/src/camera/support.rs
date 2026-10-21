@@ -78,7 +78,7 @@ const GOPRO: [&str; 5] = ["HERO13 Black", "HERO12 Black", "HERO11 Black", "HERO1
 
 /// Everything else that comes in from the phone. These have no driver of their
 /// own and need none: the phone app sends whatever the camera's own app saved.
-const PHONE_ONLY: [&str; 4] = ["Hover Air X1", "Hover Air Versa", "Akaso", "SJCAM"];
+const PHONE_ONLY: [&str; 5] = ["Hover Air X1", "Hover Air Versa", "Akaso", "SJCAM", "Sony"];
 
 /// Every body Offload has an answer for, direct ones first.
 pub fn catalogue() -> Vec<Camera> {

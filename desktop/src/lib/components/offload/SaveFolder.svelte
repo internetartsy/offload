@@ -56,7 +56,9 @@
             <span class="truncate font-mono">{r.display}</span>
           </button>
         {/each}
-        <div class="my-1 border-t"></div>
+        {#if places.can_choose || places.destination !== places.default}
+          <div class="my-1 border-t"></div>
+        {/if}
         <!-- `can_choose` is false on a tablet, where there is no path outside
              the app to pick; the recent list and the default still work. -->
         {#if places.can_choose}

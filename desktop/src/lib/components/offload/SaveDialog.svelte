@@ -102,15 +102,19 @@
           </label>
         {/each}
       </RadioGroup.Root>
-      <div class="px-2">
-        <button
-          class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50"
-          onclick={chooseOther}
-          disabled={busy}
-        >
-          <Plus class="size-4 shrink-0" /> Choose another folder…
-        </button>
-      </div>
+      <!-- `can_choose` is false on a tablet, where there is no path outside the
+           app to pick; the recent folders and the default still work. -->
+      {#if places.can_choose}
+        <div class="px-2">
+          <button
+            class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50"
+            onclick={chooseOther}
+            disabled={busy}
+          >
+            <Plus class="size-4 shrink-0" /> Choose another folder…
+          </button>
+        </div>
+      {/if}
 
       <div class="mx-5 mt-3 rounded-lg border p-3">
         <span class="block text-[13px] font-medium">Folders inside the save folder</span>

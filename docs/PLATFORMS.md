@@ -172,8 +172,10 @@ build:
 Offload lays out by the room the window has, not by the device it runs on, so
 an 11" iPad upright and a half-width desktop window get the same single column
 and the same iPad on its side gets the same layout as a MacBook. Three
-layouts, chosen on the window's **shorter** side so a rotation picks the same
-one both ways up (`src/lib/tablets.js`, `src/lib/layout.svelte.js`):
+layouts: `wide` goes by the window's **width**, so any tablet on its side gets
+the full layout, and below that the choice goes by the **shorter** side, so a
+narrow split view stays `compact` whichever way the tablet is held
+(`src/lib/tablets.js`, `src/lib/layout.svelte.js`):
 
 | Layout | From | What it is |
 | --- | --- | --- |
