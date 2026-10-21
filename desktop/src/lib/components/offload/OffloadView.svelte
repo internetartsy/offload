@@ -1,5 +1,5 @@
 <script>
-  import { fileManager } from "$lib/platform.js";
+  import { fileManager, wifiHint } from "$lib/platform.js";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Camera from "@lucide/svelte/icons/camera";
   import Folder from "@lucide/svelte/icons/folder";
@@ -129,8 +129,11 @@
 
     {#if job.phase === "manual_join" && job.wifi.password}
       <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/20 dark:bg-amber-500/5">
+        <!-- The only step a tablet always needs: iPadOS and Android keep
+             joining a network to themselves, so the person taps it in
+             Settings and the copy picks up from there. -->
         <div class="text-sm font-medium text-amber-900 dark:text-amber-200">
-          Join this network from the Wi-Fi menu. Offload carries on by itself once you're connected.
+          {wifiHint ?? "Join this network from the Wi-Fi menu."} Offload carries on by itself once you're connected.
         </div>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <CopyField label="Network" value={job.wifi.ssid} />

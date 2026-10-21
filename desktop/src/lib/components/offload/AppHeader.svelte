@@ -19,7 +19,9 @@
 
   // macOS draws the window's close/minimise/zoom buttons inside this toolbar
   // (overlay title bar), so it leaves room for them; Windows and Ubuntu keep
-  // their own title bar above the toolbar and need no room.
+  // their own title bar above the toolbar, and a tablet has no window
+  // buttons at all, so neither needs the room. On a tablet the toolbar sits
+  // under the status bar instead, which `safe-top` keeps clear of.
   const mac = platform === "mac";
   const label = $derived(
     `${dark ? "Dark" : "Light"} now. Switches by itself at ${String(LIGHT_FROM).padStart(2, "0")}:00 and ${DARK_FROM}:00; click to switch now.`,
@@ -46,7 +48,7 @@
 
 <!-- A Mac toolbar in the title bar: room on the left for the window buttons,
      drag anywhere that isn't a control. -->
-<header class={["relative z-20 flex h-[52px] items-center gap-1 border-b border-black/5 bg-background/75 pr-3 backdrop-blur-xl dark:border-white/10", mac ? "pl-[96px]" : "pl-4"]} data-tauri-drag-region>
+<header class={["safe-top relative z-20 flex h-[52px] items-center gap-1 border-b border-black/5 bg-background/75 pr-3 backdrop-blur-xl dark:border-white/10", mac ? "pl-[96px]" : "pl-4"]} data-tauri-drag-region>
   <div class="flex items-center gap-2" data-tauri-drag-region>
     <span class="relative size-6 rounded-md bg-primary" aria-hidden="true">
       <span class="absolute right-1 top-1 size-1.5 rounded-full bg-rec"></span>

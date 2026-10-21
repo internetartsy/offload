@@ -48,7 +48,13 @@
       "minimumSystemVersion": "11.0"
     },
     "createUpdaterArtifacts": false,
-    "windows": {}
+    "windows": {},
+    "iOS": {
+      "minimumSystemVersion": "16.0"
+    },
+    "android": {
+      "minSdkVersion": 26
+    }
   },
   "plugins": {
     "updater": {

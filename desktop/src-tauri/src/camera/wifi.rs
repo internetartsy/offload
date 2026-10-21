@@ -132,7 +132,17 @@ pub fn join(ssid: &str, password: &str, run: &Runner, platform: &str) -> Result<
             Ok(())
         }
         "windows" => join_windows(ssid, password, run),
-        _ => Err(JoinError("Automatic Wi-Fi join is not available on this system.".into())),
+        // iPadOS and Android keep joining a network to themselves — only
+        // `NEHotspotConfiguration` and `WifiNetworkSpecifier` can do it — and
+        // a system nobody built for has no command worth trying. Which
+        // platforms land here is also what `host::of(…).joins_wifi_itself()`
+        // reports, and a test holds the two together. The wording carries
+        // "not available" because `join_and_wait` stops retrying on that and
+        // falls through to the manual join: Offload shows the network and its
+        // password, the person joins from Settings, and the copy carries on.
+        _ => Err(JoinError(format!(
+            "Joining a camera's Wi-Fi from inside the app is not available on this system. Join {ssid} from the Wi-Fi settings and Offload carries on from there."
+        ))),
     }
 }
 
@@ -153,7 +163,9 @@ pub const CAMERA_SUBNET: &str = "192.168.2.";
 
 /// This computer has an address on the camera's network: the join worked,
 /// whether or not the camera answers a port yet (seen live: 192.168.2.150
-/// while 192.168.2.1 answered neither 80 nor 7001).
+/// while 192.168.2.1 answered neither 80 nor 7001). A tablet has no tool that
+/// reads its own address, so there the answer is always no and
+/// [`camera_answers`] is the only test.
 pub fn on_camera_network(run: &Runner) -> bool {
     address_on_camera_network(&wifi_address(run))
 }
@@ -206,6 +218,9 @@ fn wifi_address_on(run: &Runner, platform: &str) -> String {
             }
             _ => "none yet".into(),
         },
+        // No `ipconfig`/`hostname` on a tablet, and nothing to gain by
+        // guessing: `camera_answers` is the test that matters there.
+        "ios" | "android" => "not read on a tablet".into(),
         _ => "not checked on this system".into(),
     }
 }
@@ -321,6 +336,35 @@ mod tests {
         assert_eq!(calls.lock().unwrap()[0], ["nmcli", "device", "wifi", "connect", "Cam", "password", "pw"]);
         let (run, _) = runner(vec![]);
         assert!(join("Cam", "pw", run.as_ref(), "plan9").unwrap_err().0.contains("not available"));
+    }
+
+    #[test]
+    fn a_tablet_falls_through_to_the_manual_join() {
+        for platform in ["ios", "android"] {
+            let (run, calls) = runner(vec![]);
+            let err = join("OsmoPocket4P-6E55", "secretkey", run.as_ref(), platform).unwrap_err();
+            // The wording is load-bearing: join_and_wait stops retrying on it.
+            assert!(err.0.contains("not available"), "{platform}: {}", err.0);
+            assert!(err.0.contains("OsmoPocket4P-6E55"), "say which network to join");
+            assert!(!err.0.contains("secretkey"), "never put the camera's key in a message that gets logged");
+            assert!(calls.lock().unwrap().is_empty(), "{platform} has no command to run");
+            let (run, calls) = runner(vec![]);
+            assert_eq!(wifi_address_on(run.as_ref(), platform), "not read on a tablet");
+            assert!(calls.lock().unwrap().is_empty());
+        }
+    }
+
+    /// `host` tells the window which platforms join by themselves; `join` is
+    /// what actually does it. A platform in one list and not the other would
+    /// show the wrong screen, so they are checked against each other.
+    #[test]
+    fn join_agrees_with_what_host_promises() {
+        for os in crate::camera::host::PLATFORMS {
+            let promised = crate::camera::host::of(os).joins_wifi_itself();
+            let (run, _) = runner(vec![]);
+            let refused = join("Cam", "pw", run.as_ref(), os).is_err_and(|e| e.0.contains("not available"));
+            assert_ne!(promised, refused, "{os}: host says {promised}, join says {}", !refused);
+        }
     }
 
     #[test]
