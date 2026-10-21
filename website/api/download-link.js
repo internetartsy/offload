@@ -25,6 +25,50 @@ const FILES = {
   windows: { name: "Windows", files: ["Offload-Setup.exe"] },
   ubuntu: { name: "Ubuntu", files: ["offload_amd64.deb", "Offload.AppImage"] },
 };
+
+export function modelDetails(model) {
+  if (!model) {
+    return {
+      tip: "Open it, allow Bluetooth when asked, then Find my camera → Connect.",
+      label: "",
+    };
+  }
+  const m = model.toLowerCase();
+  if (m.includes("pocket 4") || m.includes("pocket 4 pro")) {
+    return {
+      tip: "Power on your Pocket 4, allow Bluetooth & Local Network on your computer, then tap Connect. Tap approve on the camera screen the first time.",
+      label: ` · ready for ${model}`,
+    };
+  }
+  if (m.includes("pocket 3")) {
+    return {
+      tip: "Power on your Pocket 3, tap Connect in Offload, and approve on the camera touchscreen.",
+      label: ` · ready for ${model}`,
+    };
+  }
+  if (m.includes("action") || m.includes("nano")) {
+    return {
+      tip: `Power on your ${model} and keep it close. Offload pairs over Bluetooth and copies over the camera's own Wi-Fi.`,
+      label: ` · ready for ${model}`,
+    };
+  }
+  if (m.includes("insta360") || m.includes("osmo 360")) {
+    return {
+      tip: `Because ${model} uses proprietary Wi-Fi, save clips to your phone first, then Offload relays them straight to your computer at original quality.`,
+      label: ` · ${model} relay`,
+    };
+  }
+  if (m.includes("gopro") || m.includes("hero")) {
+    return {
+      tip: `Put your ${model} in Wireless Connections → Connect Device, then connect from Offload.`,
+      label: ` · ready for ${model}`,
+    };
+  }
+  return {
+    tip: `Power on your ${model}, allow Bluetooth when asked, then Find my camera → Connect.`,
+    label: ` · ${model}`,
+  };
+}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Emails one address may receive per day, whoever asks. */
 export const PER_RECIPIENT_PER_DAY = 2;
@@ -111,6 +155,7 @@ export default {
     }
     const email = String(body.email || "").trim().toLowerCase().slice(0, 254);
     const system = FILES[body.system] ? body.system : "mac";
+    const model = typeof body.model === "string" ? body.model.trim().slice(0, 64) : "";
     if (!EMAIL.test(email)) return json({ error: "That email address doesn't look right." }, 400, origin);
 
     if (!(await turnstileOk(body.turnstile, ip, env, origin))) {
@@ -126,18 +171,21 @@ export default {
     await env.SENT.put(key, String(count + 1), { expirationTtl: DAY_SECONDS });
 
     const { name, files } = FILES[system];
+    const { tip, label } = modelDetails(model);
     const links = files.map((f) => `${env.DOWNLOAD_BASE.replace(/\/$/, "")}/${f}`);
+    const modelHeader = model ? `<p style="font-weight:600; color:#18181b">Configured for ${escape(model)}</p>` : "";
     const html = `
-      <p>Here's Offload for ${name}.</p>
+      <p>Here's Offload for ${escape(name)}.</p>
+      ${modelHeader}
       ${links.map((l, i) => `<p><a href="${escape(l)}">Download ${escape(files[i])}</a></p>`).join("")}
-      <p>Open it, allow Bluetooth when asked, then Find my camera → Connect.</p>
+      <p>${escape(tip)}</p>
       <p style="color:#6b7178">You're getting this because this address asked for the download on the Offload website.</p>`;
-    const text = `Here's Offload for ${name}.\n\n${links.join("\n")}\n\nOpen it, allow Bluetooth when asked, then Find my camera → Connect.`;
+    const text = `Here's Offload for ${name}.${model ? `\nConfigured for ${model}` : ""}\n\n${links.join("\n")}\n\n${tip}`;
 
     const sent = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env.FROM_EMAIL, to: [email], subject: `Your Offload download for ${name}`, html, text }),
+      body: JSON.stringify({ from: env.FROM_EMAIL, to: [email], subject: `Your Offload download for ${name}${label}`, html, text }),
     });
     if (!sent.ok) return json({ error: "That didn't send. Try again in a minute." }, 502, origin);
     return json({ sent: true }, 200, origin);

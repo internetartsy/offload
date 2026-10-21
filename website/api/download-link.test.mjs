@@ -97,3 +97,28 @@ test("rejects bad input before sending", async () => {
   assert.equal((await worker.fetch(post({ ...ok, pad: "x".repeat(5000) }), env)).status, 413);
   assert.equal(sent.length, 0);
 });
+
+test("customizes email subject and instructions when a camera model is provided", async () => {
+  const { env, sent } = setup();
+  
+  // Pocket 4 Pro
+  await worker.fetch(post({ ...ok, model: "Osmo Pocket 4 Pro" }), env);
+  assert.equal(sent[0].subject, "Your Offload download for macOS · ready for Osmo Pocket 4 Pro");
+  assert.ok(sent[0].html.includes("Configured for Osmo Pocket 4 Pro"));
+  assert.ok(sent[0].html.includes("Power on your Pocket 4"));
+
+  // Action 5 Pro
+  await worker.fetch(post({ ...ok, email: "action@example.com", model: "Osmo Action 5 Pro" }), env);
+  assert.equal(sent[1].subject, "Your Offload download for macOS · ready for Osmo Action 5 Pro");
+  assert.ok(sent[1].html.includes("Power on your Osmo Action 5 Pro"));
+
+  // Insta360 X5 (Relay)
+  await worker.fetch(post({ ...ok, email: "insta@example.com", model: "Insta360 X5" }), env);
+  assert.equal(sent[2].subject, "Your Offload download for macOS · Insta360 X5 relay");
+  assert.ok(sent[2].html.includes("Because Insta360 X5 uses proprietary Wi-Fi"));
+
+  // GoPro
+  await worker.fetch(post({ ...ok, email: "gopro@example.com", model: "GoPro HERO12 Black" }), env);
+  assert.equal(sent[3].subject, "Your Offload download for macOS · ready for GoPro HERO12 Black");
+  assert.ok(sent[3].html.includes("Wireless Connections"));
+});

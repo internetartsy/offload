@@ -349,6 +349,12 @@ export const downloads = {
   mailEndpoint: null,
   turnstileSiteKey: null,
   version: "2.0.0",
+  cameraModels: [
+    { label: "DJI Osmo Pocket", models: ["Osmo Pocket 4 Pro", "Osmo Pocket 4", "Osmo Pocket 3"] },
+    { label: "DJI Osmo Action", models: ["Osmo Action 6", "Osmo Action 5 Pro", "Osmo Action 4", "Osmo Action 3", "Osmo Action 2", "Osmo Action", "Osmo Nano"] },
+    { label: "GoPro", models: ["GoPro HERO13 Black", "GoPro HERO12 Black", "GoPro HERO11 Black", "GoPro HERO10 Black", "GoPro HERO9 Black"] },
+    { label: "Phone Relay", models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Osmo 360", "Hover Air"] },
+  ],
   systems: [
     {
       id: "mac",

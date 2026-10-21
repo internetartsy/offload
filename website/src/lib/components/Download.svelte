@@ -6,6 +6,7 @@
 
   // Lead with the visitor's own system (Mac unless the browser says otherwise).
   let system = $state("mac");
+  let model = $state("");
   let email = $state("");
   let status = $state("idle"); // idle | sending | sent | error
   let message = $state("");
@@ -67,7 +68,7 @@
       const res = await fetch(downloads.mailEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), system, turnstile: token }),
+        body: JSON.stringify({ email: email.trim(), system, model: model.trim(), turnstile: token }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "That didn't send. Try again in a minute.");
@@ -96,7 +97,7 @@
             <CheckCircle2 size={24} class="sent-icon" />
             <h3>Check your inbox</h3>
           </div>
-          <p>We sent the {chosen.name} download link to <strong>{email.trim()}</strong>. It can take a minute; look in spam if it doesn't show up.</p>
+          <p>We sent the {chosen.name} download link{#if model}&nbsp;for your <strong>{model}</strong>{/if} to <strong>{email.trim()}</strong>. It can take a minute; look in spam if it doesn't show up.</p>
           <button class="link" onclick={() => (status = "idle")}>Send to another address</button>
         </div>
       {:else}
@@ -113,6 +114,19 @@
             <p class="soon">Offload for {chosen.name} is coming soon: the same app as on the Mac, released once it has been tested with real cameras. The Mac app is ready today.</p>
           {:else}
           <div class="row">
+            {#if downloads.cameraModels}
+              <label class="sr" for="dl-model">Camera</label>
+              <select id="dl-model" class="model-select" bind:value={model}>
+                <option value="">Any camera</option>
+                {#each downloads.cameraModels as g}
+                  <optgroup label={g.label}>
+                    {#each g.models as m}
+                      <option value={m}>{m}</option>
+                    {/each}
+                  </optgroup>
+                {/each}
+              </select>
+            {/if}
             <label class="sr" for="dl-email">Email</label>
             <input id="dl-email" type="email" placeholder="you@example.com" autocomplete="email" bind:value={email} required />
             <button type="submit" class="go" disabled={!valid || !token || status === "sending" || !enabled}>
@@ -142,6 +156,8 @@
   .systems button.on { background: var(--ink); color: var(--bg); }
   .req { color: var(--muted); font-size: 13.5px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .model-select { flex: 0 1 200px; min-width: 160px; font: 500 15px var(--font); padding: 13px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--text); cursor: pointer; }
+  .model-select:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
   input { flex: 1 1 240px; min-width: 0; font: 500 16px var(--font); padding: 13px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); color: var(--text); }
   input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
   .go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; border: 0; cursor: pointer; font: 600 15px var(--font); padding: 13px 22px; border-radius: 999px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 28px -10px var(--glow); }
