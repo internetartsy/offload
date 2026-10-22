@@ -155,7 +155,9 @@ export default {
     }
     const email = String(body.email || "").trim().toLowerCase().slice(0, 254);
     const system = FILES[body.system] ? body.system : "mac";
-    const model = typeof body.model === "string" ? body.model.trim().slice(0, 64) : "";
+    // Sanitize model: strip CRLF and control characters to prevent email header injection
+    const rawModel = typeof body.model === "string" ? body.model.replace(/[\r\n\t\x00-\x1f\x7f]/g, "").trim().slice(0, 64) : "";
+    const model = /^[\w\s\-\.\(\)\/]{1,64}$/.test(rawModel) ? rawModel : "";
     if (!EMAIL.test(email)) return json({ error: "That email address doesn't look right." }, 400, origin);
 
     if (!(await turnstileOk(body.turnstile, ip, env, origin))) {

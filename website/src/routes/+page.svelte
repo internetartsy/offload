@@ -15,6 +15,7 @@
   import Platforms from "#lib/components/Platforms.svelte";
   import Connect from "#lib/components/Connect.svelte";
   import Faq from "#lib/components/Faq.svelte";
+  import Compliance from "#lib/components/Compliance.svelte";
   import FinalCta from "#lib/components/FinalCta.svelte";
   import Footer from "#lib/components/Footer.svelte";
   import { problem } from "#lib/content.js";
@@ -49,6 +50,7 @@
   <Platforms />
   <Connect />
   <Faq />
+  <Compliance />
   <FinalCta />
 </main>
 <Footer />

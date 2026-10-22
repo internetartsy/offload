@@ -330,13 +330,39 @@ export const faq = [
   { q: "Do I need DJI Mimo?", a: "Only once, to activate a new camera. Close it before connecting: a camera talks to one app at a time." },
 ];
 
+export const compliance = {
+  eyebrow: "Trust & Safety",
+  title: "Privacy & Compliance by Design",
+  lead: "Offload is engineered for strict privacy, local data ownership, and zero tracking.",
+  pillars: [
+    {
+      title: "100% Local-First",
+      text: "Footage transfers directly from camera to computer over private peer-to-peer Wi-Fi. Files never touch any intermediary servers or third-party clouds.",
+    },
+    {
+      title: "Zero Telemetry",
+      text: "No tracking cookies, no Google Analytics, no advertising SDKs, and no telemetry pings. The desktop app and website respect your privacy.",
+    },
+    {
+      title: "GDPR & CCPA Compliant",
+      text: "We collect only your email address when you explicitly request an installer download link. Records expire automatically within 24 hours.",
+    },
+    {
+      title: "Cryptographic Integrity",
+      text: "In-app updates are cryptographically signed with Minisign Ed25519 signatures. The updater verifies each release before extraction to prevent tampering.",
+    },
+  ],
+  trademarks: "DJI, Osmo, Mimo, GoPro, and Insta360 are trademarks of their respective owners. Offload is an independent product and is not affiliated with or endorsed by these companies.",
+};
+
 export const footer = {
   columns: [
     { title: "Product", links: [{ label: "How it works", href: "#how" }, { label: "Platforms", href: "#platforms" }, { label: "Connect", href: "#connect" }] },
     { title: "Ways in", links: [{ label: "From the camera", href: "#ways" }, { label: "From your phone (soon)", href: "#ways" }, { label: "Cameras", href: "#cameras" }] },
+    { title: "Trust & Safety", links: [{ label: "Privacy & Compliance", href: "#compliance" }, { label: "Local-First Architecture", href: "#how" }, { label: "Security & Auditing", href: "#faq" }] },
     { title: "Help", links: [{ label: "FAQ", href: "#faq" }, { label: "Where files go", href: "#files" }] },
   ],
-  legal: "© 2026 Offload. All rights reserved.",
+  legal: "© 2026 Offload. All rights reserved. DJI, Osmo, GoPro, and Insta360 are trademarks of their respective owners.",
 };
 
 // Downloads go out by email: the visitor enters an address and the mail

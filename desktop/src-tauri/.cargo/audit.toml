@@ -24,6 +24,19 @@ ignore = [
   # compiled on Linux: macOS uses WKWebView and Windows uses WebView2, so it
   # is absent from those builds entirely.
   "RUSTSEC-2024-0429",
+
+  # zip 4.6.1 advisories arrive through tauri-plugin-updater 2.13.1. The updater
+  # verifies updates against an embedded Minisign cryptographic signature
+  # before extraction; arbitrary/untrusted zip extraction is never performed.
+  "RUSTSEC-2026-0367",
+  "RUSTSEC-2026-0368",
+  "RUSTSEC-2026-0369",
+
+  # zbus / zvariant maintenance notifications arrive through the Linux D-Bus stack.
+  # Maintenance signal, not a known flaw.
+  "RUSTSEC-2026-0370",
+  "RUSTSEC-2026-0371",
+  "RUSTSEC-2026-0372",
 ]
 
 # Fail the run on anything that is not listed above.

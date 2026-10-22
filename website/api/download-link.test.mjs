@@ -121,4 +121,10 @@ test("customizes email subject and instructions when a camera model is provided"
   await worker.fetch(post({ ...ok, email: "gopro@example.com", model: "GoPro HERO12 Black" }), env);
   assert.equal(sent[3].subject, "Your Offload download for macOS · ready for GoPro HERO12 Black");
   assert.ok(sent[3].html.includes("Wireless Connections"));
+
+  // Header injection prevention: CRLF stripped
+  await worker.fetch(post({ ...ok, email: "crlf@example.com", model: "Pocket 4\r\nBcc: evil@example.com\r\n" }), env);
+  assert.ok(!sent[4].subject.includes("\r"));
+  assert.ok(!sent[4].subject.includes("\n"));
+  assert.ok(!sent[4].subject.includes("Bcc:"));
 });
