@@ -151,7 +151,7 @@
           </div>
           <div class="text-[13px] tabular-nums text-muted-foreground">{bytes(totals.received)} / {bytes(totals.bytes)}</div>
         </div>
-        <Progress value={pct} class={["mt-3 h-1.5", job.phase === "done" && "[&>[data-slot=progress-indicator]]:bg-ok"]} />
+        <Progress value={pct} class={["mt-3 h-1.5", job.phase === "done" && "[&>[data-slot=progress-indicator]]:bg-ok", job.paused && "[&>[data-slot=progress-indicator]]:bg-muted-foreground"]} />
         <div class="mt-2 flex justify-between text-[12px] tabular-nums text-muted-foreground">
           <span>{copying ? (job.paused ? "Paused · resume any time" : rate(totals.rate)) : `Took ${duration(elapsed)}`}</span>
           <span>{copying && !job.paused && eta > 0 ? `${duration(eta)} left` : totals.failed ? `${totals.failed} failed` : ""}</span>
