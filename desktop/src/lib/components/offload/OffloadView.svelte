@@ -1,7 +1,6 @@
 <script>
   import { fileManager } from "$lib/platform.js";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import Camera from "@lucide/svelte/icons/camera";
   import Folder from "@lucide/svelte/icons/folder";
   import Pause from "@lucide/svelte/icons/pause";
   import Play from "@lucide/svelte/icons/play";
@@ -11,6 +10,7 @@
   import { Progress } from "$lib/components/ui/progress/index.js";
   import { api } from "$lib/native.js";
   import { bytes, duration, rate } from "$lib/format.js";
+  import DeviceArt from "./DeviceArt.svelte";
   import Stepper from "./Stepper.svelte";
   import FileList from "./FileList.svelte";
   import CopyField from "./CopyField.svelte";
@@ -46,6 +46,16 @@
   };
   // Before any file moves, backing out is free: nothing is half-copied yet.
   const CONNECT = new Set(["starting", "pairing", "approve", "joining", "manual_join", "listing", "choosing"]);
+  /** A line under the camera while it connects, so the drawing isn't mute. */
+  const CONNECT_NOTE = {
+    starting: "Waking the connection…",
+    pairing: "Saying hello over Bluetooth…",
+    approve: "Waiting for you to approve it on the camera",
+    joining: "Joining the camera's own Wi-Fi…",
+    manual_join: "Waiting for this computer to join the network",
+    listing: "Asking what's on the card…",
+    choosing: "Connected — pick what to copy",
+  };
   const TIPS = [
     "Keep the camera awake and within a metre or two.",
     "If a phone has the camera open in its app (DJI Mimo, GoPro Quik), close it there.",
@@ -101,7 +111,9 @@
           <ArrowLeft class="size-5" />
         </Button>
       {:else}
-        <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background"><Camera class="size-5" /></span>
+        <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background">
+          <DeviceArt model={job.camera.model || job.camera.name} size="sm" />
+        </span>
       {/if}
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
@@ -124,6 +136,15 @@
         <Button size="sm" onclick={onReset}>{job.phase === "done" ? "New copy" : "Start over"}</Button>
       {/if}
     </div>
+
+    <!-- While the link is being made, the camera itself: which body Offload is
+         talking to, and that it is still working on it. -->
+    {#if CONNECT.has(job.phase)}
+      <div class="roomy-only mt-5 flex flex-col items-center">
+        <DeviceArt model={job.camera.model || job.camera.name} size="lg" state="connecting" label={job.camera.model || "Camera"} />
+        <p class="mt-2 text-[12.5px] text-muted-foreground" role="status">{CONNECT_NOTE[job.phase] || "Working…"}</p>
+      </div>
+    {/if}
 
     {#if job.phase === "approve"}
       <div class="mt-4 flex items-center gap-4 rounded-lg bg-primary p-4 text-primary-foreground">

@@ -10,6 +10,7 @@
   import { signal } from "$lib/format.js";
   import SignalBars from "./SignalBars.svelte";
   import SaveFolder from "./SaveFolder.svelte";
+  import DeviceArt from "./DeviceArt.svelte";
 
   /** Home screen: find cameras over Bluetooth, pick one, see where files go. */
   let { capabilities = null, onConnect, onScanned = () => {}, busy = false } = $props();
@@ -119,7 +120,7 @@
       {#each cameras as cam (cam.id)}
         <div class="flex items-center gap-3 px-4 py-3">
           <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background">
-            <Camera class="size-[18px]" />
+            <DeviceArt model={cam.model || cam.name} size="sm" />
           </span>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
