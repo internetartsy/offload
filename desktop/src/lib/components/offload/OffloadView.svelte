@@ -110,7 +110,7 @@
       {#if !finished}
         <Button variant="outline" size="sm" onclick={onCancel} disabled={cancelling}>Cancel</Button>
       {:else}
-        <Button size="sm" onclick={onReset}>{job.phase === "done" ? "Done" : "Start over"}</Button>
+        <Button size="sm" onclick={onReset}>{job.phase === "done" ? "New copy" : "Start over"}</Button>
       {/if}
     </div>
 
