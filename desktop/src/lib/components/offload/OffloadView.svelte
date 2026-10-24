@@ -69,6 +69,17 @@
     totals.eta_seconds ?? (totals.rate > 0 ? (totals.bytes - totals.received) / totals.rate : NaN),
   );
 
+  let pathCopied = $state(false);
+  async function copyPath() {
+    try {
+      await navigator.clipboard.writeText(job.destination);
+      pathCopied = true;
+      setTimeout(() => (pathCopied = false), 1500);
+    } catch {
+      /* ignore */
+    }
+  }
+
   let logOpen = $state(false);
   let logCopied = $state(false);
   async function copyLog() {
@@ -163,6 +174,7 @@
       <div class="mt-4 flex items-center gap-3 rounded-lg border py-1.5 pl-3 pr-1.5">
         <Folder class="size-4 shrink-0 text-muted-foreground" />
         <code class="min-w-0 flex-1 truncate font-mono text-[12.5px]" title={job.destination}>{job.destination}</code>
+        <Button variant="ghost" size="sm" onclick={copyPath}>{pathCopied ? "Copied" : "Copy"}</Button>
         <Button variant="outline" size="sm" onclick={() => api.reveal(job.destination).catch((e) => toast.error(e.message))}>
           Show in {fileManager}
         </Button>
