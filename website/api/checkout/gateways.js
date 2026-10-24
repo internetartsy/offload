@@ -1,5 +1,4 @@
-// Payment providers behind one interface, so the checkout logic never knows
-// which one it is talking to. Each adapter:
+// Payment provider behind one interface. The adapter:
 //
 //   configured(env)                      -> boolean: its keys are all set
 //   createOrder({amount, currency, plan, email, orderRef, successUrl, cancelUrl}, env)
@@ -7,8 +6,8 @@
 //   verifyWebhook(rawBody, headers, env) -> boolean: signed by the provider
 //   paidEvent(rawBody)                   -> {eventId, orderId, paymentId, amount, currency} | null
 //
-// Secrets stay in the Worker (wrangler secrets). The website only ever gets a
-// hosted checkout URL (Stripe) or a public key id + order id (Razorpay).
+// Secrets stay in the Worker (wrangler secrets). The website gets a hosted
+// checkout URL (Stripe) and redirects to it.
 
 import { hmacSha256Hex, safeEqual } from "./crypto.js";
 import { PLANS } from "./plans.js";
@@ -74,45 +73,4 @@ export const stripe = {
   },
 };
 
-export const razorpay = {
-  id: "razorpay",
-  configured: (env) => Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET),
-
-  /** A Razorpay order; the website opens Razorpay Checkout with keyId + orderId. */
-  async createOrder({ amount, currency, plan, email, orderRef }, env) {
-    const res = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`)}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ amount, currency: currency.toUpperCase(), receipt: orderRef, notes: { order_ref: orderRef, plan, email } }),
-    });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok || !out.id) throw new Error(`razorpay: ${out.error?.description || res.status}`);
-    return { orderId: out.id, keyId: env.RAZORPAY_KEY_ID, amount, currency };
-  },
-
-  /** The handler signature Razorpay Checkout returns to the page. */
-  async verifyCheckout({ order_id, payment_id, signature }, env) {
-    if (!order_id || !payment_id || !signature) return false;
-    return safeEqual(signature, await hmacSha256Hex(env.RAZORPAY_KEY_SECRET, `${order_id}|${payment_id}`));
-  },
-
-  /** X-Razorpay-Signature: hex HMAC-SHA256 of the raw body with the webhook secret. */
-  async verifyWebhook(rawBody, headers, env) {
-    const sig = headers.get("X-Razorpay-Signature") || "";
-    return safeEqual(sig, await hmacSha256Hex(env.RAZORPAY_WEBHOOK_SECRET, rawBody));
-  },
-
-  paidEvent(rawBody, headers) {
-    const e = JSON.parse(rawBody);
-    const p = e?.payload?.payment?.entity;
-    if (!["payment.captured", "order.paid"].includes(e?.event) || !p?.order_id) return null;
-    // Razorpay's event id is a header; fall back to the payment id.
-    const eventId = headers?.get?.("X-Razorpay-Event-Id") || `${e.event}:${p.id}`;
-    return { eventId, orderId: p.order_id, paymentId: p.id, amount: p.amount, currency: String(p.currency || "").toLowerCase() };
-  },
-};
-
-export const GATEWAYS = { stripe, razorpay };
+export const GATEWAYS = { stripe };

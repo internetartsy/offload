@@ -3,7 +3,6 @@
 #   npx wrangler kv namespace create CHECKOUT      -> paste the id below
 #   npx wrangler secret put LICENSE_SIGNING_KEY     (node scripts/licence-keys.mjs prints one)
 #   Stripe:   npx wrangler secret put STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET
-#   Razorpay: npx wrangler secret put RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET
 # Then: npx wrangler deploy
 name = "offload-checkout"
 main = "checkout.js"
@@ -16,7 +15,7 @@ ALLOWED_ORIGINS = "https://offload-osmo.vercel.app"
 PRICE_INR_3M = ""
 PRICE_INR_1Y = ""
 
-# Per-IP throttle for /checkout, /razorpay/verify and /licence (webhooks are exempt).
+# Per-IP throttle for /checkout and /licence (webhooks are exempt).
 [[ratelimits]]
 name = "IP_LIMITER"
 namespace_id = "1002"
