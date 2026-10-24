@@ -168,15 +168,20 @@ impl Places {
 
     /// How copies are foldered. Newer setting; when it is absent the older
     /// `sort_by_quality` switch still decides, so an existing install keeps
-    /// the behaviour it had.
+    /// the behaviour it had. Only an install with neither key — a fresh one,
+    /// with nothing adopted from the Python app — starts by day then quality.
     pub fn sort_mode(&self) -> SortMode {
-        match self.load().get("sort_mode").and_then(Value::as_str) {
+        let data = self.load();
+        match data.get("sort_mode").and_then(Value::as_str) {
             Some("flat") => SortMode::Flat,
             Some("by_quality") => SortMode::ByQuality,
             Some("by_date") => SortMode::ByDate,
             Some("by_date_and_quality") => SortMode::ByDateAndQuality,
-            _ if self.sort_by_quality() => SortMode::ByQuality,
-            _ => SortMode::Flat,
+            _ => match data.get("sort_by_quality").and_then(Value::as_bool) {
+                Some(true) => SortMode::ByQuality,
+                Some(false) => SortMode::Flat,
+                None => SortMode::ByDateAndQuality,
+            },
         }
     }
 
@@ -243,6 +248,25 @@ mod tests {
         assert!(places.recent().contains(&dir.join("Default").to_string_lossy().into_owned()));
         places.set_sort_by_quality(false).unwrap();
         assert!(!Places { file: dir.join("settings.json"), default: places.default.clone() }.sort_by_quality());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_fresh_install_sorts_by_day_then_quality_an_existing_one_keeps_its_switch() {
+        let dir = temp("sortmode");
+        let file = dir.join("settings.json");
+        let places = Places { file: file.clone(), default: dir.join("Default") };
+        // Nothing stored at all: the new default.
+        assert_eq!(places.sort_mode(), SortMode::ByDateAndQuality);
+        // An install carrying only the old switch keeps what it had.
+        std::fs::write(&file, r#"{"sort_by_quality": true}"#).unwrap();
+        assert_eq!(places.sort_mode(), SortMode::ByQuality);
+        std::fs::write(&file, r#"{"sort_by_quality": false}"#).unwrap();
+        assert_eq!(places.sort_mode(), SortMode::Flat);
+        // An explicit choice always wins, and keeps the old switch in step.
+        places.set_sort_mode("by_date").unwrap();
+        assert_eq!(places.sort_mode(), SortMode::ByDate);
+        assert!(places.sort_by_quality(), "a non-flat mode leaves the old switch on");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

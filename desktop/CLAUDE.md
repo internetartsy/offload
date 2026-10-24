@@ -38,9 +38,14 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `freeSpace`, `openBluetoothSettings`. Every call is a Tauri command on real
   cameras and folders; outside the app (a plain browser) calls fail with a
   message saying so. There is no stand-in data in the app.
-- `src/lib/components/offload/` — the screens: AppHeader (appearance, quit),
-  CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
-  StorageSummary, CloudPanel (paid cloud backup under a finished copy).
+- `src/lib/components/offload/` — the screens: AppHeader (Transfer / Settings
+  tabs, appearance, quit), CameraPicker + SaveFolder, SaveDialog, OffloadView
+  + Stepper, FileList + StorageSummary, CloudPanel (paid cloud backup under a
+  finished copy), SettingsPanel (save folder, how clips are filed, cloud) +
+  CloudSettings. CloudDestinations holds the destination list and add form
+  that CloudPanel and CloudSettings share, so the two can't drift apart.
+  The two tabs live in `App.svelte`; the Transfer panel is hidden rather than
+  removed, so a running copy keeps its place while Settings is open.
 - `src-tauri/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
   (media-list decoder, quality folders), `models` (DJI bodies, adverts),
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
@@ -92,10 +97,15 @@ SmartDelete ignores (tested 2026-10-17). Setup: `docs/RELEASE.md`.
 
 - New: job-wide Pause / Resume (`paused` in the snapshot).
 - Not here: receiving from a phone (the Python app's beta) and the GoPro
-  driver (Python `dev` branch). There is no Settings menu: appearance follows
-  the clock (light 07:00–19:00, dark otherwise; `src/lib/daynight.js`); the
-  sun/moon button flips it by hand until the next change-over; the power
-  button quits.
+  driver (Python `dev` branch).
+- Appearance is not a setting: it follows the clock (light 07:00–19:00, dark
+  otherwise; `src/lib/daynight.js`); the sun/moon button flips it by hand
+  until the next change-over; the power button quits. The Settings tab holds
+  the save folder, how clips are filed, and cloud backup.
+- How clips are filed is two switches (a folder per shoot day, a folder per
+  quality) over the engine's four `SortMode`s. A fresh install starts on day
+  + quality; an install carrying the older `sort_by_quality` switch keeps the
+  behaviour it had (`places::sort_mode`).
 - Windows 10/11 and Ubuntu 22.04+: same window, features and layout; they
   keep their own title bar (the toolbar's room for window buttons is
   macOS-only) and use their own words (`src/lib/platform.js`: Show in
