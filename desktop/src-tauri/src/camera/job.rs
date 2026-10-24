@@ -374,10 +374,13 @@ pub fn safe_name(name: &str) -> String {
     if stripped.is_empty() { cleaned } else { stripped.to_string() }
 }
 
-fn unique(path: &Path) -> PathBuf {
+fn unique(path: &Path) -> Result<PathBuf, String> {
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let suffix = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
-    (1..10_000).map(|n| path.with_file_name(format!("{stem}-{n}{suffix}"))).find(|p| !p.exists()).unwrap_or_else(|| path.to_path_buf())
+    (1..10_000)
+        .map(|n| path.with_file_name(format!("{stem}-{n}{suffix}")))
+        .find(|p| !p.exists())
+        .ok_or_else(|| format!("Could not find a free name for {} after 9 999 attempts — clear old files and try again", path.display()))
 }
 
 fn part_path(final_path: &Path) -> PathBuf {
@@ -1123,7 +1126,11 @@ impl Offload {
                 }
                 Ok(Some(received)) => {
                     if final_path.exists() {
-                        final_path = unique(&final_path); // same name, different file: never overwrite
+                        // same name, different file: never overwrite — fail loudly if we run out of slots
+                        final_path = match unique(&final_path) {
+                            Ok(p) => p,
+                            Err(e) => return Err(Stop::Failed(e)),
+                        };
                     }
                     if let Err(e) = fs::rename(&part, &final_path) {
                         return Err(Stop::Failed(format!("Could not save {}: {e}", media.name())));
@@ -1279,7 +1286,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let a = dir.join("clip.MP4");
         fs::write(&a, b"x").unwrap();
-        assert_eq!(unique(&a), dir.join("clip-1.MP4"));
+        assert_eq!(unique(&a).unwrap(), dir.join("clip-1.MP4"));
         fs::remove_dir_all(&dir).unwrap();
     }
 }
