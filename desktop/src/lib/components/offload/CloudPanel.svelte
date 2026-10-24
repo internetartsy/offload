@@ -1,6 +1,7 @@
 <script>
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudUpload from "@lucide/svelte/icons/cloud-upload";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import Lock from "@lucide/svelte/icons/lock";
   import Plus from "@lucide/svelte/icons/plus";
   import Folder from "@lucide/svelte/icons/folder";
@@ -39,7 +40,22 @@
   let secret = $state("");
 
   // Paid plan
+  /** Pricing page – updated to the real checkout URL once the Worker is deployed. */
+  const PRICING_URL = "https://offload.app/#pricing";
   let licenseCode = $state("");
+  let buyBusy = $state(false);
+
+  async function openCheckout() {
+    buyBusy = true;
+    try {
+      await api.openUrl(PRICING_URL);
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      buyBusy = false;
+    }
+  }
+
   async function activate() {
     const r = await act(() => api.licenseActivate(licenseCode));
     if (r?.active) {
@@ -82,6 +98,14 @@
   $effect(() => {
     if (!uploading) return;
     const t = setInterval(refresh, 1000);
+    return () => clearInterval(t);
+  });
+
+  // Idle license check: re-read cloud state every 60 s when no upload is
+  // running so the panel locks automatically when a plan expires mid-session.
+  $effect(() => {
+    if (uploading) return; // the 1 s upload poll already covers this
+    const t = setInterval(refresh, 60_000);
     return () => clearInterval(t);
   });
 
@@ -163,7 +187,12 @@
 
   {#if cloud && !cloud.plan.cloud_backup}
     <div class="mt-4 grid gap-3 rounded-lg bg-background p-3">
-      <p class="text-[13px]">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-[13px]">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
+        <Button size="sm" disabled={buyBusy} onclick={openCheckout}>
+          <ExternalLink class="mr-1.5 size-3.5" />Get a plan
+        </Button>
+      </div>
       <form class="flex flex-wrap gap-2" onsubmit={(e) => { e.preventDefault(); if (licenseCode.trim()) activate(); }}>
         <label class="sr-only" for="license-code">License key</label>
         <input id="license-code" class="cloud-input min-w-0 flex-1 font-mono" bind:value={licenseCode} placeholder="OFFL-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />

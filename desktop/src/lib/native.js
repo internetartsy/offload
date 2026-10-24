@@ -76,6 +76,13 @@ export const api = {
     const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
     await revealItemInDir(target);
   },
+
+  /** Open a URL in the system browser. */
+  async openUrl(url) {
+    if (!inTauri) throw new Error(OUTSIDE_APP);
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
+  },
 };
 
 /** Free bytes on the disk the files will land on (Rust, fs4). */
