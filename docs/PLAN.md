@@ -18,7 +18,8 @@ see [Gaps in this plan](#gaps-in-this-plan).
 | 4 | Filter state carries between jobs | **Verified open** | `FileList.svelte:32–34`, component not re-keyed |
 | 5 | Scan error dropped silently | Open | Original bug list |
 | 6 | Scan needs a double-click guard | Open | Original bug list |
-| 7–11 | — | **Unrecovered** | Not in any transcript I can reach |
+| 7–10 | — | **Unrecovered** | Not in any transcript I can reach |
+| 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, plus uncommitted work |
 
@@ -191,7 +192,62 @@ installs, but they no longer describe a new one.
 
 ---
 
-## 4. Verified open work, not yet numbered
+## 4. #11 — streaming and live view
+
+> Your note: *"stream option, connect, use desktop app — without any device to
+> connect to streaming things."*
+
+Read as: let Offload be the thing the camera streams to, with no phone in the
+chain. Two different products are hiding in that sentence, and they have
+opposite verdicts.
+
+### (a) Webcam / streaming over USB — already exists, don't build
+
+DJI ships this. Per DJI's own support, Pocket 3, Pocket 4 and Pocket 4 Pro go
+into webcam mode by cable: power on, connect USB, the camera shows USB mode,
+tap Webcam. The Osmo Action line has the same feature, and some models also do
+HDMI out.
+
+Once in that mode the camera is a standard UVC device — the operating system
+sees it, and OBS, Zoom and QuickTime use it with no help from anyone. **There
+is no gap here for Offload to fill.** Anything we built would sit beside a
+free, official, already-working path and be worse than it.
+
+### (b) Wireless live view — the real gap, and the hardest thing left
+
+This one is genuinely unserved and it does match the product's whole line:
+no cable, no phone. It is also the most expensive thing on this plan.
+
+| Why it is hard | Detail |
+| --- | --- |
+| A fourth protocol | Today Offload speaks BLE (pairing, keepalive), the UDP datalink (file list) and HTTP with Range (download). A live stream is none of those — it is a separate, undocumented, reverse-engineered video path |
+| Already flagged | The launch research called out that full remote control and live preview are *far* harder than media transfer. That judgement still holds |
+| Failure is visible | A flaky download retries silently and the person never knows. A flaky stream stutters on screen, in front of them, every time |
+| The Wi-Fi lease is load-bearing | The BLE keepalive is what holds the camera's access point open (`ble.rs`, every second). Whether that link survives a sustained video stream on the same AP is unknown and would have to be proven on hardware first |
+| Nothing in the engine applies | The ledger, the save folder, copy-once-by-content, "never overwrite", verified-by-size — the whole architecture is about files that land and stay. A stream produces no file and keeps nothing |
+
+### Recommendation
+
+Do not build (a) at all. For (b), the honest options are:
+
+| Option | Shape | When |
+| --- | --- | --- |
+| **Defer** *(suggested)* | Say "use the USB webcam mode" and spend the effort on the file path, which is the thing nobody else does | Now |
+| Narrow spike | A low-rate viewfinder *inside* Offload, purely to confirm you grabbed the right camera and it is awake. Not a streaming product — a connection aid | After the bug list and the live camera re-test |
+| Full streaming product | Wireless capture into OBS via a virtual camera | Its own project. Not a #13-sized item, and it changes what Offload is |
+
+The narrow spike is the only version I would argue for, and only once the
+transfer path is solid on hardware. Worth deciding which of the three you
+mean before any code gets written — they differ by about two orders of
+magnitude in effort.
+
+**Sources:** [Using Osmo Series Product as a Webcam](https://support.dji.com/help/content?customId=en-us03400006962&spaceId=34&re=US&lang=en) ·
+[DJI Support on webcam mode for Pocket 3 / 4 / 4P](https://x.com/DJISupport/status/2067424656274161783) ·
+[Do Osmo series devices support HDMI output?](https://support.dji.com/help/content?customId=en-us03400009851&spaceId=34&re=US&lang=en&documentType=artical&paperDocType=paper)
+
+---
+
+## 5. Verified open work, not yet numbered
 
 | Thing | Evidence | Why it matters |
 | --- | --- | --- |
@@ -201,7 +257,7 @@ installs, but they no longer describe a new one.
 
 ---
 
-## 5. Suggested order
+## 6. Suggested order
 
 | Order | Work | Why first |
 | --- | --- | --- |
@@ -212,19 +268,25 @@ installs, but they no longer describe a new one.
 | 5 | History UI | Finishes what the branch is named for |
 | 6 | Website copy catch-up | Cheap, but only worth doing once the new default is settled |
 | 7 | Google Drive | Gated on your Google Cloud project, so start the account work early even if the code waits |
+| — | #11 streaming | Deliberately unplaced. (a) should not be built; (b) needs a decision on which of the three shapes you mean before it can be ordered at all |
 
 ---
 
 ## Gaps in this plan
 
-**#7 through #11 are missing.** They were numbered in earlier Claude Code
+**#7 through #10 are missing.** They were numbered in earlier Claude Code
 sessions whose transcripts are not reachable from here — this session's
 transcript only goes back to #13, and the claude.ai chat history has the
 market and launch research, not the numbered build list.
 
-Paste the original list and I will fold them in. Until then this plan covers
-#1–#6, #12 and #13 plus the unnumbered work found in the code, and the five
-missing slots are the only thing standing between it and complete.
+#11 is filled in from your note of 2026-10-25 and is my reading of one
+sentence, not a recovered item. If you meant something else by it — capture
+into an editor, or restreaming what has already been copied, say — the
+section above is aimed at the wrong target and should be rewritten.
+
+Paste the original list and I will fold the rest in. Until then this plan
+covers #1–#6, #11, #12 and #13 plus the unnumbered work found in the code,
+and four missing slots are the only thing standing between it and complete.
 
 Two more things I could not check from this container, both needing your Mac:
 
