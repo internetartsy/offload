@@ -136,7 +136,7 @@
   <footer class="relative flex items-center gap-2 border-t bg-background/85 px-4 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>copy only. your camera's clips stay untouched ✌️</span>
     <button title={version ? `Offload ${version}` : undefined} class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
-      {checking ? "Checking…" : "Check for updates"}
+      {checking ? "Checking…" : version ? `v${version}` : "Check for updates"}
     </button>
   </footer>
 </div>
