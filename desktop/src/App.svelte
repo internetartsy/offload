@@ -8,6 +8,7 @@
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
   import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
+  import SettingsPanel from "$lib/components/offload/SettingsPanel.svelte";
   import UpdateBanner from "$lib/components/offload/UpdateBanner.svelte";
   import { checkForUpdate } from "$lib/updates.js";
 
@@ -20,6 +21,7 @@
   let leaving = $state(false);
   let cancelling = $state(false);
   let asking = $state(null); // the camera whose save folder is being chosen
+  let tab = $state("transfer"); // "transfer" | "settings"
 
   appVersion().then((v) => (version = v)).catch(() => {});
 
@@ -110,11 +112,17 @@
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
 <div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
   <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
-  <AppHeader {busy} />
+  <AppHeader {busy} bind:tab />
 
   <main class="pane relative min-h-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
-    <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8">
+    {#if tab === "settings"}
+      <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8">
+        <SettingsPanel {busy} />
+      </div>
+    {/if}
+    <!-- Hidden, not removed, on the Settings tab so a running copy's screen keeps its place. -->
+    <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8" id="panel-transfer" role="tabpanel" aria-labelledby="tab-transfer" hidden={tab !== "transfer"}>
     {#if showOffload}
       <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
     {:else}
