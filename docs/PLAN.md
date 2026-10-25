@@ -25,7 +25,7 @@ remembered. All thirteen items are now accounted for.
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
 | 14 | Transfer speed, progress and app response speed | **Open — current focus** | 5 findings; see [§5](#5-14--transfer-speed-and-progress) |
-| 15 | Make the app obtainable and payable | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
+| 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
 
 ---
 
@@ -467,15 +467,61 @@ known-broken and two are dead ends.
 | Finished → cloud offer | Dead end today: "Get a plan" opens the wrong domain |
 | Activating a key | Dead end today: see break 3 |
 
-So the UI half of #14 is small and specific: **fix #3, then remove the two
+So the UI half of #15 is small and specific: **fix #3, then remove the two
 dead ends.** Not new screens — the screens exist. What is missing is that the
 path through them terminates somewhere useful.
 
-### What #14 is not
+### Verify payment — the button, and the one way to build it safely
+
+Today the only way into the app is the `OFFL-…` key from the confirmation
+email: buy in a browser, find the email, copy the key, paste it into the app.
+Every one of those steps can fail, and break 3 means the paste does not work
+at all yet.
+
+A **Verify payment** button removes the email from the path: buy, come back to
+the app, press it, the licence arrives. What matters is *how the app proves
+the purchase is its own*, and only one of the obvious designs is safe.
+
+| Design | Verdict |
+| --- | --- |
+| Ask for the email used at checkout, look the licence up by it | **Never do this.** Anyone could type any address and be handed that person's licence token. It is account takeover by typing |
+| App generates a nonce, passes it through checkout, polls for the licence against it | **This one.** The nonce is unguessable and held only by the app that started the purchase, so possession is the proof |
+| Emailed magic link back into the app | Works, but needs a URL scheme handler and still depends on email arriving |
+
+The second design mostly exists already. `startCheckout` (`checkout.js:81`)
+mints `orderRef = ord_<16 random>` and sends it to Stripe as
+`client_reference_id`; `fulfil` writes `fulfilled: <licence key>` back onto
+the stored order record. So the missing pieces are small:
+
+| Piece | Work |
+| --- | --- |
+| Worker: `POST /licence/by-ref {ref}` | Look up `order:*:<orderId>` by `orderRef`, return the signed token if `fulfilled` is set, `404` if not yet paid. Reuse `signLicence` |
+| App: start the purchase itself | Today "Get a plan" just opens a web page, so the app never learns an `orderRef`. It needs to call `/checkout` with its own nonce and open the returned Stripe URL |
+| App: the button | Poll `/licence/by-ref` on press — not on a timer. "Waiting for payment" until it returns, then save the token |
+
+Three constraints, none optional:
+
+- **The ref is a bearer credential.** Unguessable (it already is), rate
+  limited (`IP_LIMITER` already covers `/licence`), and never written to the
+  connection log — the cloud-backup skill's rule against logging URLs that
+  carry tokens applies here too.
+- **Still verify offline.** The returned token is checked against
+  `PUBLIC_KEY` exactly as a pasted one is. The button changes how the token
+  is *fetched*, never how it is *trusted*.
+- **Keep key entry.** It is the fallback when someone buys on their phone,
+  reinstalls, or moves to a second machine. The button is the fast path, not
+  the only one.
+
+**Buildable before any deploy:** the Worker half can be written and tested
+now — `checkout.test.mjs` runs against fake KV, Stripe and Resend with real
+signatures, so `/licence/by-ref` gets a test like everything else. The app
+half needs a deployed URL to be worth wiring.
+
+### What #15 is not
 
 History UI, Google Drive and #11 streaming are all *returning-user* or
 *new-capability* work. They matter after someone can obtain and pay for the
-app, not before. Deferring them is the point of calling this #14.
+app, not before. Deferring them is the point of calling this #15.
 
 ---
 
