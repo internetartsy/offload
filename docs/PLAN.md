@@ -23,7 +23,8 @@ remembered. All thirteen items are now accounted for.
 | 10 | Version number hidden behind hover | **Done, verified** | `App.svelte:147` |
 | 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
-| 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, plus uncommitted work |
+| 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
+| 14 | Make the app obtainable and payable | **Proposed — recommend next** | Four verified breaks; see [§5](#5-14--the-next-major-focus) |
 
 ---
 
@@ -253,7 +254,67 @@ magnitude in effort.
 
 ---
 
-## 5. Verified open work, not yet numbered
+## 5. #14 — the next major focus
+
+**Nobody can currently download Offload, and nobody can pay for it.** Not as a
+judgement about polish — as four verified breaks in the chain between a
+visitor and a working paid install. The engine is in better shape than the
+path to reach it.
+
+### The four breaks
+
+| # | Break | Evidence | Effect |
+| --- | --- | --- | --- |
+| 1 | Download form is switched off | `Download.svelte:14` — `enabled` needs `mailEndpoint && turnstileSiteKey`; both are `null` in `content.js:375` | The site cannot send anyone an installer. The front door is shut |
+| 2 | Neither Worker is deployed | `id = "REPLACE_WITH_KV_NAMESPACE_ID"` in **both** `website/api/wrangler.toml` and `website/api/checkout/wrangler.toml` | No mail service, no checkout. Nothing can be sold |
+| 3 | Licence keys cannot be redeemed | `license.rs:23` — `LICENSE_ENDPOINT: Option<&str> = None` | A buyer who receives `OFFL-…` by email is told keys "can't be checked yet" and asked to paste a raw token instead. The thing they were sold does not work |
+| 4 | Three layers disagree on the domain | `app.html` canonical → `offload.live`; both wranglers' `SITE_URL`/`ALLOWED_ORIGINS` → `offload-osmo.vercel.app`; `desktop/src/lib/plans.js` → `offload.app` | If the site serves from `offload.live`, the checkout Worker **CORS-rejects its own pricing button with 403**, and the app's "Get a plan" opens a domain that is not yours |
+
+Break 4 is the nastiest, because it only appears once the other three are
+fixed and it looks like "checkout is broken" with no obvious cause. Reconcile
+the domain *first*, in one pass, before deploying anything.
+
+### Dev focus
+
+| Order | Work | Note |
+| --- | --- | --- |
+| 1 | Pick the canonical domain and set it in all three places | One decision, three files. Do it before any deploy |
+| 2 | Deploy the mail Worker | KV namespace, Resend key, Turnstile secret; then set `mailEndpoint` + `turnstileSiteKey` |
+| 3 | Deploy the checkout Worker | KV namespace, Stripe keys, webhook on `/webhook/stripe`, licence signing key from `scripts/licence-keys.mjs` |
+| 4 | Set `LICENSE_ENDPOINT` to the deployed Worker | Otherwise step 3 sells a key that cannot be used |
+| 5 | Buy the product yourself, with a real card, on a clean machine | The only test that covers all four breaks at once |
+
+The code for all of this already exists and is tested — 7/7 on the checkout
+Worker, 7 on the mail Worker. This is deployment and configuration, not
+building. It is mostly *your* accounts: Stripe, Resend, Cloudflare, a domain.
+
+### UI focus — the first ten minutes
+
+The matching UI work is the path a stranger walks, which nobody has walked:
+install → first camera → first copy → buy → activate. Two points on it are
+known-broken and two are dead ends.
+
+| Step | State |
+| --- | --- |
+| First launch, no camera yet | Handled: Bluetooth permission states are all covered in `CameraPicker` |
+| Save folder, before the first transfer | **Bug #3.** Fresh install, `settings()` rejects, dialog renders empty and says nothing. Directly on the critical path |
+| Copying | Proven on hardware, once, on one model |
+| Finished → cloud offer | Dead end today: "Get a plan" opens the wrong domain |
+| Activating a key | Dead end today: see break 3 |
+
+So the UI half of #14 is small and specific: **fix #3, then remove the two
+dead ends.** Not new screens — the screens exist. What is missing is that the
+path through them terminates somewhere useful.
+
+### What #14 is not
+
+History UI, Google Drive and #11 streaming are all *returning-user* or
+*new-capability* work. They matter after someone can obtain and pay for the
+app, not before. Deferring them is the point of calling this #14.
+
+---
+
+## 6. Verified open work, not yet numbered
 
 | Thing | Evidence | Why it matters |
 | --- | --- | --- |
@@ -263,12 +324,14 @@ magnitude in effort.
 
 ---
 
-## 6. Suggested order
+## 7. Suggested order
 
 | Order | Work | Why first |
 | --- | --- | --- |
+| 0 | **#14, break 4** — settle the domain | Blocks the three deploys and is invisible until they are done |
 | 1 | #2, #4, #6 | Three small, self-contained fixes, ~40 min total, no hardware needed |
-| 2 | #3 | Highest user impact of the bug list; sits in front of every transfer |
+| 2 | #3 | Highest user impact of the bug list, and it sits on #14's critical path |
+| 2b | **#14** deploys, then buy it yourself on a clean machine | The code is written and tested; this is accounts and configuration |
 | 3 | Finish the device art | Already started; leaving it uncommitted mid-tree is the worst state for it |
 | 4 | #5, #1 | Both want a real Mac and a real camera to confirm |
 | 5 | History UI | Finishes what the branch is named for |
