@@ -3,8 +3,7 @@
 Draft, 2026-10-25. Branch `feat/history-ui`, last commit `b2daf8c`.
 
 Every "verified" line below was checked against the code on this branch, not
-remembered. Items marked **unrecovered** are numbers I could not reconstruct;
-see [Gaps in this plan](#gaps-in-this-plan).
+remembered. All thirteen items are now accounted for.
 
 ---
 
@@ -18,7 +17,10 @@ see [Gaps in this plan](#gaps-in-this-plan).
 | 4 | Filter state carries between jobs | **Verified open** | `FileList.svelte:32–34`, component not re-keyed |
 | 5 | Scan error dropped silently | Open | Original bug list |
 | 6 | Scan needs a double-click guard | Open | Original bug list |
-| 7–10 | — | **Unrecovered** | Not in any transcript I can reach |
+| 7 | "Done" button misleading — should read "New copy" | **Done, verified** | `OffloadView.svelte:136` |
+| 8 | Paused progress bar same colour as running | **Done, verified** | `OffloadView.svelte:186` |
+| 9 | `CopyField` has no copy confirmation | **Done, verified** | `CopyField.svelte:30` |
+| 10 | Version number hidden behind hover | **Done, verified** | `App.svelte:147` |
 | 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, plus uncommitted work |
@@ -29,6 +31,10 @@ see [Gaps in this plan](#gaps-in-this-plan).
 
 | Item | What landed | Commit |
 | --- | --- | --- |
+| #7 | "Done" renamed to "New copy" after a successful transfer | `8d2881a` |
+| #8 | Paused progress bar dimmed to `muted-foreground` | `5640d03` |
+| #9 | `CopyField` confirms with "Copied" for 1.5 s. It also does better than the ask: if the clipboard is blocked it reveals the secret instead, so the value can still be typed | `e749f7f` |
+| #10 | Footer prints `v<version>` outright instead of hiding it in a tooltip | `f67c46b` |
 | #12 | Stripe-only checkout worker; Razorpay adapter removed | `6897844` |
 | #13A | Transfer / Settings tabs; grid header centred on true window centre | `02a4195` |
 | #13B | Hero orb (CSS `@property`, no 3D library); tablet fixes to platforms table, audience and pricing grids | `02a4195` |
@@ -274,19 +280,20 @@ magnitude in effort.
 
 ## Gaps in this plan
 
-**#7 through #10 are missing.** They were numbered in earlier Claude Code
-sessions whose transcripts are not reachable from here — this session's
-transcript only goes back to #13, and the claude.ai chat history has the
-market and launch research, not the numbered build list.
+**All thirteen items are now accounted for.** #7–#10 were supplied on
+2026-10-25 and each one turned out to be already shipped — I checked the code
+rather than trusting the commit subjects, and all four hold.
 
-#11 is filled in from your note of 2026-10-25 and is my reading of one
-sentence, not a recovered item. If you meant something else by it — capture
-into an editor, or restreaming what has already been copied, say — the
-section above is aimed at the wrong target and should be rewritten.
+One thing worth noticing in that: #7–#10 were done some time ago, and nothing
+in the repo recorded it. The list lived only in chat transcripts, which is why
+four finished items sat on an open backlog and five minutes of reading had to
+rediscover them. That is the gap this file is meant to close — **keep it
+updated in the repo rather than re-deriving the list later.**
 
-Paste the original list and I will fold the rest in. Until then this plan
-covers #1–#6, #11, #12 and #13 plus the unnumbered work found in the code,
-and four missing slots are the only thing standing between it and complete.
+Remaining uncertainty is now only about #11: it is my reading of one sentence
+of yours, not a recovered item. If you meant something else by it — capture
+straight into an editor, or restreaming footage already copied, say — then
+section 4 aims at the wrong target and should be rewritten.
 
 Two more things I could not check from this container, both needing your Mac:
 
