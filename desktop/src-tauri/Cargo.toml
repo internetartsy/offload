@@ -39,6 +39,8 @@ keyring = { version = "~3.6", features = ["apple-native", "windows-native", "lin
 # activation asks the Worker over HTTPS (system TLS, same as cloud backup).
 ed25519-dalek = "=2.1.1"
 base64 = "0.22"
+# Log redaction before a support report leaves the computer (src/redact.rs).
+regex = "1.13.1"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 
 # The job tests recompute a file's SHA-256 themselves to check the engine's

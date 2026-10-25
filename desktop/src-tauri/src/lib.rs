@@ -6,6 +6,7 @@
 pub mod camera;
 pub mod cloud;
 pub mod license;
+pub mod redact;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
