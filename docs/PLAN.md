@@ -27,6 +27,12 @@ remembered. All thirteen items are now accounted for.
 | 14 | Transfer speed, progress and app response speed | **Open — current focus** | 5 findings; see [§5](#5-14--transfer-speed-and-progress) |
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
 | 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
+| 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
+| 18 | Mimo-style connect screen | **Started** | `71b5c61` wip; needs a screenshot, [§5d](#5d-1722--the-2026-10-25-batch) |
+| 19 | Storage per camera — how much, from what | **Open — best value here** | Already computed by `copy_history`, [§5d](#5d-1722--the-2026-10-25-batch) |
+| 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
+| 21 | iOS / Android tablet versions | **⚠️ Correctness problem, not a version bump** | The site sells two platforms the repo lacks; [§5d](#5d-1722--the-2026-10-25-batch) |
+| 22 | Agentic repo analysis | **Open — scope it narrowly** | [§5d](#5d-1722--the-2026-10-25-batch) |
 
 ---
 
@@ -602,6 +608,131 @@ two-way later without changing the Worker's shape.
 
 **Dependency:** this wants the Worker deployment story from #15 anyway, so
 doing #15 first means the fourth Worker costs nothing extra to ship.
+
+---
+
+## 5d. #17–#22 — the 2026-10-25 batch
+
+Two items arrived numbered #21. Taken here as **#21 tablet versions** and
+**#22 agentic repo analysis**; renumber if you meant otherwise.
+
+### ⚠️ Found while checking #21 — the site sells two platforms the repo does not contain
+
+This is the most serious thing in this batch, so it goes first.
+
+`content.js:105–106` marks iPad and Android tablets **Supported**, green,
+present tense:
+
+> "Native iPadOS app. **Connects over Bluetooth and copies over the camera's
+> Wi-Fi.**"
+
+The repo has three folders: `desktop`, `phone`, `website`. `phone/` holds
+`OsmoRelayApp` / `OsmoRelayUploader` (iOS) and an Android app — and per
+`phone/CLAUDE.md` those send **phone → computer**, uploading to the Python
+receiver. That is the opposite direction, and it is not a camera connection.
+**There is no iPad or Android app in this repo that pairs with a camera.**
+
+Meanwhile Windows and Ubuntu, which genuinely do build from the existing
+Tauri codebase (`npm run installers`), are marked "soon".
+
+| Platform | Site says | Repo says |
+| --- | --- | --- |
+| iPad | Supported — connects over Bluetooth | No such app |
+| Android tablets | Supported — connects over Bluetooth | No such app |
+| Windows | Soon | Builds today |
+| Ubuntu | Soon | Builds today |
+
+The hero (`:17`) and the proof stat (`:25`) repeat the claim. It is backwards
+in both directions, and unlike a roadmap slip this is a statement to people
+about what they are paying for.
+
+**Caveat:** I can only see this repo. If the tablet apps live in a separate
+one, the claim may be true and I simply cannot see it — but then nothing here
+can build or test them either.
+
+**Do this before any launch**, ahead of the rest of this batch. It also
+explains why nobody caught it: break #1 means nobody can download anything,
+so no one has tried.
+
+### #17 — preview before choosing, and clips grouped by time
+
+Splits cleanly into one cheap half and one expensive half.
+
+| Half | State | Verdict |
+| --- | --- | --- |
+| **Group by time** (Today / Yesterday / This week / This month) | `shoot_date()` already exists (`manifest.rs:160`) and already drives the date folders | **Cheap and worth doing.** Pure UI over data the app has. The chooser currently filters by resolution and fps but not by when |
+| **Thumbnails** | `grep` for thumb / preview / jpeg / screennail across `camera/` returns **nothing**. The protocol work has never been done | **Expensive.** New reverse-engineering, and then 112 thumbnail fetches competing with the transfer for the camera's own Wi-Fi |
+
+Do the grouping now. Treat thumbnails as their own investigation: first
+establish whether the DUML media list even exposes a thumbnail handle, before
+any UI is designed around it.
+
+### #18 — the Mimo connect screen as reference
+
+**I cannot watch the video.** I can read a page's text, not its frames, so I
+have not seen 01:05–01:06 and will not pretend to.
+
+What I can say: this is the same idea as the per-model connect art already
+started in `71b5c61` (`DeviceArt.svelte`) — six families drawn as original
+geometry, wired into the picker and the connect screen. That work is
+committed as `wip` precisely because the drawings have never been rendered.
+
+Most useful thing you can do: screenshot that frame and attach it. Then the
+existing component can be judged against it directly.
+
+### #19 — storage: how much, and which camera made it
+
+**Most of this is already computed and simply unreachable.**
+
+`copy_history` (`lib.rs:209`) walks the ledger in every recent save folder,
+where each entry is `{local, bytes, sha256}` keyed by `CameraModel|path`, and
+folds it per camera per folder. So "how many GB, from which device" is
+already there — it is the same dead command from §6 that is missing from
+`invoke_handler![]`.
+
+| Step | Work |
+| --- | --- |
+| Register `copy_history` | One line |
+| `native.js` binding | One line |
+| A panel: total per camera, per folder, over time | The actual work, and it is ordinary UI |
+
+Best value-per-effort in this batch, and it finally gives the branch its name
+back. Caveat: the ledger records what *Offload* copied there, not everything
+in the folder, so the panel must say "copied by Offload", not "disk used".
+
+### #20 — preview on a TV
+
+**I would not build this.** Once clips are local, this is a solved problem:
+VLC, Infuse, Plex and the TV's own file browser all do it, and do it better
+than a transfer app would.
+
+The cost is also real — AirPlay, Chromecast and DLNA are three separate
+stacks, none pleasant from Tauri, and it drags the app from "get files onto
+your computer safely" into being a media server, competing with mature
+software on their ground.
+
+If the underlying wish is "check the clip came over fine", that is a much
+smaller feature: open the file in the system player from the finished list.
+`api.reveal()` already does the neighbouring thing.
+
+### #21 — iOS / Android versions
+
+See the warning above: the check turns out to be a correctness problem in
+what is being advertised, not a version bump. Settle what those apps *are*
+first, then decide what the site should say.
+
+### #22 — agentic repo analysis
+
+Reasonable, with one caution: this repo already has the high-leverage version
+of it — `CLAUDE.md` at root and per folder, plus skills (`offload-desktop`,
+`cloud-backup`, `offload-phone`). Those shape every session already. A CI
+agent re-deriving the same context on each run adds cost and noise.
+
+Scope it to something a human reliably misses instead. The obvious candidate
+is sitting right here: **a check that the website's claims match the repo.**
+A job comparing `content.js` platform statuses against what actually builds
+would have caught the iPad claim months ago, and it is a cheap, specific,
+low-noise check rather than "review everything".
 
 ---
 
