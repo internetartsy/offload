@@ -1,4 +1,5 @@
 <script>
+  import { onDestroy } from "svelte";
   import { platform } from "$lib/platform.js";
   import { mode } from "mode-watcher";
   import Moon from "@lucide/svelte/icons/moon";
@@ -33,6 +34,7 @@
   // While a copy runs, the first click warns and the second (within 4 s) quits.
   let armed = $state(false);
   let disarm;
+  onDestroy(() => clearTimeout(disarm)); // never write `armed` on a torn-down header
   async function quit() {
     if (busy && !armed) {
       armed = true;

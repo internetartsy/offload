@@ -214,7 +214,10 @@
 
   {#if job.phase === "done"}<CloudPanel {job} />{/if}
 
-  {#if job.files.length}<FileList files={job.files} phase={job.phase} destination={job.destination} />{/if}
+  <!-- Keyed on the job so a new copy gets fresh filters and scroll, not the last one's. -->
+  {#if job.files.length}
+    {#key job.started_at}<FileList files={job.files} phase={job.phase} destination={job.destination} />{/key}
+  {/if}
 
   {#if job.log?.length}
     <div>

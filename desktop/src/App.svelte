@@ -44,8 +44,16 @@
   async function refreshCapabilities() {
     try {
       capabilities = await api.capabilities();
-    } catch {
-      capabilities = { bluetooth: false, bluetooth_permission: "unavailable" };
+    } catch (e) {
+      // Carry the reason through: the picker only shows the "unavailable"
+      // panel when there is a reason to show, so without it the person saw
+      // nothing at all.
+      capabilities = {
+        bluetooth: false,
+        bluetooth_permission: "unavailable",
+        bluetooth_unknown: true,
+        bluetooth_reason: `Couldn't check Bluetooth: ${e?.message ?? e}`,
+      };
     }
   }
   refreshCapabilities();
