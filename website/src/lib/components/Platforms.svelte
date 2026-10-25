@@ -6,9 +6,9 @@
 <section class="section" id="platforms">
   <div class="wrap">
     <SectionHead
-      eyebrow="Mac · iPad · Android · Windows · Ubuntu"
-      title="Runs on what you already have"
-      lead="The same app on Mac, iPad and Android tablets today, with Windows and Ubuntu on the way."
+      eyebrow="Windows · Mac · Ubuntu"
+      title="Runs on the computer you already have"
+      lead="Both computer apps are the same code on all three systems. What changes is how much the system lets Offload do for you."
     />
     <div class="table-outer">
       <div class="table-wrap">
@@ -47,7 +47,7 @@
      fade stays pinned to the right edge instead of scrolling away with it. */
   .table-outer { position: relative; border-radius: var(--radius); }
   .table-wrap { overflow-x: auto; background: var(--card); box-shadow: var(--card-shadow); border-radius: var(--radius); }
-  table { border-collapse: collapse; width: 100%; min-width: 900px; }
+  table { border-collapse: collapse; width: 100%; min-width: 700px; }
   th, td { text-align: left; vertical-align: top; padding: 18px 20px; }
   .hint { display: none; }
   tbody tr + tr > * { border-top: 1px solid var(--line); }
@@ -66,7 +66,6 @@
   /* Tablets: tighten the table so more of it fits, and say plainly that the
      rest is a swipe away rather than leaving the last column cut off. */
   @media (max-width: 1020px) {
-    table { min-width: 760px; }
     th, td { padding: 14px 14px; }
     thead th { font-size: 14px; }
     td p { font-size: 13.5px; }
