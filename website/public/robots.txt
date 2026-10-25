@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://offload-osmo.vercel.app/sitemap.xml
+Sitemap: https://offload.live/sitemap.xml

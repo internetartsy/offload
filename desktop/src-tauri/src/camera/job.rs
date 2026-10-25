@@ -341,6 +341,46 @@ fn now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
+/// Where a copy's time goes, for the connection log (#14 in docs/PLAN.md).
+/// `files` is time inside each file's download; `ledger` is time writing the
+/// save folder's ledger; whatever is left of the copy's wall time is the gap
+/// between files (connection setup, naming, folders, queue bookkeeping).
+#[derive(Default)]
+struct Timing {
+    copy_started: Option<Instant>,
+    files: u32,
+    bytes: u64,
+    file_secs: f64,
+    ledger_secs: f64,
+    ledger_writes: u32,
+}
+
+/// The save folder's ledger, read once per job and written back in batches.
+/// Before, every finished file re-read, re-parsed, pretty-printed and
+/// rewrote the whole ledger, which grows for the life of the folder: at
+/// 20,000 entries that was ~25 ms per file (tests/job.rs
+/// `ledger_cost_in_a_long_lived_folder`).
+///
+/// Batching is safe: a copy that finished but whose entry was not yet
+/// written is still recognised by `mark_existing`, by name and size in its
+/// folder. The one thing a crash between writes can lose is the entry for a
+/// file saved under a clash-avoiding name (`-1`, `-2` …), which would then be
+/// copied again rather than skipped. Writes are frequent enough to keep that
+/// window to a couple of seconds.
+#[derive(Default)]
+struct LedgerCache {
+    map: Option<serde_json::Map<String, Value>>,
+    unsaved: usize,
+    saved_at: Option<Instant>,
+}
+
+const LEDGER_EVERY_FILES: usize = 8;
+const LEDGER_EVERY: Duration = Duration::from_secs(2);
+
+fn mb(bytes: u64) -> f64 {
+    bytes as f64 / 1_000_000.0
+}
+
 struct Inner {
     camera_id: String,
     camera_name: String,
@@ -349,6 +389,11 @@ struct Inner {
     started_at: f64,
     state: Mutex<State>,
     cancel: AtomicBool,
+    timing: Mutex<Timing>,
+    ledger: Mutex<LedgerCache>,
+    /// Told whenever a step or the phase changes, so the window can show it
+    /// at once instead of on its next scheduled poll (#14 finding 5).
+    on_change: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
 }
 
 /// A running (or finished) offload. Cheap to clone; all clones see one job.
@@ -415,9 +460,17 @@ impl Offload {
                     queue_closed: false,
                 }),
                 cancel: AtomicBool::new(false),
+                timing: Mutex::new(Timing::default()),
+                ledger: Mutex::new(LedgerCache::default()),
+                on_change: Mutex::new(None),
             }),
             thread: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// Call `notify` whenever a step or the phase changes. Set before `start`.
+    pub fn on_change(&self, notify: impl Fn() + Send + Sync + 'static) {
+        *self.inner.on_change.lock().unwrap() = Some(Box::new(notify));
     }
 
     pub fn start(&self) {
@@ -589,17 +642,29 @@ impl Offload {
     }
 
     fn step(&self, key: &str, status: &'static str, detail: &str) {
-        let mut st = self.inner.state.lock().unwrap();
-        if let Some(s) = st.steps.iter_mut().find(|s| s.key == key) {
-            s.status = status;
-            if !detail.is_empty() || matches!(status, "active" | "done") {
-                s.detail = detail.into();
+        {
+            let mut st = self.inner.state.lock().unwrap();
+            if let Some(s) = st.steps.iter_mut().find(|s| s.key == key) {
+                s.status = status;
+                if !detail.is_empty() || matches!(status, "active" | "done") {
+                    s.detail = detail.into();
+                }
             }
         }
+        self.changed();
     }
 
     fn set_phase(&self, phase: &'static str) {
         self.inner.state.lock().unwrap().phase = phase;
+        self.changed();
+    }
+
+    /// Tell the window something it shows has changed. Called with the state
+    /// lock released, so the listener can take a snapshot straight away.
+    fn changed(&self) {
+        if let Some(notify) = self.inner.on_change.lock().unwrap().as_ref() {
+            notify();
+        }
     }
 
     fn check(&self) -> Result<(), Stop> {
@@ -637,6 +702,8 @@ impl Offload {
             st.rate = 0.0;
             st.paused = false;
         }
+        self.flush_ledger();
+        self.log_timing();
         match result {
             Ok(()) => {
                 self.set_phase("done");
@@ -654,6 +721,7 @@ impl Offload {
                     st.phase = "error";
                     st.error = Some(message.clone());
                 }
+                self.changed();
                 self.log(&format!("error: {message}"));
             }
         }
@@ -787,16 +855,72 @@ impl Offload {
     // handed over, so a second connect copies only what is new. Same file and
     // format as the Python app, so both recognise each other's copies.
 
+    /// One line for the connection log saying where the copy's time went.
+    /// Logged whether the copy finished, failed or was cancelled.
+    fn log_timing(&self) {
+        let t = self.inner.timing.lock().unwrap();
+        let Some(started) = t.copy_started else { return };
+        let wall = started.elapsed().as_secs_f64();
+        let between = (wall - t.file_secs - t.ledger_secs).max(0.0);
+        let line = format!(
+            "timing: {} files, {:.1} MB in {wall:.2}s · copying {:.2}s ({:.1} MB/s) · ledger {:.3}s in {} writes · between files {between:.2}s",
+            t.files,
+            mb(t.bytes),
+            t.file_secs,
+            if t.file_secs > 0.0 { mb(t.bytes) / t.file_secs } else { 0.0 },
+            t.ledger_secs,
+            t.ledger_writes,
+        );
+        drop(t);
+        self.log(&line);
+    }
+
     fn ledger_key(&self, media: &MediaFile) -> String {
         format!("{}|{}", self.inner.model.name, media.remote_path())
     }
 
-    fn read_ledger(&self) -> serde_json::Map<String, Value> {
+    fn load_ledger(&self) -> serde_json::Map<String, Value> {
         fs::read_to_string(self.inner.env.destination.join(LEDGER))
             .ok()
             .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-            .and_then(|v| v.as_object().cloned())
+            .and_then(|v| match v {
+                Value::Object(map) => Some(map),
+                _ => None,
+            })
             .unwrap_or_default()
+    }
+
+    /// The ledger as this job knows it: read from disk the first time, then
+    /// kept in memory with this job's own entries added.
+    fn read_ledger(&self) -> serde_json::Map<String, Value> {
+        let mut cache = self.inner.ledger.lock().unwrap();
+        cache.map.get_or_insert_with(|| self.load_ledger()).clone()
+    }
+
+    /// Write the in-memory ledger to disk, replacing the file atomically.
+    fn save_ledger(&self, cache: &mut LedgerCache) {
+        let Some(map) = cache.map.as_ref() else { return };
+        let started = Instant::now();
+        let path = self.inner.env.destination.join(LEDGER);
+        let tmp = path.with_extension("tmp");
+        // Compact: the ledger is read by programs, and pretty-printing a big
+        // one roughly doubles its size for no reader's benefit.
+        if fs::write(&tmp, serde_json::to_string(map).unwrap_or_default()).is_ok() && fs::rename(&tmp, &path).is_ok() {
+            cache.unsaved = 0;
+        }
+        cache.saved_at = Some(Instant::now());
+        let mut t = self.inner.timing.lock().unwrap();
+        t.ledger_writes += 1;
+        t.ledger_secs += started.elapsed().as_secs_f64();
+    }
+
+    /// Write anything not yet on disk. Called once when the job ends, on
+    /// every path: finished, cancelled or failed.
+    fn flush_ledger(&self) {
+        let mut cache = self.inner.ledger.lock().unwrap();
+        if cache.unsaved > 0 {
+            self.save_ledger(&mut cache);
+        }
     }
 
     /// SHA-256 of a file on disk, streamed so a 4 GB clip costs one buffer.
@@ -831,16 +955,17 @@ impl Offload {
     }
 
     fn remember(&self, media: &MediaFile, local: &Path, size: u64, checksum: Option<&str>) {
-        let mut ledger = self.read_ledger();
         let mut entry = json!({"local": local.to_string_lossy(), "bytes": size});
         if let Some(sum) = checksum {
             entry["sha256"] = json!(sum);
         }
-        ledger.insert(self.ledger_key(media), entry);
-        let path = self.inner.env.destination.join(LEDGER);
-        let tmp = path.with_extension("tmp");
-        if fs::write(&tmp, serde_json::to_string_pretty(&Value::Object(ledger)).unwrap_or_default()).is_ok() {
-            let _ = fs::rename(&tmp, &path);
+        let key = self.ledger_key(media);
+        let mut cache = self.inner.ledger.lock().unwrap();
+        cache.map.get_or_insert_with(|| self.load_ledger()).insert(key, entry);
+        cache.unsaved += 1;
+        let due = cache.unsaved >= LEDGER_EVERY_FILES || cache.saved_at.is_none_or(|t| t.elapsed() >= LEDGER_EVERY);
+        if due {
+            self.save_ledger(&mut cache);
         }
     }
 
@@ -903,6 +1028,7 @@ impl Offload {
 
     fn copy(&self) -> Result<(), Stop> {
         self.set_phase("copying");
+        self.inner.timing.lock().unwrap().copy_started = Some(Instant::now());
         if !self.inner.state.lock().unwrap().files.iter().any(|f| f.status == Status::Queued) {
             self.step("copy", "done", if self.inner.env.choose { "Nothing chosen" } else { "Nothing new to copy" });
             return Ok(());
@@ -1145,7 +1271,18 @@ impl Offload {
                             f.media.size = received;
                         }
                     }
-                    self.log(&format!("copied {} ({received} bytes) in {:.1}s", media.name(), started.elapsed().as_secs_f64()));
+                    let secs = started.elapsed().as_secs_f64();
+                    {
+                        let mut t = self.inner.timing.lock().unwrap();
+                        t.files += 1;
+                        t.bytes += received;
+                        t.file_secs += secs;
+                    }
+                    self.log(&format!(
+                        "copied {} ({received} bytes) in {secs:.2}s · {:.1} MB/s",
+                        media.name(),
+                        if secs > 0.0 { mb(received) / secs } else { 0.0 }
+                    ));
                     // `whole_file_digest` is set only when the bytes received were
                     // hashed end to end and matched the file on disk, so it is proof
                     // rather than a label. A resumed copy cannot produce one; it is

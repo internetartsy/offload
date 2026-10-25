@@ -15,7 +15,7 @@ sent.
 
 ```http
 POST / HTTP/1.1
-Origin: https://offload-osmo.vercel.app
+Origin: https://offload.live
 Content-Type: application/json
 
 {"email": "you@example.com", "system": "mac", "turnstile": "<token>"}

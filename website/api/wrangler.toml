@@ -11,7 +11,7 @@ compatibility_date = "2026-09-01"
 [vars]
 FROM_EMAIL = "Offload <downloads@example.com>"
 DOWNLOAD_BASE = "https://github.com/internetartsy/offload/releases/latest/download"
-ALLOWED_ORIGINS = "https://offload-osmo.vercel.app"
+ALLOWED_ORIGINS = "https://offload.live,https://www.offload.live"
 
 # Per-IP throttle: 3 requests a minute (Workers rate-limiting binding).
 [[ratelimits]]

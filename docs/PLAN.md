@@ -24,12 +24,12 @@ remembered. All thirteen items are now accounted for.
 | 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
-| 14 | Transfer speed, progress and app response speed | **Open — current focus** | 5 findings; see [§5](#5-14--transfer-speed-and-progress) |
+| 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), push on change; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 |
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
 | 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
-| 18 | Mimo-style connect screen | **Started** | `71b5c61` wip; needs a screenshot, [§5d](#5d-1722--the-2026-10-25-batch) |
-| 19 | Storage per camera — how much, from what | **Open — best value here** | Already computed by `copy_history`, [§5d](#5d-1722--the-2026-10-25-batch) |
+| 18 | Mimo-style connect screen | **Reverted from `feat/history-ui`** before merging to main; the work is still in `71b5c61` (and on `feat/ipad-sim`) | Never rendered; needs a look on a Mac with a camera, then re-apply |
+| 19 | Storage per camera — how much, from what | **Done** — checked in the installed app against your real ledger | `98fd470`; see §5d |
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 21 | iOS / Android tablet versions | **iPad: runs in the simulator** (branch `feat/ipad-sim`); site claims removed (`851e0ce`). Android not started | See the iPad note in §5d |
 | 22 | Agentic repo analysis | **Open — scope it narrowly** | [§5d](#5d-1722--the-2026-10-25-batch) |
@@ -287,6 +287,28 @@ figure has been measured. So the first task is not an optimisation.
 
 ### Finding 1 — the ledger is rewritten in full after every file
 
+> **Done, 2026-10-25.** Measured, then fixed. Benchmark:
+> `cargo test --release --test job ledger_cost -- --ignored --nocapture`
+> (the 45-file simulated copy into a folder already holding 20,000 entries).
+>
+> | | Before | After |
+> | --- | --- | --- |
+> | Time writing the ledger | 1.132 s in 45 writes (~25 ms/file) | 0.114 s in 7 writes |
+> | Whole copy | 1.62 s | 0.67 s |
+>
+> Honest scale: 25 ms/file is small beside a 700 MB clip (~19 s at 37 MB/s),
+> so on a typical card this saves seconds, not minutes. It matters for
+> photo-heavy cards, slow or network save folders, and old folders.
+> Crash window: up to ~2 s of entries; a finished file is still recognised by
+> name and size, except one saved under a clash name (`-1`), which would be
+> copied again. `a_cancelled_copy_still_records_every_file_it_finished`
+> covers the end-of-job write (it fails without it).
+>
+> **Step 1 (instrument) is also in:** every copy now logs
+> `timing: N files, X MB in Ts · copying … (MB/s) · ledger … · between files …`
+> to `last-connection.log`. **Step 3 needs your camera:** copy a card, then
+> read that line. It is the first real per-file and between-file number.
+
 `job.rs:831–844`, `remember()`, called once per completed file:
 
 ```rust
@@ -386,6 +408,15 @@ problem from throughput:
 
 ### Finding 4 — the snapshot recomputes immutable data, under the transfer's lock
 
+> **Measured 2026-10-25, not changed.** `cargo test --release --test job
+> snapshot_cost -- --ignored --nocapture`: **152 µs per poll** for 45 files
+> including serialising (3.4 µs per file), **0.04% of one core** at 2.5
+> polls/s. A 1,000-file card would be ~3.4 ms per poll. The analysis below
+> is right about *what* is recomputed but wrong about whether it matters, so
+> splitting the snapshot (a new window-engine contract) is not worth its
+> risk. Also: `st.log` is already capped at 400 lines (`log()`), so that fix
+> was never needed.
+
 The "fine at 112 files" judgement above was mine, and reading `snapshot()`
 properly changes it. The cost is not serialisation; it is that the poll
 **recomputes every derived property of every file** and does so while holding
@@ -424,6 +455,16 @@ is ~22,000 allocations a second.
 
 ### Finding 5 — the window is never told anything, it only asks
 
+> **Done 2026-10-25.** The engine now emits `offload-changed` on every step
+> and phase change (`Offload::on_change`, wired in the `start` command); the
+> window fetches the snapshot at once on that event and ignores an older
+> answer that arrives after a newer one. The 400 ms timer still runs during
+> a copy for the progress bar. Test
+> `the_window_is_told_about_every_step_and_can_read_it_at_once` takes a
+> snapshot inside every notification, so a notification sent with the
+> state lock held would deadlock it. Not yet seen in the packaged app: that
+> needs a camera, since the steps it speeds up are pair → join → list.
+
 This is the one the person actually feels, and it is separate from throughput.
 
 Every phase change — pair → approve → joining → listing — can sit up to
@@ -459,8 +500,9 @@ path to reach it.
 | 3 | Licence keys cannot be redeemed | `license.rs:23` — `LICENSE_ENDPOINT: Option<&str> = None` | A buyer who receives `OFFL-…` by email is told keys "can't be checked yet" and asked to paste a raw token instead. The thing they were sold does not work |
 | 4 | Three layers disagree on the domain | `app.html` canonical → `offload.live`; both wranglers' `SITE_URL`/`ALLOWED_ORIGINS` → `offload-osmo.vercel.app`; `desktop/src/lib/plans.js` → `offload.app` | If the site serves from `offload.live`, the checkout Worker **CORS-rejects its own pricing button with 403**, and the app's "Get a plan" opens a domain that is not yours |
 
-> **Update, 2026-10-25 — break 4 resolved in `71e7991`:** everything now uses
-> `offload-osmo.vercel.app`. Worse than described above: `offload.app` is
+> **Update, 2026-10-25 — break 4 resolved.** First onto `offload-osmo.vercel.app`
+> (`71e7991`), then switched to **`offload.live`** everywhere (`6adf6f5`,
+> offload-site#5); both Workers allow `offload.live` and `www.offload.live`. Worse than described above: `offload.app` is
 > **another company's product** ("Offload – Simple and safe file transfer",
 > memory card → computer), so the app's "Get a plan" button was sending
 > buyers to a same-named product in the same space. Worth knowing before
@@ -706,6 +748,17 @@ Most useful thing you can do: screenshot that frame and attach it. Then the
 existing component can be judged against it directly.
 
 ### #19 — storage: how much, and which camera made it
+
+> **Done, 2026-10-25 (`98fd470`).** "Copied by Offload" in Settings: total,
+> per camera (with months shot), per save folder. Checked in the installed
+> app against an independent count of this Mac's ledger: 22 clips, 2.2 GB,
+> Osmo Pocket 4 Pro, Oct 2026 2.1 GB / Sep 2026 64.8 MB — all matched.
+> Two corrections to the plan below: `copy_history` read folders through
+> `recent()`, which **drops a drive that isn't connected**, so copies on
+> `/Volumes/artsymedia` would have silently vanished from the totals; the
+> panel now lists such a folder as "not connected, so not counted". And the
+> ledger has no copy date, so "over time" is by **month shot**, from the
+> filename.
 
 **Most of this is already computed and simply unreachable.**
 

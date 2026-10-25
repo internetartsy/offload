@@ -15,7 +15,7 @@
 //   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET   secrets (Stripe)
 //   LICENSE_SIGNING_KEY   secret; Ed25519 private key, PKCS#8, base64
 //   PRICE_INR_3M, PRICE_INR_1Y   paise; INR is offered only when set
-//   SITE_URL              where buyers come back to, e.g. https://offload-osmo.vercel.app
+//   SITE_URL              where buyers come back to, e.g. https://offload.live
 //   ALLOWED_ORIGINS       comma-separated site origins
 //   RESEND_API_KEY, FROM_EMAIL   optional: email the licence key to the buyer
 //   CHECKOUT              KV namespace (orders, licences, processed events)
