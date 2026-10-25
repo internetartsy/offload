@@ -391,6 +391,9 @@ struct Inner {
     cancel: AtomicBool,
     timing: Mutex<Timing>,
     ledger: Mutex<LedgerCache>,
+    /// Told whenever a step or the phase changes, so the window can show it
+    /// at once instead of on its next scheduled poll (#14 finding 5).
+    on_change: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
 }
 
 /// A running (or finished) offload. Cheap to clone; all clones see one job.
@@ -459,9 +462,15 @@ impl Offload {
                 cancel: AtomicBool::new(false),
                 timing: Mutex::new(Timing::default()),
                 ledger: Mutex::new(LedgerCache::default()),
+                on_change: Mutex::new(None),
             }),
             thread: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// Call `notify` whenever a step or the phase changes. Set before `start`.
+    pub fn on_change(&self, notify: impl Fn() + Send + Sync + 'static) {
+        *self.inner.on_change.lock().unwrap() = Some(Box::new(notify));
     }
 
     pub fn start(&self) {
@@ -633,17 +642,29 @@ impl Offload {
     }
 
     fn step(&self, key: &str, status: &'static str, detail: &str) {
-        let mut st = self.inner.state.lock().unwrap();
-        if let Some(s) = st.steps.iter_mut().find(|s| s.key == key) {
-            s.status = status;
-            if !detail.is_empty() || matches!(status, "active" | "done") {
-                s.detail = detail.into();
+        {
+            let mut st = self.inner.state.lock().unwrap();
+            if let Some(s) = st.steps.iter_mut().find(|s| s.key == key) {
+                s.status = status;
+                if !detail.is_empty() || matches!(status, "active" | "done") {
+                    s.detail = detail.into();
+                }
             }
         }
+        self.changed();
     }
 
     fn set_phase(&self, phase: &'static str) {
         self.inner.state.lock().unwrap().phase = phase;
+        self.changed();
+    }
+
+    /// Tell the window something it shows has changed. Called with the state
+    /// lock released, so the listener can take a snapshot straight away.
+    fn changed(&self) {
+        if let Some(notify) = self.inner.on_change.lock().unwrap().as_ref() {
+            notify();
+        }
     }
 
     fn check(&self) -> Result<(), Stop> {
@@ -700,6 +721,7 @@ impl Offload {
                     st.phase = "error";
                     st.error = Some(message.clone());
                 }
+                self.changed();
                 self.log(&format!("error: {message}"));
             }
         }

@@ -58,15 +58,30 @@
   }
   refreshCapabilities();
 
+  // A poll can now start from the engine's change event as well as the
+  // timer, so two can overlap: never let an older answer overwrite a newer one.
+  let pollsAsked = 0;
+  let pollShown = 0;
   async function poll() {
     if (!inTauri) return;
+    const asked = ++pollsAsked;
     try {
-      offload = await api.offload();
+      const next = await api.offload();
+      if (asked < pollShown) return;
+      pollShown = asked;
+      offload = next;
     } catch (e) {
       toast.error(e.message);
     }
   }
   poll();
+
+  // The engine says when a step or the phase changes, so pair → join → list
+  // shows at once instead of on the next 400 ms poll. The timer below still
+  // runs while a copy is going, for the progress bar.
+  if (inTauri) {
+    import("@tauri-apps/api/event").then(({ listen }) => listen("offload-changed", () => poll()));
+  }
 
   // Poll while a job runs; stop once it reaches done / error / cancelled.
   $effect(() => {

@@ -423,6 +423,35 @@ fn a_cancelled_copy_still_records_every_file_it_finished() {
     std::fs::remove_dir_all(&dest).unwrap();
 }
 
+#[test]
+fn the_window_is_told_about_every_step_and_can_read_it_at_once() {
+    // Each notification takes a snapshot straight away, as the window does.
+    // If one fired while the state lock was held this would deadlock, so
+    // finishing at all is part of the test.
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("notify");
+    let job = Offload::new("demo", "Demo camera", model_by_id(0x0022).unwrap(), env(&cam, &dest, false, false));
+    let seen: Arc<std::sync::Mutex<Vec<(String, String)>>> = Arc::default();
+    {
+        let (seen, watcher) = (seen.clone(), job.clone());
+        job.on_change(move || {
+            let snap = watcher.snapshot();
+            let active = snap["steps"].as_array().unwrap().iter().find(|s| s["status"] == "active").and_then(|s| s["key"].as_str()).unwrap_or("-").to_string();
+            seen.lock().unwrap().push((snap["phase"].as_str().unwrap_or("").to_string(), active));
+        });
+    }
+    job.start();
+    job.join();
+    assert_eq!(job.snapshot()["phase"], "done");
+
+    let seen = seen.lock().unwrap();
+    for step in ["pair", "wifi", "list", "copy"] {
+        assert!(seen.iter().any(|(_, active)| active == step), "never told while {step} was active: {seen:?}");
+    }
+    assert_eq!(seen.last().unwrap().0, "done", "the last thing the window hears about is the finish");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
 /// Not a pass/fail test: the timing for #14 in docs/PLAN.md, run by hand.
 ///   cargo test --release --test job ledger_cost -- --ignored --nocapture
 /// The same 45-file copy as above, into a folder that already holds 20,000
@@ -453,5 +482,35 @@ fn ledger_cost_in_a_long_lived_folder() {
             println!("{line}");
         }
     }
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+/// Not a pass/fail test: what one window poll costs (#14 finding 4).
+///   cargo test --release --test job snapshot_cost -- --ignored --nocapture
+/// The job waits at "choosing" with the 45-file card listed, and is
+/// snapshotted the way the window does every 400 ms.
+#[test]
+#[ignore]
+fn snapshot_cost() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("snapbench");
+    let job = job(env(&cam, &dest, false, true));
+    let first = wait_for(&job, "choosing", |s| s["phase"] == "choosing");
+    let files = first["files"].as_array().unwrap().len();
+    let bytes = serde_json::to_vec(&first).unwrap().len();
+    let n = 5_000;
+    let started = Instant::now();
+    for _ in 0..n {
+        std::hint::black_box(serde_json::to_vec(&job.snapshot()).unwrap());
+    }
+    let each = started.elapsed().as_secs_f64() / n as f64;
+    println!(
+        "snapshot: {files} files, {bytes} bytes as JSON, {:.1} µs per poll incl. serialising ({:.2} µs per file); at 2.5 polls/s that is {:.4}% of one core",
+        each * 1e6,
+        each * 1e6 / files as f64,
+        each * 2.5 * 100.0
+    );
+    job.cancel();
+    job.join();
     std::fs::remove_dir_all(&dest).unwrap();
 }

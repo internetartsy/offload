@@ -24,7 +24,7 @@ remembered. All thirteen items are now accounted for.
 | 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
-| 14 | Transfer speed, progress and app response speed | **In progress** — timing in the log, ledger fixed (10× less time); findings 4–5 next | See §5 |
+| 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), push on change; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 |
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
 | 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
@@ -408,6 +408,15 @@ problem from throughput:
 
 ### Finding 4 — the snapshot recomputes immutable data, under the transfer's lock
 
+> **Measured 2026-10-25, not changed.** `cargo test --release --test job
+> snapshot_cost -- --ignored --nocapture`: **152 µs per poll** for 45 files
+> including serialising (3.4 µs per file), **0.04% of one core** at 2.5
+> polls/s. A 1,000-file card would be ~3.4 ms per poll. The analysis below
+> is right about *what* is recomputed but wrong about whether it matters, so
+> splitting the snapshot (a new window-engine contract) is not worth its
+> risk. Also: `st.log` is already capped at 400 lines (`log()`), so that fix
+> was never needed.
+
 The "fine at 112 files" judgement above was mine, and reading `snapshot()`
 properly changes it. The cost is not serialisation; it is that the poll
 **recomputes every derived property of every file** and does so while holding
@@ -445,6 +454,16 @@ is ~22,000 allocations a second.
 | **Cap `st.log`.** `:581` pushes with no truncation; only the last 120 are ever sent | Unbounded growth on a long job |
 
 ### Finding 5 — the window is never told anything, it only asks
+
+> **Done 2026-10-25.** The engine now emits `offload-changed` on every step
+> and phase change (`Offload::on_change`, wired in the `start` command); the
+> window fetches the snapshot at once on that event and ignores an older
+> answer that arrives after a newer one. The 400 ms timer still runs during
+> a copy for the progress bar. Test
+> `the_window_is_told_about_every_step_and_can_read_it_at_once` takes a
+> snapshot inside every notification, so a notification sent with the
+> state lock held would deadlock it. Not yet seen in the packaged app: that
+> needs a camera, since the steps it speeds up are pair → join → list.
 
 This is the one the person actually feels, and it is separate from throughput.
 
