@@ -1,6 +1,6 @@
 # Offload — work plan (#1–#13)
 
-Draft, 2026-10-25. Branch `feat/history-ui`, last commit `b2daf8c`.
+Draft, 2026-10-25. Branch `feat/history-ui`. Updated 2026-10-25 after `d98a675`, `71e7991`, `851e0ce`.
 
 Every "verified" line below was checked against the code on this branch, not
 remembered. All thirteen items are now accounted for.
@@ -12,11 +12,11 @@ remembered. All thirteen items are now accounted for.
 | # | Item | Status | How I know |
 | --- | --- | --- | --- |
 | 1 | Traffic-light overlap in the toolbar | Open | Original bug list |
-| 2 | `disarm` timeout leaks on destroy | **Verified open** | `AppHeader.svelte:35–41`, no cleanup |
-| 3 | SaveDialog fails on a fresh install | **Verified open** | `SaveDialog.svelte:21`, `.then()` with no `.catch()` |
-| 4 | Filter state carries between jobs | **Verified open** | `FileList.svelte:32–34`, component not re-keyed |
-| 5 | Scan error dropped silently | Open | Original bug list |
-| 6 | Scan needs a double-click guard | Open | Original bug list |
+| 2 | `disarm` timeout leaks on destroy | **Done** | `d98a675` |
+| 3 | SaveDialog fails on a fresh install | **Done** — lower severity than stated, see §2 | `d98a675` |
+| 4 | Filter state carries between jobs | **Done** | `d98a675` |
+| 5 | Scan error dropped silently | **Done** — real cause was the capabilities fallback, see §2 | `d98a675` |
+| 6 | Scan needs a double-click guard | **Done** | `d98a675` |
 | 7 | "Done" button misleading — should read "New copy" | **Done, verified** | `OffloadView.svelte:136` |
 | 8 | Paused progress bar same colour as running | **Done, verified** | `OffloadView.svelte:186` |
 | 9 | `CopyField` has no copy confirmation | **Done, verified** | `CopyField.svelte:30` |
@@ -31,7 +31,7 @@ remembered. All thirteen items are now accounted for.
 | 18 | Mimo-style connect screen | **Started** | `71b5c61` wip; needs a screenshot, [§5d](#5d-1722--the-2026-10-25-batch) |
 | 19 | Storage per camera — how much, from what | **Open — best value here** | Already computed by `copy_history`, [§5d](#5d-1722--the-2026-10-25-batch) |
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
-| 21 | iOS / Android tablet versions | **⚠️ Correctness problem, not a version bump** | The site sells two platforms the repo lacks; [§5d](#5d-1722--the-2026-10-25-batch) |
+| 21 | iOS / Android tablet versions | **Claims removed from the site** (`851e0ce`); not yet deployed | No tablet app exists in any repo on the account |
 | 22 | Agentic repo analysis | **Open — scope it narrowly** | [§5d](#5d-1722--the-2026-10-25-batch) |
 
 ---
@@ -61,6 +61,23 @@ transfer. The engine work (`set_sort_mode`) was already wired on both sides.
 ---
 
 ## 2. The bug list (#1–#6)
+
+> **Update, 2026-10-25:** #2–#6 are fixed in `d98a675`. Two corrections to
+> what follows:
+>
+> - **#3 is less severe than stated.** The engine's `settings` command
+>   returns a plain `Value`, and `places::load()` falls back to defaults
+>   when the file is missing, so it cannot fail on a fresh install. It only
+>   rejects outside the app, or after a panic poisons the state lock. The
+>   `.catch()` was still worth adding: the dialog was a dead end.
+> - **#5's silent drop was next door.** `scan()` surfaced its errors. The
+>   real one: when `capabilities()` failed, `App.svelte` fell back to
+>   `{bluetooth_permission: "unavailable"}` with no reason, and the picker
+>   only shows that panel when a reason exists, so nothing rendered. Verified
+>   in a browser, where `capabilities()` always fails.
+>
+> #3, #4 and #6 need a camera or a running job to show on screen; they are
+> verified by build and reading. #1 is still open and still needs a Mac.
 
 ### #1 — Traffic-light overlap
 
@@ -441,6 +458,14 @@ path to reach it.
 | 2 | Neither Worker is deployed | `id = "REPLACE_WITH_KV_NAMESPACE_ID"` in **both** `website/api/wrangler.toml` and `website/api/checkout/wrangler.toml` | No mail service, no checkout. Nothing can be sold |
 | 3 | Licence keys cannot be redeemed | `license.rs:23` — `LICENSE_ENDPOINT: Option<&str> = None` | A buyer who receives `OFFL-…` by email is told keys "can't be checked yet" and asked to paste a raw token instead. The thing they were sold does not work |
 | 4 | Three layers disagree on the domain | `app.html` canonical → `offload.live`; both wranglers' `SITE_URL`/`ALLOWED_ORIGINS` → `offload-osmo.vercel.app`; `desktop/src/lib/plans.js` → `offload.app` | If the site serves from `offload.live`, the checkout Worker **CORS-rejects its own pricing button with 403**, and the app's "Get a plan" opens a domain that is not yours |
+
+> **Update, 2026-10-25 — break 4 resolved in `71e7991`:** everything now uses
+> `offload-osmo.vercel.app`. Worse than described above: `offload.app` is
+> **another company's product** ("Offload – Simple and safe file transfer",
+> memory card → computer), so the app's "Get a plan" button was sending
+> buyers to a same-named product in the same space. Worth knowing before
+> launch, for the name as much as the link. `offload.live` still serves the
+> site; its canonical tags now point at the vercel.app address.
 
 Break 4 is the nastiest, because it only appears once the other three are
 fixed and it looks like "checkout is broken" with no obvious cause. Reconcile
