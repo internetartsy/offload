@@ -4,9 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker, { PER_RECIPIENT_PER_DAY } from "./download-link.js";
 
-const SITE = "https://offload-osmo.vercel.app";
+const SITE = "https://offload.live";
 
-function setup({ limit = 99, turnstile = { success: true, hostname: "offload-osmo.vercel.app" } } = {}) {
+function setup({ limit = 99, turnstile = { success: true, hostname: "offload.live" } } = {}) {
   const sent = [];
   const kv = new Map();
   let calls = 0;

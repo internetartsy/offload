@@ -9,7 +9,7 @@ import { addMonths, priceOf } from "./plans.js";
 import { verifyLicenceToken } from "./licence.js";
 import { base64url, hmacSha256Hex } from "./crypto.js";
 
-const SITE = "https://offload-osmo.vercel.app";
+const SITE = "https://offload.live";
 
 async function keyPair() {
   const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
