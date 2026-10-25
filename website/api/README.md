@@ -15,7 +15,7 @@ sent.
 
 ```http
 POST / HTTP/1.1
-Origin: https://offload-osmo.vercel.app
+Origin: https://offload.live
 Content-Type: application/json
 
 {"email": "you@example.com", "system": "mac", "turnstile": "<token>"}
@@ -86,19 +86,16 @@ failures, per-IP and per-recipient limits, and bad input.
 # Paid-plan checkout
 
 A second Worker, `checkout/checkout.js` (own `checkout/wrangler.toml`), sells
-the 3-month and 1-year plans and turns a payment into a licence the Offload
-app can check offline. Stripe and Razorpay sit behind one adapter interface
-(`checkout/gateways.js`); everything else is shared logic. Built and tested
-before any payment account exists: without keys it answers 503 and charges
-nothing.
+the 3-month and 1-year plans via Stripe and turns a payment into a licence the
+Offload app can check offline. The Stripe adapter lives in `checkout/gateways.js`.
+Built and tested before any payment account exists: without keys it answers 503
+and charges nothing.
 
 ## Flow
 
-1. **Website** (pricing button) → `POST /checkout {plan, provider, currency, email}`
-   - Stripe: answers `{url}`; the page redirects to Stripe's hosted checkout.
-   - Razorpay: answers `{orderId, keyId, amount, currency}`; the page opens
-     Razorpay Checkout, then posts its result to `POST /razorpay/verify`.
-2. **Provider** → `POST /webhook/stripe` or `/webhook/razorpay` (signed).
+1. **Website** (pricing button) → `POST /checkout {plan, provider: "stripe", currency, email}`
+   → `{url}`; the page redirects to Stripe's hosted checkout.
+2. **Stripe** → `POST /webhook/stripe` (signed).
    The Worker checks the signature on the raw body, matches the payment to the
    order it stored in step 1 (same amount and currency, or it is refused),
    grants or extends the licence once, and remembers the event so a re-sent
@@ -118,9 +115,8 @@ nothing.
    Private key → `npx wrangler secret put LICENSE_SIGNING_KEY`; the public key
    goes into the Offload app. Keep the private key out of the repo.
 2. **KV:** `npx wrangler kv namespace create CHECKOUT` → id into `checkout/wrangler.toml`.
-3. **Stripe** (and/or Razorpay): API keys as Worker secrets; a webhook pointing
-   at `/webhook/stripe` for `checkout.session.completed` (Razorpay:
-   `/webhook/razorpay` for `payment.captured`).
+3. **Stripe:** API keys as Worker secrets; a webhook pointing at `/webhook/stripe`
+   for the `checkout.session.completed` event.
 4. `cd website/api/checkout && npx wrangler deploy`, then set the Worker URL in
    the website's pricing buttons.
 

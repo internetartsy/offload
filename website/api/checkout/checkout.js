@@ -1,31 +1,27 @@
 // Paid-plan checkout for Offload: a Cloudflare Worker. The website's pricing
-// buttons start a payment here; the payment provider's webhook (or, for
-// Razorpay, the page's signed confirmation) turns it into a licence; the
-// Offload app swaps a licence key for a signed licence token.
+// buttons start a Stripe Checkout session here; Stripe's webhook turns it into
+// a licence; the Offload app swaps a licence key for a signed licence token.
 //
 // Routes
-//   POST /checkout          {plan: "3m"|"1y", provider: "stripe"|"razorpay", currency: "usd"|"inr", email}
-//                           -> Stripe: {provider, url}   Razorpay: {provider, orderId, keyId, amount, currency}
-//   POST /razorpay/verify   {order_id, payment_id, signature} from Razorpay Checkout -> {licence_key}
+//   POST /checkout          {plan: "3m"|"1y", provider: "stripe", currency: "usd", email}
+//                           -> {provider, orderId, url}  (redirect to Stripe Checkout)
 //   POST /webhook/stripe    Stripe event (signed)        -> 200
-//   POST /webhook/razorpay  Razorpay event (signed)      -> 200
 //   POST /licence           {key} from the Offload app   -> {token, expires_at}
 //
 // Fails closed: without the provider's keys, the signing key or the storage
 // it answers 503 and charges nothing.
 //
 // Settings (wrangler.toml; secrets via `wrangler secret put`):
-//   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET                     secrets (Stripe)
-//   RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET  secrets (Razorpay)
+//   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET   secrets (Stripe)
 //   LICENSE_SIGNING_KEY   secret; Ed25519 private key, PKCS#8, base64
 //   PRICE_INR_3M, PRICE_INR_1Y   paise; INR is offered only when set
-//   SITE_URL              where buyers come back to, e.g. https://offload-osmo.vercel.app
+//   SITE_URL              where buyers come back to, e.g. https://offload.live
 //   ALLOWED_ORIGINS       comma-separated site origins
 //   RESEND_API_KEY, FROM_EMAIL   optional: email the licence key to the buyer
 //   CHECKOUT              KV namespace (orders, licences, processed events)
 //   IP_LIMITER            rate-limit binding
 
-import { GATEWAYS, razorpay } from "./gateways.js";
+import { GATEWAYS } from "./gateways.js";
 import { findByKey, grant, signLicence } from "./licence.js";
 import { PLANS, priceOf } from "./plans.js";
 import { randomCode } from "./crypto.js";
@@ -131,7 +127,7 @@ export default {
     const url = new URL(request.url);
     const requestOrigin = (request.headers.get("Origin") || "").replace(/\/$/, "");
     const origin = allowedOrigins(env).includes(requestOrigin) ? requestOrigin : null;
-    const fromSite = url.pathname === "/checkout" || url.pathname === "/razorpay/verify";
+    const fromSite = url.pathname === "/checkout";
 
     if (request.method === "OPTIONS") return new Response(null, { status: fromSite && origin ? 204 : 403, headers: cors(fromSite ? origin : null) });
     if (request.method !== "POST") return json({ error: "POST only" }, 405);
@@ -139,9 +135,8 @@ export default {
     if (!storageReady(env)) return json({ error: "Checkout isn't set up yet." }, 503, origin);
 
     // Webhooks: signature on the raw body is the only trust.
-    const hook = url.pathname.match(/^\/webhook\/(stripe|razorpay)$/);
-    if (hook) {
-      const gateway = GATEWAYS[hook[1]];
+    if (url.pathname === "/webhook/stripe") {
+      const gateway = GATEWAYS["stripe"];
       if (!gateway.configured(env)) return json({ error: "not configured" }, 503);
       const raw = await request.text();
       if (raw.length > MAX_BODY_BYTES || !(await gateway.verifyWebhook(raw, request.headers, env))) return json({ error: "bad signature" }, 400);
@@ -164,16 +159,6 @@ export default {
       } catch {
         return json({ error: "The payment page didn't open. Try again in a minute." }, 502, origin);
       }
-    }
-
-    if (url.pathname === "/razorpay/verify") {
-      if (!razorpay.configured(env)) return json({ error: "That way to pay isn't set up yet." }, 503, origin);
-      if (!(await razorpay.verifyCheckout(body, env))) return json({ error: "That payment couldn't be confirmed." }, 400, origin);
-      const order = JSON.parse((await env.CHECKOUT.get(`order:razorpay:${body.order_id}`)) || "null");
-      if (!order) return json({ error: "That payment couldn't be confirmed." }, 400, origin);
-      const result = await fulfil("razorpay", { eventId: `checkout:${body.payment_id}`, orderId: body.order_id, paymentId: body.payment_id, amount: order.amount, currency: order.currency }, env);
-      const licence = result.licence || (await findByKey(env.CHECKOUT, order.fulfilled || ""));
-      return licence ? json({ licence_key: licence.key, expires_at: licence.expires_at }, 200, origin) : json({ error: "That payment couldn't be confirmed." }, 400, origin);
     }
 
     if (url.pathname === "/licence") {

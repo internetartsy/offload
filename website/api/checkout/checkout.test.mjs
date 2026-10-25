@@ -1,15 +1,15 @@
 // node --test website/api/checkout/checkout.test.mjs
-// The checkout Worker against fake Stripe, Razorpay, Resend, KV and rate
-// limiter; real WebCrypto for every signature (webhooks and licences).
+// The checkout Worker against a fake Stripe, Resend, KV and rate limiter;
+// real WebCrypto for every signature (webhooks and licences).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker, { fulfil } from "./checkout.js";
-import { stripe, razorpay, STRIPE_TOLERANCE_SECONDS } from "./gateways.js";
+import { stripe, STRIPE_TOLERANCE_SECONDS } from "./gateways.js";
 import { addMonths, priceOf } from "./plans.js";
 import { verifyLicenceToken } from "./licence.js";
 import { base64url, hmacSha256Hex } from "./crypto.js";
 
-const SITE = "https://offload-osmo.vercel.app";
+const SITE = "https://offload.live";
 
 async function keyPair() {
   const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
@@ -30,7 +30,6 @@ async function setup(extra = {}) {
   const keys = await keyPair();
   const env = {
     STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x",
-    RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "rzp_secret", RAZORPAY_WEBHOOK_SECRET: "rzp_whsec",
     LICENSE_SIGNING_KEY: keys.priv, PRICE_INR_3M: "74900", SITE_URL: SITE, ALLOWED_ORIGINS: SITE,
     CHECKOUT: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => void kv.set(k, v) },
     IP_LIMITER: { limit: async () => ({ success: true }) },
@@ -116,24 +115,6 @@ test("Stripe webhooks: bad signature, stale timestamp, wrong amount and re-sends
   assert.equal(JSON.parse(kv.get("licence:a@b.co")).expires_at, first);
 });
 
-test("Razorpay: order, signed checkout confirmation, and a webhook for the same payment add time once", async () => {
-  const { env, kv, calls } = await setup();
-  const res = await worker.fetch(post("/checkout", { plan: "3m", provider: "razorpay", currency: "inr", email: "r@b.co" }), env);
-  assert.deepEqual(await res.json(), { provider: "razorpay", orderId: "order_rzp_1", keyId: "rzp_test_x", amount: 74900, currency: "inr" });
-  assert.equal(JSON.parse(calls[0].init.body).currency, "INR");
-
-  const signature = await hmacSha256Hex("rzp_secret", "order_rzp_1|pay_1");
-  assert.equal((await worker.fetch(post("/razorpay/verify", { order_id: "order_rzp_1", payment_id: "pay_1", signature: "00" + signature.slice(2) }), env)).status, 400);
-  const ok = await worker.fetch(post("/razorpay/verify", { order_id: "order_rzp_1", payment_id: "pay_1", signature }), env);
-  const { licence_key, expires_at } = await ok.json();
-  assert.match(licence_key, /^OFFL-/);
-
-  const raw = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_1", order_id: "order_rzp_1", amount: 74900, currency: "INR" } } } });
-  const hook = post("/webhook/razorpay", null, { origin: null, raw, headers: { "X-Razorpay-Signature": await hmacSha256Hex("rzp_whsec", raw), "X-Razorpay-Event-Id": "evt_r1" } });
-  assert.deepEqual(await (await worker.fetch(hook, env)).json(), { result: "granted" });
-  assert.equal(JSON.parse(kv.get("licence:r@b.co")).expires_at, expires_at, "the webhook didn't add a second 3 months");
-});
-
 test("buying again extends a running licence from its end date", async () => {
   const { env, kv } = await setup();
   const now = new Date("2026-10-17T12:00:00Z");
@@ -157,5 +138,4 @@ test("ended and unknown licence keys get no token", async () => {
 test("base64url has no padding or unsafe characters", () => {
   assert.equal(base64url(new Uint8Array([251, 255, 254])), "-__-");
   assert.equal(stripe.paidEvent(JSON.stringify({ type: "invoice.paid" })), null);
-  assert.equal(razorpay.paidEvent(JSON.stringify({ event: "payment.failed" })), null);
 });

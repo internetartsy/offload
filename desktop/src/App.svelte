@@ -8,6 +8,7 @@
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
   import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
+  import SettingsPanel from "$lib/components/offload/SettingsPanel.svelte";
   import UpdateBanner from "$lib/components/offload/UpdateBanner.svelte";
   import { checkForUpdate } from "$lib/updates.js";
 
@@ -20,6 +21,7 @@
   let leaving = $state(false);
   let cancelling = $state(false);
   let asking = $state(null); // the camera whose save folder is being chosen
+  let tab = $state("transfer"); // "transfer" | "settings"
 
   appVersion().then((v) => (version = v)).catch(() => {});
 
@@ -42,21 +44,44 @@
   async function refreshCapabilities() {
     try {
       capabilities = await api.capabilities();
-    } catch {
-      capabilities = { bluetooth: false, bluetooth_permission: "unavailable" };
+    } catch (e) {
+      // Carry the reason through: the picker only shows the "unavailable"
+      // panel when there is a reason to show, so without it the person saw
+      // nothing at all.
+      capabilities = {
+        bluetooth: false,
+        bluetooth_permission: "unavailable",
+        bluetooth_unknown: true,
+        bluetooth_reason: `Couldn't check Bluetooth: ${e?.message ?? e}`,
+      };
     }
   }
   refreshCapabilities();
 
+  // A poll can now start from the engine's change event as well as the
+  // timer, so two can overlap: never let an older answer overwrite a newer one.
+  let pollsAsked = 0;
+  let pollShown = 0;
   async function poll() {
     if (!inTauri) return;
+    const asked = ++pollsAsked;
     try {
-      offload = await api.offload();
+      const next = await api.offload();
+      if (asked < pollShown) return;
+      pollShown = asked;
+      offload = next;
     } catch (e) {
       toast.error(e.message);
     }
   }
   poll();
+
+  // The engine says when a step or the phase changes, so pair → join → list
+  // shows at once instead of on the next 400 ms poll. The timer below still
+  // runs while a copy is going, for the progress bar.
+  if (inTauri) {
+    import("@tauri-apps/api/event").then(({ listen }) => listen("offload-changed", () => poll()));
+  }
 
   // Poll while a job runs; stop once it reaches done / error / cancelled.
   $effect(() => {
@@ -110,11 +135,17 @@
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
 <div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
   <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
-  <AppHeader {busy} />
+  <AppHeader {busy} bind:tab />
 
   <main class="pane relative min-h-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
-    <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8">
+    {#if tab === "settings"}
+      <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8">
+        <SettingsPanel {busy} />
+      </div>
+    {/if}
+    <!-- Hidden, not removed, on the Settings tab so a running copy's screen keeps its place. -->
+    <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8" id="panel-transfer" role="tabpanel" aria-labelledby="tab-transfer" hidden={tab !== "transfer"}>
     {#if showOffload}
       <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
     {:else}
@@ -136,7 +167,7 @@
   <footer class="relative flex items-center gap-2 border-t bg-background/85 px-4 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>copy only. your camera's clips stay untouched ✌️</span>
     <button title={version ? `Offload ${version}` : undefined} class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
-      {checking ? "Checking…" : "Check for updates"}
+      {checking ? "Checking…" : version ? `v${version}` : "Check for updates"}
     </button>
   </footer>
 </div>

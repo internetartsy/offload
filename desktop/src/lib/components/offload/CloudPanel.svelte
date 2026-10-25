@@ -1,9 +1,8 @@
 <script>
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudUpload from "@lucide/svelte/icons/cloud-upload";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import Lock from "@lucide/svelte/icons/lock";
-  import Plus from "@lucide/svelte/icons/plus";
-  import Folder from "@lucide/svelte/icons/folder";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -13,6 +12,8 @@
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
   import { api } from "$lib/native.js";
   import { bytes, duration, rate } from "$lib/format.js";
+  import { PRICING_URL } from "$lib/plans.js";
+  import CloudDestinations from "./CloudDestinations.svelte";
 
   /**
    * Cloud backup, shown once a copy is done (paid plans): pick a destination,
@@ -32,14 +33,21 @@
   let pickedFiles = $state([]);
   let destinationId = $state("");
 
-  // Adding a destination
-  let adding = $state(false);
-  let kind = $state("webdav");
-  let form = $state({ name: "", endpoint: "", username: "", root: "Offload", region: "auto", bucket: "", access_key_id: "", path: "" });
-  let secret = $state("");
-
   // Paid plan
   let licenseCode = $state("");
+  let buyBusy = $state(false);
+
+  async function openCheckout() {
+    buyBusy = true;
+    try {
+      await api.openUrl(PRICING_URL);
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      buyBusy = false;
+    }
+  }
+
   async function activate() {
     const r = await act(() => api.licenseActivate(licenseCode));
     if (r?.active) {
@@ -85,6 +93,14 @@
     return () => clearInterval(t);
   });
 
+  // Idle license check: re-read cloud state every 60 s when no upload is
+  // running so the panel locks automatically when a plan expires mid-session.
+  $effect(() => {
+    if (uploading) return; // the 1 s upload poll already covers this
+    const t = setInterval(refresh, 60_000);
+    return () => clearInterval(t);
+  });
+
   async function act(fn, done) {
     busy = true;
     try {
@@ -109,29 +125,6 @@
 
   function toggle(list, value) {
     return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-  }
-
-  async function chooseFolder() {
-    const path = await api.chooseCloudFolder().catch((e) => toast.error(e.message));
-    if (path) {
-      form.path = path;
-      if (!form.name) form.name = path.split(/[\\/]/).filter(Boolean).pop();
-    }
-  }
-
-  async function saveDestination() {
-    const destination =
-      kind === "webdav"
-        ? { id: "", name: form.name, kind, endpoint: form.endpoint.trim(), username: form.username.trim(), root: form.root }
-        : kind === "s3"
-          ? { id: "", name: form.name, kind, endpoint: form.endpoint.trim(), region: form.region.trim(), bucket: form.bucket.trim(), access_key_id: form.access_key_id.trim(), root: form.root }
-          : { id: "", name: form.name, kind, path: form.path };
-    const saved = await act(() => api.cloudSaveDestination(destination, kind === "folder" ? null : secret));
-    if (!saved) return;
-    secret = "";
-    adding = false;
-    destinationId = saved.id;
-    await act(() => api.cloudTestDestination(saved.id), (r) => `Connected to ${r.destination}`);
   }
 
   const statusText = {
@@ -163,7 +156,12 @@
 
   {#if cloud && !cloud.plan.cloud_backup}
     <div class="mt-4 grid gap-3 rounded-lg bg-background p-3">
-      <p class="text-[13px]">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-[13px]">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
+        <Button size="sm" disabled={buyBusy} onclick={openCheckout}>
+          <ExternalLink class="mr-1.5 size-3.5" />Get a plan
+        </Button>
+      </div>
       <form class="flex flex-wrap gap-2" onsubmit={(e) => { e.preventDefault(); if (licenseCode.trim()) activate(); }}>
         <label class="sr-only" for="license-code">License key</label>
         <input id="license-code" class="cloud-input min-w-0 flex-1 font-mono" bind:value={licenseCode} placeholder="OFFL-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
@@ -221,59 +219,7 @@
       <!-- 1. Where -->
       <div>
         <div class="mb-2 text-[13px] font-medium">Send to</div>
-        {#if destinations.length}
-          <RadioGroup.Root bind:value={destinationId} class="gap-1" aria-label="Cloud destination">
-            {#each destinations as d (d.id)}
-              <label class={["flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2", d.id === destinationId ? "bg-muted" : "hover:bg-muted/60"]}>
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[14px] font-medium">{d.name}</span>
-                  <span class="block truncate text-[12px] text-muted-foreground">{d.label}{d.has_secret ? "" : " · password missing"}</span>
-                </span>
-                <RadioGroup.Item value={d.id} />
-              </label>
-            {/each}
-          </RadioGroup.Root>
-        {/if}
-        {#if adding}
-          <div class="mt-2 grid gap-3 rounded-lg border p-3">
-            <div class="flex flex-wrap gap-1" role="tablist" aria-label="Kind of destination">
-              {#each [["webdav", "WebDAV / Nextcloud"], ["s3", "S3 / R2 / MinIO"], ["folder", "Folder / NAS"]] as [k, label]}
-                <button role="tab" aria-selected={kind === k} class={["rounded-full px-3 py-1 text-[12.5px]", kind === k ? "bg-foreground text-background" : "bg-muted hover:bg-muted/70"]} onclick={() => (kind = k)}>{label}</button>
-              {/each}
-            </div>
-            <label class="grid gap-1 text-[12.5px]">Name<input id="cloud-name" class="cloud-input" bind:value={form.name} placeholder="Studio NAS" /></label>
-            {#if kind === "webdav"}
-              <label class="grid gap-1 text-[12.5px]">Server address<input id="cloud-endpoint" class="cloud-input" bind:value={form.endpoint} placeholder="https://cloud.example.com/remote.php/dav/files/you" /></label>
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label class="grid gap-1 text-[12.5px]">User name<input id="cloud-user" class="cloud-input" bind:value={form.username} autocomplete="username" /></label>
-                <label class="grid gap-1 text-[12.5px]">Password or app password<input id="cloud-secret" class="cloud-input" type="password" bind:value={secret} autocomplete="current-password" /></label>
-              </div>
-            {:else if kind === "s3"}
-              <label class="grid gap-1 text-[12.5px]">Endpoint (empty for AWS)<input id="cloud-endpoint" class="cloud-input" bind:value={form.endpoint} placeholder="https://<account>.r2.cloudflarestorage.com" /></label>
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label class="grid gap-1 text-[12.5px]">Bucket<input id="cloud-bucket" class="cloud-input" bind:value={form.bucket} /></label>
-                <label class="grid gap-1 text-[12.5px]">Region<input id="cloud-region" class="cloud-input" bind:value={form.region} /></label>
-                <label class="grid gap-1 text-[12.5px]">Access key ID<input id="cloud-key" class="cloud-input" bind:value={form.access_key_id} /></label>
-                <label class="grid gap-1 text-[12.5px]">Secret access key<input id="cloud-secret" class="cloud-input" type="password" bind:value={secret} /></label>
-              </div>
-            {:else}
-              <div class="flex items-center gap-2">
-                <code class="min-w-0 flex-1 truncate rounded-md border px-2 py-1.5 font-mono text-[12px]">{form.path || "No folder chosen"}</code>
-                <Button size="sm" variant="outline" onclick={chooseFolder}><Folder class="mr-1.5 size-4" />Choose…</Button>
-              </div>
-            {/if}
-            {#if kind !== "folder"}
-              <label class="grid gap-1 text-[12.5px]">Folder on the server<input id="cloud-root" class="cloud-input" bind:value={form.root} /></label>
-              <p class="text-[12px] text-muted-foreground">The password is kept in this computer's keychain, never in Offload's settings.</p>
-            {/if}
-            <div class="flex gap-2">
-              <Button size="sm" disabled={busy} onclick={saveDestination}>Save and test</Button>
-              <Button size="sm" variant="ghost" onclick={() => (adding = false)}>Cancel</Button>
-            </div>
-          </div>
-        {:else}
-          <Button size="sm" variant="outline" class="mt-2" onclick={() => (adding = true)}><Plus class="mr-1.5 size-4" />Add destination</Button>
-        {/if}
+        <CloudDestinations {destinations} mode="pick" bind:selected={destinationId} disabled={busy} onchange={refresh} />
       </div>
 
       <!-- 2. What -->

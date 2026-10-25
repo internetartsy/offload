@@ -27,5 +27,6 @@
   .card:hover { transform: translateY(-3px); box-shadow: 0 20px 44px -20px rgb(0 0 0 / 0.2); }
   h3 { font-size: 18px; font-weight: 600; }
   p { color: var(--muted); font-size: 14.5px; }
-  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  /* Three text columns get too narrow to read before the phone breakpoint. */
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; max-width: 560px; margin-inline: auto; } }
 </style>

@@ -11,10 +11,10 @@ export const nav = [
 
 // The hook: who it's for, the job it does, and proof it does it.
 export const hero = {
-  tag: "For action cameras · Mac · iPad · Android tablets · Windows and Ubuntu soon",
+  tag: "For action cameras · Mac today · Windows and Ubuntu soon",
   lead: "Your clips, off any action camera and onto your computer.",
   leadEnd: "No cable, no phone, no cloud.",
-  sub: "Pairs over Bluetooth, copies over Wi-Fi at full quality, sorts by resolution as it lands. Mac, iPad and Android tablets today. DJI today, GoPro next, every other camera through your phone.",
+  sub: "Pairs over Bluetooth, copies over Wi-Fi at full quality, sorts by resolution as it lands. DJI today, GoPro next, every other camera through your phone.",
 };
 
 // Measured on a live Osmo Pocket 4 Pro → MacBook (2026-10-13).
@@ -22,7 +22,7 @@ export const proof = [
   { value: "37 MB/s", label: "full-quality copy over the camera's own Wi-Fi" },
   { value: "15 s", label: "to list 112 clips from the card" },
   { value: "Once", label: "you approve the computer on the camera, then it just connects" },
-  { value: "4 MB", label: "native app for Mac, iPad, Android tablets — Windows and Ubuntu on the way" },
+  { value: "4 MB", label: "native Mac app, with Windows and Ubuntu on the way" },
 ];
 
 export const audience = {
@@ -95,15 +95,13 @@ export const features = [
 ];
 
 export const platforms = {
-  columns: ["macOS", "iPad", "Android tablets", "Windows 10 / 11", "Ubuntu"],
+  columns: ["macOS", "Windows 10 / 11", "Ubuntu"],
   rows: [
     {
       label: "Offload",
-      sub: "camera → device",
+      sub: "camera → computer",
       cells: [
         { status: "yes", text: "Live-tested with an Osmo Pocket 4 Pro. Joins the camera's Wi-Fi automatically." },
-        { status: "yes", text: "Native iPadOS app. Connects over Bluetooth and copies over the camera's Wi-Fi." },
-        { status: "yes", text: "Native Android app for tablets. Connects over Bluetooth and copies over the camera's Wi-Fi." },
         { status: "soon", text: "Built and running, being tested with cameras. Joins the camera's Wi-Fi automatically with netsh." },
         { status: "soon", text: "Built and running, being tested with cameras. Joins the camera's Wi-Fi automatically with NetworkManager." },
       ],
@@ -113,8 +111,6 @@ export const platforms = {
       sub: "separate receiver for now",
       cells: [
         { status: "part", text: "Run the phone receiver; it shows a pairing QR code." },
-        { status: "part", text: "Receive clips from an iPhone or Android phone on the same Wi-Fi." },
-        { status: "part", text: "Receive clips from a phone on the same Wi-Fi." },
         { status: "part", text: "Same receiver. Windows Firewall asks once; allow private networks." },
         { status: "part", text: "Same receiver. If ufw is on, allow the port it shows (8787)." },
       ],
@@ -124,14 +120,12 @@ export const platforms = {
       sub: "camera only",
       cells: [
         { text: "macOS asks once. Works in the packaged app." },
-        { text: "iPadOS asks once. Allow in Settings → Offload → Bluetooth." },
-        { text: "Allow in Settings → Apps → Offload → Permissions → Nearby devices." },
         { text: "Settings → Bluetooth & devices → on." },
         { text: "sudo apt install bluez" },
       ],
     },
   ],
-  note: "Mac, iPad and Android tablets are live today. Windows 10 / 11 and Ubuntu 22.04+ are coming: the same app goes out once it has copied from a real camera on each system. Receiving from a phone moves into the Offload app in a later update; until then the receiver runs on its own. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
+  note: "Mac is live today. Windows 10 / 11 and Ubuntu 22.04+ are coming: the same app goes out once it has copied from a real camera on each system. Receiving from a phone moves into the Offload app in a later update; until then the receiver runs on its own. Phones: iPhone app on iOS 16+, Android app on Android 8+, or any phone browser.",
 };
 
 export const connect = [
@@ -154,50 +148,6 @@ export const connect = [
         { text: "Put the phone and the Mac on the same Wi-Fi, or on the phone's hotspot." },
         { text: "Scan the receiver's QR code with the Offload phone app, or open its link in the phone's browser." },
         { text: "Pick clips from Photos or Files. They land in ~/Movies/Offload." },
-      ],
-    },
-  },
-  {
-    id: "ipad",
-    label: "iPad",
-    desktop: {
-      title: "Camera → iPad",
-      steps: [
-        { text: "Get Offload from the App Store on your iPad." },
-        { text: "Open Offload. Allow Bluetooth and Local Network when iPadOS asks." },
-        { text: "Close DJI Mimo on your phone, wake the camera, then Find my camera → Connect." },
-        { text: "Choose where to save in the Files app, then pick the clips to copy." },
-      ],
-    },
-    phone: {
-      title: "Phone → iPad",
-      steps: [
-        { text: "Receiving from a phone is coming to the Offload app. Until then use the built-in receiver." },
-        { text: "Put the phone and the iPad on the same Wi-Fi, or on the phone's hotspot." },
-        { text: "Scan the receiver's QR code with the Offload phone app." },
-        { text: "Pick clips from Photos or Files. They land in Offload's folder in Files." },
-      ],
-    },
-  },
-  {
-    id: "android-tablet",
-    label: "Android tablet",
-    desktop: {
-      title: "Camera → Android tablet",
-      steps: [
-        { text: "Get Offload from Google Play on your Android tablet." },
-        { text: "Open Offload. Allow Nearby devices and Location when Android asks." },
-        { text: "Close DJI Mimo on your phone, wake the camera, then Find my camera → Connect." },
-        { text: "Choose where to save, then pick the clips to copy." },
-      ],
-    },
-    phone: {
-      title: "Phone → Android tablet",
-      steps: [
-        { text: "Receiving from a phone is coming to the Offload app. Until then use the built-in receiver." },
-        { text: "Put the phone and the tablet on the same Wi-Fi." },
-        { text: "Scan the receiver's QR code with the Offload phone app." },
-        { text: "Pick clips from your gallery or file manager." },
       ],
     },
   },
@@ -273,7 +223,7 @@ export const pricing = {
     "Straight from the camera over its own Wi-Fi",
     "Pick files before copying, pause and resume",
     "Sorted by resolution, slow motion kept apart",
-    "Mac, iPad and Android tablets today — Windows and Ubuntu when they launch",
+    "Mac today, Windows and Ubuntu when they launch",
   ],
   note: "",
 };
@@ -389,24 +339,6 @@ export const downloads = {
       how: "Open the .dmg and drag the app into Applications.",
       files: [
         { app: "Offload", file: "Offload.dmg", note: "Camera → Mac" },
-      ],
-    },
-    {
-      id: "ipad",
-      name: "iPad",
-      req: "iPadOS 16 or later",
-      how: "Download from the App Store.",
-      files: [
-        { app: "Offload", file: "App Store", note: "Camera → iPad" },
-      ],
-    },
-    {
-      id: "android-tablet",
-      name: "Android tablet",
-      req: "Android 8 or later · tablet",
-      how: "Download from Google Play.",
-      files: [
-        { app: "Offload", file: "Google Play", note: "Camera → tablet" },
       ],
     },
     {

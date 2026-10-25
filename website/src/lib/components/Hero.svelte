@@ -39,6 +39,11 @@
           rotateX: 0, scale: 1, ease: "none",
           scrollTrigger: { trigger: stage, start: "top bottom", end: "top 10%", scrub: 0.6 },
         });
+      // The orb drifts slower than the page, so it reads as sitting further back.
+      gsap.to(".orb", {
+        yPercent: 22, ease: "none",
+        scrollTrigger: { trigger: root, start: "top top", end: "bottom top", scrub: true },
+      });
       // The glow under it fades in as it lands.
       gsap.fromTo(".glow", { opacity: 0.2, scale: 0.7 }, {
         opacity: 1, scale: 1, ease: "none",
@@ -50,6 +55,7 @@
 </script>
 
 <section class="hero" id="top" bind:this={root}>
+  <div class="orb" aria-hidden="true"></div>
   <div class="wrap inner">
     <span class="tag"><span class="dot"></span>{hero.tag}</span>
     <h1 aria-label={hero.lead}>
@@ -80,12 +86,39 @@
 </section>
 
 <style>
+  /* A lit sphere with no 3D library: the highlight and the shadow are
+     radial gradients whose centres are registered properties, so the
+     browser animates them on its own and the ball seems to turn. */
+  @property --ox { syntax: "<percentage>"; inherits: false; initial-value: 34%; }
+  @property --oy { syntax: "<percentage>"; inherits: false; initial-value: 28%; }
+
+  .orb {
+    --d: clamp(280px, 36vw, 520px);
+    position: absolute; z-index: 0; left: 50%; top: -34px; width: var(--d); aspect-ratio: 1;
+    translate: -50% 0; border-radius: 50%; pointer-events: none; opacity: 0.78; will-change: transform;
+    background:
+      /* specular: the point of light that travels as the ball turns */
+      radial-gradient(circle at var(--ox) var(--oy), rgb(255 255 255 / 0.92) 0, rgb(255 240 236 / 0.3) 11%, transparent 30%),
+      /* terminator: the far side falls away, opposite the light */
+      radial-gradient(circle at calc(190% - var(--ox) * 1.8) calc(180% - var(--oy) * 1.8), rgb(88 8 4 / 0.62) 0, rgb(150 26 18 / 0.3) 46%, transparent 74%),
+      /* the body of the ball, deeper than the sky so it stands off it */
+      radial-gradient(circle at 40% 34%, rgb(255 190 178) 0%, rgb(232 78 64) 54%, rgb(178 34 26) 100%);
+    /* a defined edge, feathered just enough to lose the aliasing */
+    mask-image: radial-gradient(closest-side, #000 88%, transparent 100%);
+    animation: turn 16s ease-in-out infinite;
+  }
+  @keyframes turn {
+    0%, 100% { --ox: 34%; --oy: 28%; }
+    33% { --ox: 66%; --oy: 38%; }
+    66% { --ox: 48%; --oy: 22%; }
+  }
+
   .hero {
     padding-block: 150px 24px; text-align: center; overflow: hidden; position: relative;
     background:
       radial-gradient(120% 70% at 50% 0%, var(--sky-1) 0%, var(--sky-2) 35%, var(--sky-3) 62%, transparent 82%);
   }
-  .inner { display: grid; justify-items: center; gap: 22px; }
+  .inner { position: relative; z-index: 1; display: grid; justify-items: center; gap: 22px; }
   .tag {
     display: inline-flex; align-items: center; gap: 8px; font: 500 13px var(--font);
     background: color-mix(in srgb, var(--bg) 72%, transparent); color: var(--text);
@@ -107,7 +140,7 @@
   :global(.more svg) { display: inline-block; transition: transform 0.25s ease; }
   .more:hover :global(svg) { transform: translateY(3px); }
 
-  .stage { position: relative; perspective: 1600px; padding: 70px 20px 0; max-width: 1040px; margin: 0 auto; }
+  .stage { position: relative; z-index: 1; perspective: 1600px; padding: 70px 20px 0; max-width: 1040px; margin: 0 auto; }
   .device { transform-origin: 50% 100%; will-change: transform; }
   .glow {
     position: absolute; inset: 30% 6% -10%; border-radius: 50%;
@@ -122,11 +155,22 @@
   .proof li:first-child { border-left: 0; }
   .proof strong { font-size: clamp(28px, 3.4vw, 40px); font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .proof span { font-size: 13.5px; line-height: 1.4; color: var(--muted); }
-  @media (max-width: 760px) {
-    .hero { padding-top: 120px; padding-bottom: 0; }
-    .proof { grid-template-columns: 1fr 1fr; row-gap: 16px; margin-top: 28px; }
+  /* Tablets: four figures side by side get cramped, so two by two from here down. */
+  @media (max-width: 860px) {
+    .proof { grid-template-columns: 1fr 1fr; row-gap: 16px; margin-top: 32px; max-width: 560px; }
     .proof li:nth-child(3) { border-left: 0; }
     .proof li { padding: 6px 16px; }
+  }
+  @media (max-width: 1100px) { .hero { padding-top: 136px; } }
+  @media (max-width: 760px) {
+    .hero { padding-top: 120px; padding-bottom: 0; }
+    .proof { margin-top: 28px; max-width: none; }
     .stage { padding-top: 44px; }
+    .orb { top: 90px; opacity: 0.5; }
+  }
+  /* Very wide screens: let the opening breathe. */
+  @media (min-width: 1500px) {
+    .hero { padding-top: 170px; }
+    .stage { max-width: 1160px; }
   }
 </style>

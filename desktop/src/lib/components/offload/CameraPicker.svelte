@@ -28,6 +28,7 @@
   let error = $state(null);
 
   async function scan() {
+    if (scanning) return; // a held Return or a repeat must not start a second 6 s scan
     scanning = true;
     error = null;
     try {
@@ -92,7 +93,7 @@
     </p>
   {:else if permission === "unavailable" && capabilities?.bluetooth_reason}
     <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200">
-      <strong class="font-semibold">Bluetooth is off.</strong> {capabilities.bluetooth_reason}
+      <strong class="font-semibold">{capabilities.bluetooth_unknown ? "Bluetooth status unknown." : "Bluetooth is off."}</strong> {capabilities.bluetooth_reason}
     </div>
   {/if}
 

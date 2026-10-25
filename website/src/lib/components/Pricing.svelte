@@ -76,5 +76,16 @@
   .includes li { display: inline-flex; align-items: center; gap: 6px; }
   :global(.include-check) { color: var(--ok); flex: none; }
   .note { color: var(--muted); font-size: 13px; text-align: center; margin-top: 14px; }
-  @media (max-width: 900px) { .plans { grid-template-columns: minmax(0, 1fr); } .per { min-height: 0; } }
+  /* Tablets keep three plans side by side, a little tighter; phones stack them. */
+  @media (max-width: 1000px) {
+    .plans { gap: 12px; }
+    .plan { padding: 24px 18px; }
+    .amount { font-size: 38px; }
+  }
+  @media (max-width: 820px) {
+    .plans { grid-template-columns: minmax(0, 1fr); max-width: 520px; margin-inline: auto; }
+    .per { min-height: 0; }
+    .plan { padding: 28px 24px; }
+    .amount { font-size: 44px; }
+  }
 </style>

@@ -23,7 +23,7 @@
     padding-inline: 16px; margin-bottom: -76px;
   }
   nav {
-    max-width: 760px; margin: 0 auto; height: 60px; padding: 0 10px 0 14px;
+    max-width: 760px; margin: 0 auto; /* wider on large screens, below */ height: 60px; padding: 0 10px 0 14px;
     display: flex; align-items: center; gap: 16px;
     background: color-mix(in srgb, var(--bg) 92%, transparent);
     backdrop-filter: blur(12px); border-radius: 18px;
@@ -43,5 +43,7 @@
     background: var(--ink); color: var(--bg); text-decoration: none;
     font: 600 14px var(--font); padding: 9px 16px; border-radius: 999px; white-space: nowrap;
   }
+  @media (min-width: 1100px) { nav { max-width: 920px; } .links { gap: 32px; } }
+  @media (max-width: 900px) { .links { gap: 18px; } }
   @media (max-width: 720px) { .links { display: none; } .go { margin-left: auto; } }
 </style>
