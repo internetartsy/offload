@@ -17,7 +17,7 @@ function setup({ limit = 99, turnstile = { success: true, hostname: "offload-osm
   };
   const env = {
     RESEND_API_KEY: "re_test", TURNSTILE_SECRET: "ts_test", FROM_EMAIL: "Offload <d@example.com>",
-    DOWNLOAD_BASE: "https://example.com/dl", ALLOWED_ORIGINS: `${SITE}, https://offload.app`,
+    DOWNLOAD_BASE: "https://example.com/dl", ALLOWED_ORIGINS: `${SITE}, https://www.example.com`,
     IP_LIMITER: { limit: async () => ({ success: ++calls <= limit }) },
     SENT: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => void kv.set(k, v) },
   };

@@ -14,7 +14,7 @@
 //   DOWNLOAD_BASE     where the installers are, e.g.
 //                     https://github.com/<owner>/offload/releases/latest/download
 //   ALLOWED_ORIGINS   comma-separated site origins, e.g.
-//                     "https://offload-osmo.vercel.app,https://offload.app"
+//                     "https://offload-osmo.vercel.app,https://www.example.com"
 //   IP_LIMITER        rate-limit binding (per IP)
 //   SENT              KV namespace (per-recipient daily cap)
 //
