@@ -29,7 +29,7 @@ remembered. All thirteen items are now accounted for.
 | 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
 | 18 | Mimo-style connect screen | **Started** | `71b5c61` wip; needs a screenshot, [§5d](#5d-1722--the-2026-10-25-batch) |
-| 19 | Storage per camera — how much, from what | **Open — best value here** | Already computed by `copy_history`, [§5d](#5d-1722--the-2026-10-25-batch) |
+| 19 | Storage per camera — how much, from what | **Done** — checked in the installed app against your real ledger | `98fd470`; see §5d |
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 21 | iOS / Android tablet versions | **Claims removed from the site** (`851e0ce`); not yet deployed | No tablet app exists in any repo on the account |
 | 22 | Agentic repo analysis | **Open — scope it narrowly** | [§5d](#5d-1722--the-2026-10-25-batch) |
@@ -706,6 +706,17 @@ Most useful thing you can do: screenshot that frame and attach it. Then the
 existing component can be judged against it directly.
 
 ### #19 — storage: how much, and which camera made it
+
+> **Done, 2026-10-25 (`98fd470`).** "Copied by Offload" in Settings: total,
+> per camera (with months shot), per save folder. Checked in the installed
+> app against an independent count of this Mac's ledger: 22 clips, 2.2 GB,
+> Osmo Pocket 4 Pro, Oct 2026 2.1 GB / Sep 2026 64.8 MB — all matched.
+> Two corrections to the plan below: `copy_history` read folders through
+> `recent()`, which **drops a drive that isn't connected**, so copies on
+> `/Volumes/artsymedia` would have silently vanished from the totals; the
+> panel now lists such a folder as "not connected, so not counted". And the
+> ledger has no copy date, so "over time" is by **month shot**, from the
+> filename.
 
 **Most of this is already computed and simply unreachable.**
 
