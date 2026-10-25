@@ -28,7 +28,7 @@ remembered. All thirteen items are now accounted for.
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
 | 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
-| 18 | Mimo-style connect screen | **Started** | `71b5c61` wip; needs a screenshot, [§5d](#5d-1722--the-2026-10-25-batch) |
+| 18 | Mimo-style connect screen | **Reverted from `feat/history-ui`** before merging to main; the work is still in `71b5c61` (and on `feat/ipad-sim`) | Never rendered; needs a look on a Mac with a camera, then re-apply |
 | 19 | Storage per camera — how much, from what | **Done** — checked in the installed app against your real ledger | `98fd470`; see §5d |
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 21 | iOS / Android tablet versions | **Claims removed from the site** (`851e0ce`); not yet deployed | No tablet app exists in any repo on the account |
