@@ -24,7 +24,8 @@ remembered. All thirteen items are now accounted for.
 | 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
-| 14 | Make the app obtainable and payable | **Proposed — recommend next** | Four verified breaks; see [§5](#5-14--the-next-major-focus) |
+| 14 | Transfer speed, progress and app response speed | **Open — current focus** | 5 findings; see [§5](#5-14--transfer-speed-and-progress) |
+| 15 | Make the app obtainable and payable | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
 
 ---
 
@@ -254,7 +255,171 @@ magnitude in effort.
 
 ---
 
-## 5. #14 — the next major focus
+## 5. #14 — transfer speed and progress
+
+The only number anyone has is **37 MB/s, one model, one run, three clips,
+2026-10-13**. Everything below is read from the code; nothing but that one
+figure has been measured. So the first task is not an optimisation.
+
+### Finding 1 — the ledger is rewritten in full after every file
+
+`job.rs:831–844`, `remember()`, called once per completed file:
+
+```rust
+let mut ledger = self.read_ledger();                   // full read + full JSON parse
+ledger.insert(self.ledger_key(media), entry);
+fs::write(&tmp, serde_json::to_string_pretty(…))       // full re-serialise, pretty-printed
+fs::rename(&tmp, &path);
+```
+
+The ledger holds **every file ever copied into that destination**, and it is
+read, parsed, re-serialised and rewritten after each one. That is O(N²) in a
+file that grows for the life of the folder.
+
+| Ledger size | Cost per file | Over a 112-clip card |
+| --- | --- | --- |
+| 100 entries (~12 KB) | negligible | negligible |
+| 2 000 entries (~240 KB) | read + parse + pretty-print + write 240 KB | ~27 MB of I/O, 112 parse/serialise cycles |
+| 20 000 entries (~2.4 MB) | the same on 2.4 MB | **~270 MB of I/O for nothing** |
+
+This is the one clearly wrong thing in the transfer path. It is also dead
+time *between* clips, so it is exactly the gap that makes a 112-file card
+feel slower than its MB/s suggests.
+
+**Fix:** the job already reads the ledger once up front (`mark_existing`,
+`:871`). Hold it in memory, write back every few files and once at the end,
+and drop `to_string_pretty` for `to_string`. Safe to batch, because a crash
+cannot lose a finished file: `mark_existing` at `:890` already recognises a
+complete copy by size on disk, with no ledger entry needed. The on-disk
+format stays byte-compatible with the Python app — only the whitespace and
+the write frequency change.
+
+### Finding 2 — verification never runs in production
+
+`verify_checksum` is `false` at `:254`, and `grep` finds it set `true` only
+in `tests/job.rs`. Nothing in the UI turns it on. So in real use:
+
+- `whole_file_digest` is always `None`; no copy is ever marked verified
+- the extra safety on `cleanup_after_copy` ("verified when verification is
+  on") never applies
+- the cloud ledger falls back to hashing files itself later
+
+When it *is* on it costs a full second read pass — `sha256_of` at `:805`
+re-reads the finished file from disk to compare against the streamed hash.
+That is deliberate and correct (it catches a bad write, not just a bad
+download), but it roughly doubles read I/O on the copy.
+
+**Decision needed, not a fix:** either expose it as a Settings switch with
+the cost stated plainly, or delete the flag. Shipping an integrity feature
+that is off and unreachable is the worst of the three options.
+
+### Finding 3 — files are strictly sequential
+
+One file, one HTTP connection, start to finish, then the next. Between any
+two clips the wire is idle for: connection setup, the unique-name search
+(`:370–383`), folder creation, and the ledger write from Finding 1.
+
+Worth measuring before touching. Parallel downloads from a camera's own
+simple HTTP server often do not help and can destabilise the datalink — but
+*pipelining* the next request while the current file finishes writing is
+cheaper and lower-risk. Do not attempt either until Finding 1 is fixed and
+the per-file gap has actually been timed.
+
+### Not a finding — per-chunk locking
+
+The copy loop takes about five mutex locks per 256 KB chunk (`:1069–1094`:
+`check`, `file_stopped`, the paused read, the `received` write, `tick_rate`).
+At 37 MB/s that is ~150 chunks/s, so ~750 uncontended locks a second —
+nanoseconds in total. **Leave it alone.** Noting it here so nobody else
+spends an afternoon on it.
+
+### The order
+
+| Order | Work | Why |
+| --- | --- | --- |
+| 1 | **Instrument.** Per-file wall time, bytes, and the gap between files, into the existing connection log | One data point cannot be optimised against. This turns the rest into evidence |
+| 2 | Fix the ledger write | The only clearly wrong thing, and it gets worse the longer the app is used |
+| 3 | Re-measure on the same card | Confirms the fix and sizes what is left |
+| 4 | Decide on `verify_checksum` | A product decision, not a performance one |
+| 5 | Pipelining, only if the timings justify it | Riskiest change to the most load-bearing code |
+
+Findings 4 and 5 sit beside this list rather than in it — they are window-side
+and touch none of the transfer code, so they can be done in parallel by
+someone else without conflicting. Finding 5 is the cheapest perceived-speed
+win on the page.
+
+### The UI half
+
+"Progress speed" is also how fast progress *feels*, and that is a separate
+problem from throughput:
+
+| Thing | State | Worth doing |
+| --- | --- | --- |
+| Rate smoothing and ETA | Already careful — `eta_seconds` stays `null` until the smoothed rate settles (`:537–542`), so no wild first guess | No change |
+| Poll rate | `App.svelte` polls every 400 ms, and the snapshot does more than re-serialise — see **Finding 4** below. It contends for the transfer's own lock | Worth doing; the lag is also what "response speed" means to the person |
+| What the person sees | Job totals and a bar. The *current* file's own progress and instantaneous speed are only in the file list | Surfacing the current filename and its speed in the header is the cheapest perceived-speed win available |
+| The gap between files | Invisible today — the bar simply pauses | Once Finding 1 is fixed, this mostly goes away on its own |
+
+### Finding 4 — the snapshot recomputes immutable data, under the transfer's lock
+
+The "fine at 112 files" judgement above was mine, and reading `snapshot()`
+properly changes it. The cost is not serialisation; it is that the poll
+**recomputes every derived property of every file** and does so while holding
+the lock the download thread needs to record progress.
+
+`job.rs:528` holds `state.lock()` for roughly **nine passes** over the list:
+building `files` (calling `info()` on each), filtering `wanted`, five
+separate `count()` scans, and two sums.
+
+And `info()` (`manifest.rs:190`) per file, per poll:
+
+| Call | Cost |
+| --- | --- |
+| `resolution_label(res)` | parses `"3840x2160"`, allocates |
+| `orientation(res)` | parses the same string again |
+| `category()` | calls `resolution_label` a **third** time, plus `format!("{fps}fps")` and a join |
+| `shoot_date()` | splits the filename, parses month and day, formats a new `String` |
+| `name()`, `remote_path()`, `ext.clone()`, `resolution.clone()` | four more allocations |
+
+**None of it changes during a transfer.** Resolution, category, shoot date,
+name and size are fixed when the card is read. Only `status`, `received`,
+`local`, `error` and `verified` move.
+
+On the 112-file card, at 2.5 polls a second: ~280 `info()` calls, ~2,500
+discarded allocations and ~840 resolution parses **per second**, every one
+returning what it returned last time — and 2.5 lock acquisitions a second,
+each ~9 passes long, against the thread writing progress. At 1,000 files it
+is ~22,000 allocations a second.
+
+| Fix | Why |
+| --- | --- |
+| **Split the snapshot.** Compute the immutable half once when the list is read, cache it, poll returns only the five moving fields + totals | Removes nearly all of it. Biggest win |
+| **One pass, not nine.** Fold the five `count()` scans, the `wanted` filter and the two sums into one loop | Few lines, ~9× less work under lock |
+| **Copy out, then serialise.** Take the small mutable set under the lock, release, build JSON outside | Stops the reader blocking the writer |
+| **Cap `st.log`.** `:581` pushes with no truncation; only the last 120 are ever sent | Unbounded growth on a long job |
+
+### Finding 5 — the window is never told anything, it only asks
+
+This is the one the person actually feels, and it is separate from throughput.
+
+Every phase change — pair → approve → joining → listing — can sit up to
+**400 ms** before it appears, because the engine has no way to say "something
+happened" and the window only finds out on its next scheduled ask. Connection
+is all short steps, so that lag is most of the connecting experience.
+
+Tauri 2 can `emit` from the engine. Pushing a throttled event on change makes
+phase transitions appear immediately, makes an idle app cost nothing, and
+lets the lock be taken on the writer's schedule rather than the reader's.
+
+Order these after Finding 1: the ledger write is a real stall, this is a
+perceived one. But Finding 5 is the cheaper of the two and changes how the
+app feels during the part people judge it on.
+
+---
+
+## 5b. #15 — make the app obtainable and payable
+
+Was #14 before this section was reassigned; kept because the findings stand.
 
 **Nobody can currently download Offload, and nobody can pay for it.** Not as a
 judgement about polish — as four verified breaks in the chain between a
