@@ -9,6 +9,7 @@
 pub mod ble;
 pub mod datalink;
 pub mod duml;
+pub mod history;
 pub mod http;
 pub mod job;
 pub mod manifest;

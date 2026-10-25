@@ -199,71 +199,13 @@ fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
 
 // ---- copy history -----------------------------------------------------------
 
-/// Past copies from the ledger in each recent save folder.
-///
-/// The ledger key is `"CameraModel|remote/path"` and the value is
-/// `{"local": "…", "bytes": N, "sha256": "…"}`.  We group by camera
-/// name and fold across all recent folders, returning one entry per
-/// (folder, camera) pair.
+/// How much Offload has copied, per camera, per save folder and per shoot
+/// month, from the ledger in the current and recent save folders. A folder
+/// on a drive that is not connected is reported, not skipped.
 #[tauri::command]
 fn copy_history(state: Shared) -> Value {
-    use camera::job::LEDGER;
-    use serde_json::Map;
-
-    let st = state.lock().unwrap();
-    let folders = st.places.recent();
-    drop(st);
-
-    let mut sessions: Vec<Value> = Vec::new();
-
-    for folder in folders {
-        let ledger_path = std::path::Path::new(&folder).join(LEDGER);
-        let text = match std::fs::read_to_string(&ledger_path) {
-            Ok(t) => t,
-            Err(_) => continue,
-        };
-        let map: Map<String, Value> = match serde_json::from_str(&text)
-            .ok()
-            .and_then(|v: Value| v.as_object().cloned())
-        {
-            Some(m) => m,
-            None => continue,
-        };
-
-        // Group by camera name (the part before the first `|`).
-        let mut by_camera: std::collections::BTreeMap<String, (u64, u64)> =
-            std::collections::BTreeMap::new();
-        for (key, entry) in &map {
-            let camera = key.split('|').next().unwrap_or("Unknown").to_string();
-            let bytes = entry["bytes"].as_u64().unwrap_or(0);
-            let e = by_camera.entry(camera).or_default();
-            e.0 += 1; // file count
-            e.1 += bytes;
-        }
-
-        if by_camera.is_empty() {
-            continue;
-        }
-
-        let folder_display = camera::places::display_path(std::path::Path::new(&folder));
-        let folder_name = std::path::Path::new(&folder)
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| folder_display.clone());
-
-        for (camera, (count, bytes)) in by_camera {
-            sessions.push(json!({
-                "folder": folder,
-                "folder_display": folder_display,
-                "folder_name": folder_name,
-                "camera": camera,
-                "files": count,
-                "bytes": bytes,
-            }));
-        }
-    }
-
-    json!(sessions)
+    let folders = state.lock().unwrap().places.history_folders();
+    camera::history::summarise(&folders)
 }
 
 // ---- paid plan (license) ----------------------------------------------------
@@ -496,6 +438,7 @@ pub fn run() {
             set_destination,
             set_sorting,
             set_sort_mode,
+            copy_history,
             cloud_state,
             cloud_save_destination,
             cloud_remove_destination,

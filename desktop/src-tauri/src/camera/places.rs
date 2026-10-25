@@ -117,6 +117,23 @@ impl Places {
     }
 
     /// Recently used folders that still exist, newest first; the default is always offered.
+    /// Every folder the copy history reads: the current one, then the saved
+    /// recent list, each with whether it can be read right now. Unlike
+    /// `recent()`, a folder on a drive that is not connected stays in the
+    /// list, so its copies are reported as unavailable rather than silently
+    /// left out of the totals.
+    pub fn history_folders(&self) -> Vec<(String, bool)> {
+        let mut seen = vec![self.destination().to_string_lossy().into_owned()];
+        for p in self.load().get("recent").and_then(Value::as_array).cloned().unwrap_or_default() {
+            if let Some(p) = p.as_str() {
+                if !seen.iter().any(|s| s == p) {
+                    seen.push(p.into());
+                }
+            }
+        }
+        seen.into_iter().map(|p| { let ok = Path::new(&p).is_dir(); (p, ok) }).collect()
+    }
+
     pub fn recent(&self) -> Vec<String> {
         let mut seen = vec![self.destination().to_string_lossy().into_owned()];
         for p in self.load().get("recent").and_then(Value::as_array).cloned().unwrap_or_default() {
@@ -232,6 +249,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn history_keeps_a_folder_whose_drive_is_not_connected() {
+        let dir = temp("history");
+        let main = dir.join("Main");
+        let other = dir.join("Other");
+        std::fs::create_dir_all(&main).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        let gone = dir.join("Unplugged drive");
+        let file = dir.join("settings.json");
+        let s = |p: &PathBuf| p.to_string_lossy().into_owned();
+        std::fs::write(&file, json!({"destination": s(&main), "recent": [s(&main), s(&gone), s(&other)]}).to_string()).unwrap();
+        let places = Places { file, default: dir.join("Default") };
+
+        assert_eq!(places.history_folders(), vec![(s(&main), true), (s(&gone), false), (s(&other), true)]);
+        assert!(!places.recent().contains(&s(&gone)), "recent() still hides it, for the save dialog");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
