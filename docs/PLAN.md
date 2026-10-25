@@ -500,8 +500,9 @@ path to reach it.
 | 3 | Licence keys cannot be redeemed | `license.rs:23` — `LICENSE_ENDPOINT: Option<&str> = None` | A buyer who receives `OFFL-…` by email is told keys "can't be checked yet" and asked to paste a raw token instead. The thing they were sold does not work |
 | 4 | Three layers disagree on the domain | `app.html` canonical → `offload.live`; both wranglers' `SITE_URL`/`ALLOWED_ORIGINS` → `offload-osmo.vercel.app`; `desktop/src/lib/plans.js` → `offload.app` | If the site serves from `offload.live`, the checkout Worker **CORS-rejects its own pricing button with 403**, and the app's "Get a plan" opens a domain that is not yours |
 
-> **Update, 2026-10-25 — break 4 resolved in `71e7991`:** everything now uses
-> `offload-osmo.vercel.app`. Worse than described above: `offload.app` is
+> **Update, 2026-10-25 — break 4 resolved.** First onto `offload-osmo.vercel.app`
+> (`71e7991`), then switched to **`offload.live`** everywhere (`6adf6f5`,
+> offload-site#5); both Workers allow `offload.live` and `www.offload.live`. Worse than described above: `offload.app` is
 > **another company's product** ("Offload – Simple and safe file transfer",
 > memory card → computer), so the app's "Get a plan" button was sending
 > buyers to a same-named product in the same space. Worth knowing before
