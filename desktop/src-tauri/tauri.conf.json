@@ -48,7 +48,12 @@
       "minimumSystemVersion": "11.0"
     },
     "createUpdaterArtifacts": false,
-    "windows": {}
+    "windows": {},
+    "iOS": {
+      "frameworks": [
+        "CoreBluetooth"
+      ]
+    }
   },
   "plugins": {
     "updater": {

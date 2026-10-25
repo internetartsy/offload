@@ -31,7 +31,7 @@ remembered. All thirteen items are now accounted for.
 | 18 | Mimo-style connect screen | **Started** | `71b5c61` wip; needs a screenshot, [§5d](#5d-1722--the-2026-10-25-batch) |
 | 19 | Storage per camera — how much, from what | **Open — best value here** | Already computed by `copy_history`, [§5d](#5d-1722--the-2026-10-25-batch) |
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
-| 21 | iOS / Android tablet versions | **Claims removed from the site** (`851e0ce`); not yet deployed | No tablet app exists in any repo on the account |
+| 21 | iOS / Android tablet versions | **iPad: runs in the simulator** (branch `feat/ipad-sim`); site claims removed (`851e0ce`). Android not started | See the iPad note in §5d |
 | 22 | Agentic repo analysis | **Open — scope it narrowly** | [§5d](#5d-1722--the-2026-10-25-batch) |
 
 ---
@@ -741,6 +741,44 @@ smaller feature: open the file in the system player from the finished list.
 `api.reveal()` already does the neighbouring thing.
 
 ### #21 — iOS / Android versions
+
+> **Update, 2026-10-25 — iPad dev build, simulator only (branch `feat/ipad-sim`).**
+> The existing Tauri app runs on iPadOS unchanged. Screens and engine compile,
+> settings load, and a Bluetooth scan reaches CoreBluetooth. What it took:
+>
+> - `rustup target add aarch64-apple-ios-sim aarch64-apple-ios`, and
+>   `rustup component add llvm-tools`. On Xcode 27, swift-rs needs
+>   `llvm-objcopy` to expose plugin entry points (`_init_plugin_opener`
+>   otherwise fails to link).
+> - Build with rustup's toolchain first on `PATH`: Homebrew's Rust comes
+>   first on this Mac and has no iOS standard library.
+> - `bundle.iOS.frameworks: ["CoreBluetooth"]` in `tauri.conf.json`.
+> - The iOS 27 simulator runtime (8 GB) to match Xcode 27's SDK.
+>
+> Build: `PATH="$HOME/.cargo/bin:$PATH" npm run tauri ios build -- --debug --target aarch64-sim`
+>
+> **Not a tablet product yet.** Still needed, in order:
+>
+> 1. **Wi-Fi join.** The engine shells out to `networksetup` / `nmcli` /
+>    `netsh`; none exist on iPadOS. Needs a Swift plugin using
+>    `NEHotspotConfiguration`, which needs the Hotspot Configuration
+>    entitlement on a paid Apple Developer team. Without it nothing copies.
+> 2. **Bluetooth-off reads as "no camera".** On the simulator (no Bluetooth)
+>    the scan ends with "0 cameras found — turn it on, wake the screen",
+>    pointing the person at the camera. iOS logged the scan as API misuse
+>    while not powered on. `ble::permission()` only reads the state on macOS;
+>    iOS falls through. A real iPad with Bluetooth off would say the same.
+> 3. **Desktop wording and controls:** "this computer", "Show in Finder",
+>    `~/Movies/Offload` (the app's sandbox on iPadOS), the quit button (iOS
+>    apps do not quit themselves; App Review rejects it), and the 84px
+>    traffic-light gap left of the logo.
+> 4. **Updater plugin** is desktop-only; it compiles but must be gated off.
+> 5. Test on a **real iPad** with a camera: the simulator has no Bluetooth and
+>    cannot join a camera's Wi-Fi.
+>
+> Rule 5 also covers `desktop/src-tauri/gen/apple/build/arm64-sim/Offload.app`
+> (same bundle id). It is git-ignored; never delete it by hand.
+
 
 See the warning above: the check turns out to be a correctness problem in
 what is being advertised, not a version bump. Settle what those apps *are*
