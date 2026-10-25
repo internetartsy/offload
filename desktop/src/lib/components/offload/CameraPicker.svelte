@@ -33,7 +33,10 @@
     error = null;
     try {
       const res = await api.scan();
-      cameras = res.cameras;
+      // A scan that failed never looked, so it found nothing to report: show
+      // the reason alone, not also "no camera yet, turn it on", which sends
+      // the person to a camera that was never the problem.
+      cameras = res.error && !res.cameras?.length ? null : res.cameras;
       if (res.error) error = res.error;
     } catch (e) {
       error = e.message;
