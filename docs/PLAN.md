@@ -26,6 +26,7 @@ remembered. All thirteen items are now accounted for.
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
 | 14 | Transfer speed, progress and app response speed | **Open — current focus** | 5 findings; see [§5](#5-14--transfer-speed-and-progress) |
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
+| 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 
 ---
 
@@ -522,6 +523,85 @@ half needs a deployed URL to be worth wiring.
 History UI, Google Drive and #11 streaming are all *returning-user* or
 *new-capability* work. They matter after someone can obtain and pay for the
 app, not before. Deferring them is the point of calling this #15.
+
+---
+
+## 5c. #16 — in-app feedback, routed to Slack
+
+A way for someone to say "this didn't work" from inside the app, landing
+where you will see it. Two things decide whether this is a day's work or a
+standing commitment, and one of them is a privacy problem worth getting right
+before any code.
+
+### Never put the Slack webhook in the app
+
+A shipped `.app` can be opened and read. A webhook URL compiled into it is
+extractable, and from then on anyone can post into your Slack as fast as they
+like. This is the same rule the repo already follows for the licence signing
+key and cloud passwords: **the secret lives in a Worker, never in the binary.**
+
+You have built this exact shape twice already:
+
+```
+app  ──►  feedback Worker (holds SLACK_WEBHOOK)  ──►  Slack
+```
+
+`website/api/download-link.js` is the template — origin check, rate limit,
+size cap, fails closed when unconfigured.
+
+### Abuse control differs from the mail Worker
+
+The mail Worker leans on an `Origin` header and a Turnstile token. A desktop
+app has neither: there is no origin, and putting a CAPTCHA in front of a bug
+report is a good way never to receive one. Replace them with:
+
+| Control | How |
+| --- | --- |
+| Per-IP | The existing `IP_LIMITER` binding pattern, as both Workers already use |
+| Per-install | An anonymous install id generated on first run, with a daily cap in KV — the same shape as `PER_RECIPIENT_PER_DAY` |
+| Size | Cap the body. The existing Workers use 4 KB and 64 KB |
+
+### The privacy problem — read this before attaching logs
+
+What a support message is *worth* is the technical log. What the log contains
+needs checking first.
+
+| Thing | State | Verdict |
+| --- | --- | --- |
+| Wi-Fi password in the log | **Not logged directly.** `join_and_wait` (`wifi.rs:241–250`) logs attempt numbers and `last_error`, not the credential | Good, but see below |
+| `last_error` | Unsanitised text from `networksetup` / `nmcli` / `netsh`, which are invoked **with the password as an argument** (`wifi.rs:118, 128`) | **Redact before sending.** No guarantee across OS versions and locales that a failure never echoes its own command line |
+| Network identifiers | The log records this computer's Wi-Fi address and router (`wifi.rs:250–253`) | Strip or truncate |
+| File paths | `destination` and each file's `local` path start with the person's home folder, so they carry their real name | Replace the home prefix with `~` |
+| App state | `snapshot()` carries `wifi.password` outright (`job.rs:549`), and `CopyField` displays it | **Never attach app state.** Only the redacted log file |
+
+So the rule: **attach the log, never the state; redact it first; show the
+person the exact text being sent and make attaching it their choice.** A
+transfer app that quietly uploaded the user's camera Wi-Fi password to a Slack
+channel would be a genuinely bad failure, and it is one line of carelessness
+away.
+
+### One-way or two-way — pick deliberately
+
+| Shape | Build | Reality |
+| --- | --- | --- |
+| **One-way → Slack webhook** | ~a day. Worker posts a formatted message | You see every report. No reply path |
+| **One-way + reply by email** *(suggested)* | ~a day and a half. Optional email field, Slack thread per report, you reply by mail | 90% of the value. No new surface in the app, and nobody has to be watching |
+| **Two-way chat in-app** | Slack app with Events API, thread ↔ install mapping in KV, and the app polling for replies — there is no way to push to a desktop app otherwise | A staffing commitment, not a feature. An unanswered chat widget is worse than none |
+
+For a one-person product the middle row is the right call. It can become
+two-way later without changing the Worker's shape.
+
+### Order
+
+| Order | Work | Note |
+| --- | --- | --- |
+| 1 | Redaction helper + tests | Pure function over log text. Testable with no network, and needed whatever the transport |
+| 2 | Feedback Worker | Copy `download-link.js`, swap Resend for the Slack webhook, keep fail-closed |
+| 3 | Settings panel entry | A text box, an optional email, a checkbox to attach the redacted log, and a preview of exactly what goes |
+| 4 | Decide two-way later | Only once there is enough traffic to justify someone watching |
+
+**Dependency:** this wants the Worker deployment story from #15 anyway, so
+doing #15 first means the fourth Worker costs nothing extra to ship.
 
 ---
 
