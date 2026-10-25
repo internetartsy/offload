@@ -400,3 +400,58 @@ fn a_resumed_copy_is_never_claimed_as_verified() {
     assert!(ledger.as_object().unwrap().values().all(|e| e["sha256"].is_null()), "no hash is recorded for a resumed copy");
     std::fs::remove_dir_all(&dest).unwrap();
 }
+
+#[test]
+fn a_cancelled_copy_still_records_every_file_it_finished() {
+    // The ledger is written in batches, so a job that ends between writes
+    // must still put every finished file on disk before it stops.
+    let cam = FakeCamera::start(150_000, None).unwrap();
+    let dest = temp("cancelledger");
+    let job = job(env(&cam, &dest, false, false));
+    wait_for(&job, "a few files copied", |s| s["totals"]["copied"].as_u64().unwrap_or(0) >= 3);
+    job.cancel();
+    job.join();
+    let snap = job.snapshot();
+    assert_eq!(snap["phase"], "cancelled");
+    let copied = snap["totals"]["copied"].as_u64().unwrap();
+    assert!(copied >= 3 && copied < 45, "cancelled part-way, copied {copied}");
+    let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
+    assert_eq!(ledger.as_object().unwrap().len() as u64, copied, "every finished file is in the ledger on disk");
+    // And the next connect skips exactly those.
+    let again = run(env(&cam, &dest, false, false));
+    assert_eq!(again["totals"]["skipped"].as_u64().unwrap(), copied);
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+/// Not a pass/fail test: the timing for #14 in docs/PLAN.md, run by hand.
+///   cargo test --release --test job ledger_cost -- --ignored --nocapture
+/// The same 45-file copy as above, into a folder that already holds 20,000
+/// earlier copies, the size a save folder reaches after a year or two of use.
+/// Prints the job's own timing line so before and after can be compared.
+#[test]
+#[ignore]
+fn ledger_cost_in_a_long_lived_folder() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("ledgerbench");
+    let earlier: serde_json::Map<String, Value> = (0..20_000)
+        .map(|i| {
+            (
+                format!("Osmo Action 4|DCIM/DJI_001/DJI_2025{i:010}_D.MP4"),
+                serde_json::json!({"local": format!("/Volumes/Archive/2025/DJI_2025{i:010}_D.MP4"), "bytes": 500_000_000u64}),
+            )
+        })
+        .collect();
+    std::fs::write(dest.join(LEDGER), serde_json::to_string_pretty(&Value::Object(earlier)).unwrap()).unwrap();
+
+    let snap = run(env(&cam, &dest, false, false));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(snap["totals"]["copied"], 45);
+    let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
+    assert_eq!(ledger.as_object().unwrap().len(), 20_045, "every earlier entry kept, every new one added");
+    for line in snap["log"].as_array().unwrap().iter().filter_map(Value::as_str) {
+        if line.contains("timing:") {
+            println!("{line}");
+        }
+    }
+    std::fs::remove_dir_all(&dest).unwrap();
+}

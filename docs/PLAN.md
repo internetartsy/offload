@@ -24,7 +24,7 @@ remembered. All thirteen items are now accounted for.
 | 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
-| 14 | Transfer speed, progress and app response speed | **Open — current focus** | 5 findings; see [§5](#5-14--transfer-speed-and-progress) |
+| 14 | Transfer speed, progress and app response speed | **In progress** — timing in the log, ledger fixed (10× less time); findings 4–5 next | See §5 |
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
 | 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
@@ -286,6 +286,28 @@ The only number anyone has is **37 MB/s, one model, one run, three clips,
 figure has been measured. So the first task is not an optimisation.
 
 ### Finding 1 — the ledger is rewritten in full after every file
+
+> **Done, 2026-10-25.** Measured, then fixed. Benchmark:
+> `cargo test --release --test job ledger_cost -- --ignored --nocapture`
+> (the 45-file simulated copy into a folder already holding 20,000 entries).
+>
+> | | Before | After |
+> | --- | --- | --- |
+> | Time writing the ledger | 1.132 s in 45 writes (~25 ms/file) | 0.114 s in 7 writes |
+> | Whole copy | 1.62 s | 0.67 s |
+>
+> Honest scale: 25 ms/file is small beside a 700 MB clip (~19 s at 37 MB/s),
+> so on a typical card this saves seconds, not minutes. It matters for
+> photo-heavy cards, slow or network save folders, and old folders.
+> Crash window: up to ~2 s of entries; a finished file is still recognised by
+> name and size, except one saved under a clash name (`-1`), which would be
+> copied again. `a_cancelled_copy_still_records_every_file_it_finished`
+> covers the end-of-job write (it fails without it).
+>
+> **Step 1 (instrument) is also in:** every copy now logs
+> `timing: N files, X MB in Ts · copying … (MB/s) · ledger … · between files …`
+> to `last-connection.log`. **Step 3 needs your camera:** copy a card, then
+> read that line. It is the first real per-file and between-file number.
 
 `job.rs:831–844`, `remember()`, called once per completed file:
 
