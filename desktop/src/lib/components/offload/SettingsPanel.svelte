@@ -5,6 +5,7 @@
   import SaveFolder from "./SaveFolder.svelte";
   import CloudSettings from "./CloudSettings.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
+  import FeedbackPanel from "./FeedbackPanel.svelte";
 
   /** Settings tab: where copies go and how they are filed. `busy` locks both while a copy runs. */
   let { busy = false } = $props();
@@ -148,6 +149,8 @@
   <HistoryPanel />
 
   <CloudSettings />
+
+  <FeedbackPanel />
 
   {#if busy}
     <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder, filing and checking can change once it finishes.</p>
