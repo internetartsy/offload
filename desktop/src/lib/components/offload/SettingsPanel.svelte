@@ -38,6 +38,18 @@
   }
   load();
 
+  async function setVerify(on) {
+    if (!settings) return;
+    const before = settings;
+    settings = { ...settings, verify_copies: on };
+    try {
+      settings = await api.setVerifyCopies(on);
+    } catch (e) {
+      settings = before;
+      toast.error(e.message);
+    }
+  }
+
   async function choose(next) {
     if (!settings || next === mode) return;
     const before = settings;
@@ -111,11 +123,33 @@
     </div>
   </section>
 
+  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h2 class="text-[15px] font-semibold tracking-tight" id="verify-label">Check every copy</h2>
+        <p class="mt-1 text-[13px] text-muted-foreground" id="verify-help">
+          After each clip lands, Offload reads it back and compares it with what the camera sent. A mismatch is
+          fetched again instead of kept, and checked clips show <span class="font-medium text-foreground">Verified</span>.
+          It adds about a second per gigabyte. A copy that had to resume part-way can't be checked end to end, so it
+          shows Copied.
+        </p>
+      </div>
+      <Switch
+        class="mt-1"
+        aria-labelledby="verify-label"
+        aria-describedby="verify-help"
+        checked={settings?.verify_copies ?? false}
+        disabled={!settings || busy}
+        onCheckedChange={setVerify}
+      />
+    </div>
+  </section>
+
   <HistoryPanel />
 
   <CloudSettings />
 
   {#if busy}
-    <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder and filing can change once it finishes.</p>
+    <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder, filing and checking can change once it finishes.</p>
   {/if}
 </div>

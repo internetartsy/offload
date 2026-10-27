@@ -32,6 +32,7 @@ const native = {
   setDestination: (path) => invoke("set_destination", { path }),
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
+  setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
   copyHistory: () => invoke("copy_history"),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
   quit: () => invoke("quit_app"),

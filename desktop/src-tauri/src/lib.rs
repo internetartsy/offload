@@ -108,6 +108,7 @@ fn start(app: tauri::AppHandle, state: Shared, id: String, name: Option<String>,
     let identity = install_identity(&st.data_dir);
     let mut env = real_environment(dest, st.places.sort_mode(), identity);
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
+    env.verify_checksum = st.places.verify_copies();
     let job = Offload::new(&id, &label, camera_model, env);
     // Tell the window when a step or the phase changes, so it fetches the
     // new state at once rather than on its next 400 ms poll.
@@ -200,6 +201,14 @@ fn set_sorting(state: Shared, enabled: bool) -> Result<Value, String> {
 fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_sort_mode(&mode)?;
+    Ok(st.places.view())
+}
+
+/// Check every copy against what the camera sent. Applies from the next copy.
+#[tauri::command]
+fn set_verify_copies(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_verify_copies(enabled)?;
     Ok(st.places.view())
 }
 
@@ -444,6 +453,7 @@ pub fn run() {
             set_destination,
             set_sorting,
             set_sort_mode,
+            set_verify_copies,
             copy_history,
             cloud_state,
             cloud_save_destination,

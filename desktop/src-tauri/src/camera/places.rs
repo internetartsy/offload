@@ -213,6 +213,19 @@ impl Places {
         self.save(data)
     }
 
+    /// Check every copy: hash what the camera sent and compare it with the
+    /// file read back from disk (`Environment::verify_checksum`). Off unless
+    /// the person turns it on, since it reads each clip a second time.
+    pub fn verify_copies(&self) -> bool {
+        self.load().get("verify_copies").and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_verify_copies(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("verify_copies".into(), json!(enabled));
+        self.save(data)
+    }
+
     /// The destination, created if missing (the default does not exist on a fresh Mac).
     pub fn ensure(&self) -> Result<PathBuf, String> {
         let dest = self.destination();
@@ -230,6 +243,7 @@ impl Places {
             "recent": self.recent().iter().map(|p| json!({"path": p, "display": display_path(Path::new(p))})).collect::<Vec<_>>(),
             "can_choose": true,
             "sort_by_quality": self.sort_by_quality(),
+            "verify_copies": self.verify_copies(),
             "sort_mode": match self.sort_mode() {
                 SortMode::Flat => "flat",
                 SortMode::ByQuality => "by_quality",
@@ -283,6 +297,20 @@ mod tests {
         assert!(places.recent().contains(&dir.join("Default").to_string_lossy().into_owned()));
         places.set_sort_by_quality(false).unwrap();
         assert!(!Places { file: dir.join("settings.json"), default: places.default.clone() }.sort_by_quality());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn checking_copies_is_off_until_turned_on_and_then_persists() {
+        let dir = temp("verify");
+        let file = dir.join("settings.json");
+        let places = Places { file: file.clone(), default: dir.join("Default") };
+        assert!(!places.verify_copies(), "it reads every clip twice, so it starts off");
+        assert_eq!(places.view()["verify_copies"], false);
+        places.set_verify_copies(true).unwrap();
+        let reopened = Places { file, default: dir.join("Default") };
+        assert!(reopened.verify_copies());
+        assert_eq!(reopened.view()["verify_copies"], true);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
