@@ -26,7 +26,7 @@ remembered. All thirteen items are now accounted for.
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
 | 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), push on change; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 |
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch.** Verify payment's Worker half done (offload-site PR #8: `/licence/by-ref`); the app half and all deploys remain | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
-| 16 | In-app feedback routed to Slack | **Step 1 done** — `redact()` + 8 tests (PR #34). Worker, Settings entry and preview still open; wants #15's deploys first | [§5c](#5c-16--in-app-feedback-routed-to-slack) |
+| 16 | In-app feedback routed to Slack | **Built, not deployed.** One-way + optional email (decided 2026-10-27). App: Settings section, preview, redacted log (PR #35). Worker: offload-site PR #9. Needs a Slack webhook + KV, then `FEEDBACK_ENDPOINT` | [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Grouping done** (PR #34): shoot-day headings, tick a whole day. Thumbnails still unstarted: the protocol work has never been done | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 18 | Mimo-style connect screen | **Reverted from `feat/history-ui`** before merging to main; the work is still in `71b5c61` (and on `feat/ipad-sim`) | Never rendered; needs a look on a Mac with a camera, then re-apply |
 | 19 | Storage per camera — how much, from what | **Done** — checked in the installed app against your real ledger | `98fd470`; see §5d |
@@ -356,7 +356,10 @@ That is deliberate and correct (it catches a bad write, not just a bad
 download), but it roughly doubles read I/O on the copy.
 
 **Decision needed, not a fix:** either expose it as a Settings switch with
-the cost stated plainly, or delete the flag. Shipping an integrity feature
+the cost stated plainly, or delete the flag.
+
+> **Decided 2026-10-27: a Settings switch.** "Check every copy", off by
+> default, cost stated (PR #35). Shipping an integrity feature
 that is off and unreachable is the worst of the three options.
 
 ### Finding 3 — files are strictly sequential
@@ -813,6 +816,15 @@ would have caught the iPad claim months ago, and it is a cheap, specific,
 low-noise check rather than "review everything".
 
 ---
+
+## 5e. The name
+
+`offload.app` is another company's product, "Offload – Simple and safe file
+transfer", which moves photos and videos from memory cards to a computer:
+the same name in the same space. **Decided 2026-10-27: keep "Offload" for
+now.** Revisit before spending on marketing; a later rename touches the
+visible name, site, domain and screens, but can leave the bundle id
+`app.offload.desktop` alone so settings, pairing and licences carry over.
 
 ## 6. Verified open work, not yet numbered
 
