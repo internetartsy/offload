@@ -6,6 +6,8 @@
   import Sun from "@lucide/svelte/icons/sun";
   import { flipAppearance, followClock, LIGHT_FROM, DARK_FROM } from "$lib/daynight.js";
   import Power from "@lucide/svelte/icons/power";
+  import MessageSquare from "@lucide/svelte/icons/message-square";
+  import FeedbackDialog from "./FeedbackDialog.svelte";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api } from "$lib/native.js";
@@ -32,6 +34,7 @@
   );
 
   // While a copy runs, the first click warns and the second (within 4 s) quits.
+  let feedbackOpen = $state(false);
   let armed = $state(false);
   let disarm;
   onDestroy(() => clearTimeout(disarm)); // never write `armed` on a torn-down header
@@ -81,6 +84,10 @@
     {/each}
   </div>
   <div class="flex items-center justify-end gap-1" data-tauri-drag-region>
+    <!-- Feedback is one click from every screen, including while a copy runs. -->
+    <Button variant="ghost" size="icon" class="size-8" aria-label="Send feedback" title="Send feedback" onclick={() => (feedbackOpen = true)}>
+      <MessageSquare />
+    </Button>
     <Button variant="ghost" size="icon" class="size-8" aria-label={label} title={label} onclick={() => flipAppearance()}>
       {#if dark}<Moon />{:else}<Sun />{/if}
     </Button>
@@ -89,3 +96,5 @@
     </Button>
   </div>
 </header>
+
+<FeedbackDialog bind:open={feedbackOpen} />
