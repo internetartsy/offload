@@ -159,6 +159,14 @@ pub fn camera_answers(ip: &str, http_port: u16) -> bool {
 }
 
 /// The prefix every DJI camera access point hands out (`192.168.2.x`).
+/// Which connect error still means the camera is on the other end. Only a
+/// refusal does: the host answered, so something is there. A timeout or an
+/// unreachable host is what an absent camera looks like, so neither may count
+/// as present or every failed join would report a camera that isn't there.
+fn refusal_means_present(kind: std::io::ErrorKind) -> bool {
+    kind == std::io::ErrorKind::ConnectionRefused
+}
+
 pub const CAMERA_SUBNET: &str = "192.168.2.";
 
 /// This computer has an address on the camera's network: the join worked,
@@ -231,7 +239,7 @@ pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
         // access point can refuse 80 and 7001 until the datalink opens.
         Ok(addr) => match TcpStream::connect_timeout(&addr, timeout) {
             Ok(_) => true,
-            Err(e) => e.kind() == std::io::ErrorKind::ConnectionRefused,
+            Err(e) => refusal_means_present(e.kind()),
         },
         Err(_) => false,
     }
@@ -379,14 +387,25 @@ mod tests {
     }
 
     #[test]
-    fn reachable_when_something_listens_or_refuses() {
+    fn reachable_when_something_listens() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         assert!(camera_reachable("127.0.0.1", port, Duration::from_millis(300)));
-        drop(listener);
-        // Refused: the host answered, so the camera is there.
-        assert!(camera_reachable("127.0.0.1", port, Duration::from_millis(300)));
         assert!(!camera_reachable("not an ip", 80, Duration::from_millis(100)));
+    }
+
+    /// The refusal rule used to be checked by closing the listener above and
+    /// connecting again, which is not portable: on Windows a just-closed
+    /// loopback port can time out instead of refusing, because the first
+    /// connect is still sitting in the accept backlog when the socket goes.
+    /// The rule itself is what matters, so it is checked directly.
+    #[test]
+    fn a_refusal_counts_as_present_and_nothing_else_does() {
+        use std::io::ErrorKind;
+        assert!(refusal_means_present(ErrorKind::ConnectionRefused));
+        for kind in [ErrorKind::TimedOut, ErrorKind::HostUnreachable, ErrorKind::NetworkUnreachable, ErrorKind::PermissionDenied] {
+            assert!(!refusal_means_present(kind), "{kind:?} must not read as a camera being there");
+        }
     }
 
     #[test]
