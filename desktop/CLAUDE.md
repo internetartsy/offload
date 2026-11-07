@@ -20,7 +20,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Install | `npm install` |
 | Interface only, no engine (calls fail outside the app) | `npm run dev` → http://localhost:1420 |
 | Run the app | `npm run tauri dev` |
-| Rust tests | `cd src-tauri && cargo test` (97: 77 in `src/`, 20 in `tests/`) |
+| Rust tests | `cd src-tauri && cargo test` (116: 94 in `src/`, 22 in `tests/`, 2 ignored) |
 | Layout tests | `npm run test:ui` (`node --test`, nothing to install) |
 | Update the installed app on this Mac (keeps all settings) | `npm run update:local` |
 | Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |
@@ -30,6 +30,9 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 
 ## Where things are
 
+- `DESIGN.md` — the visual system and layout rules: tokens, components,
+  the three layouts, the safe-area pattern, and what is shared with the site.
+  **Read it before changing anything you can see.**
 - `src/app.css` — Offload tokens (the same palette as `src/app.css` in the
   `offload-site` repo; change one, change the other),
   mapped onto the shadcn-svelte slots, plus the Bits UI state variants

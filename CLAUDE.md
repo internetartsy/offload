@@ -33,6 +33,17 @@ Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/
    `desktop/scripts/update-local.sh` (`npm run update:local`) does all of this.
 6. **Captured camera data lives once**, in `desktop/src-tauri/fixtures/osmosis/`.
 
+## Memory between sessions
+
+[`DECISIONS.md`](DECISIONS.md) holds the decisions that outlive a task: traps
+found, fixes rejected, conventions settled, and why. **Read it before changing
+the app**, and append to it when you settle something a later session would
+otherwise get wrong. It is in git and reviewed like code, so it survives
+whatever any tooling does or doesn't remember.
+
+It is not a progress log and not a changelog. If the code says it plainly, it
+does not belong there.
+
 ## Commits
 
 Work on a branch; end commit messages with the attribution line the session
