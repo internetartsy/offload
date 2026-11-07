@@ -496,7 +496,7 @@ path to reach it.
 | # | Break | Evidence | Effect |
 | --- | --- | --- | --- |
 | 1 | Download form is switched off | `Download.svelte:14` — `enabled` needs `mailEndpoint && turnstileSiteKey`; both are `null` in `content.js:375` | The site cannot send anyone an installer. The front door is shut |
-| 2 | Neither Worker is deployed | `id = "REPLACE_WITH_KV_NAMESPACE_ID"` in **both** `website/api/wrangler.toml` and `website/api/checkout/wrangler.toml` | No mail service, no checkout. Nothing can be sold |
+| 2 | Neither Worker is deployed | `id = "REPLACE_WITH_KV_NAMESPACE_ID"` in **both** `api/wrangler.toml` and `api/checkout/wrangler.toml` (in offload-site) | No mail service, no checkout. Nothing can be sold |
 | 3 | Licence keys cannot be redeemed | `license.rs:23` — `LICENSE_ENDPOINT: Option<&str> = None` | A buyer who receives `OFFL-…` by email is told keys "can't be checked yet" and asked to paste a raw token instead. The thing they were sold does not work |
 | 4 | Three layers disagree on the domain | `app.html` canonical → `offload.live`; both wranglers' `SITE_URL`/`ALLOWED_ORIGINS` → `offload-osmo.vercel.app`; `desktop/src/lib/plans.js` → `offload.app` | If the site serves from `offload.live`, the checkout Worker **CORS-rejects its own pricing button with 403**, and the app's "Get a plan" opens a domain that is not yours |
 
@@ -619,7 +619,7 @@ You have built this exact shape twice already:
 app  ──►  feedback Worker (holds SLACK_WEBHOOK)  ──►  Slack
 ```
 
-`website/api/download-link.js` is the template — origin check, rate limit,
+offload-site's `api/download-link.js` is the template — origin check, rate limit,
 size cap, fails closed when unconfigured.
 
 ### Abuse control differs from the mail Worker

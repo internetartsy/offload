@@ -30,7 +30,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 
 ## Where things are
 
-- `src/app.css` — Offload tokens (same palette as `../website/src/app.css`),
+- `src/app.css` — Offload tokens (the same palette as `src/app.css` in the
+  `offload-site` repo; change one, change the other),
   mapped onto the shadcn-svelte slots, plus the Bits UI state variants
   (`data-open`, `data-checked`, `data-horizontal` …) the components use.
 - `src/lib/components/ui/` — shadcn-svelte components, copied in and owned

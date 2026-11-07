@@ -58,9 +58,10 @@ before tagging; installed copies only update to a higher version.
 
 ## Steps
 
-1. **Bump the version** in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`,
-   `desktop/src-tauri/tauri.conf.json` and `website/src/lib/content.js`
-   (`downloads.version`). Commit to `main`.
+1. **Bump the version** in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`
+   and `desktop/src-tauri/tauri.conf.json`. Commit to `main`. The site carries
+   the same number in `src/lib/content.js` (`downloads.version`) and lives in
+   its own repo now, so that is a second commit there — see step 6.
 2. **Check `main` is green.** The push runs the build workflow on all three
    systems.
 3. **Tag and push:**
@@ -74,12 +75,15 @@ before tagging; installed copies only update to a higher version.
    `Offload.AppImage` to a GitHub Release.
 5. **Smoke-test the published files** on a clean Mac: download `Offload.dmg`,
    open it (no warning should appear), connect a camera and copy one clip.
-6. **Update the website** if copy or version changed:
+6. **Update the site** if copy or the version changed — it is a separate
+   repo, [`offload-site`](https://github.com/internetartsy/offload-site), and deploys from its own `main`:
    ```bash
-   cd website && npm run build && vercel deploy --prod
+   # in an offload-site checkout
+   # bump downloads.version in src/lib/content.js to match step 1, then:
+   npm run build && vercel deploy --prod
    ```
    Download links use `releases/latest/download/<file>`, so they follow the
-   newest release with no website change.
+   newest release with no change to the site at all.
 
 ## Rollback
 
@@ -87,9 +91,9 @@ before tagging; installed copies only update to a higher version.
   pre-release, or delete it. `latest/download` links then point back to the
   previous release. Then delete the tag:
   `git push --delete origin v2.0.1 && git tag -d v2.0.1`.
-- **A bad website deploy:** Vercel dashboard → the project → Deployments →
-  pick the previous one → **Promote to Production**, or run
-  `vercel rollback` from `website/`.
+- **A bad site deploy:** Vercel dashboard → the project → Deployments →
+  pick the previous one → **Promote to Production**, or run `vercel rollback`
+  from an [`offload-site`](https://github.com/internetartsy/offload-site) checkout.
 
 ## If something fails
 
