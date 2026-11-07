@@ -19,6 +19,8 @@ async function invoke(command, args) {
 
 const native = {
   capabilities: () => invoke("capabilities"),
+  /** Every camera Offload has an answer for, and how its clips get across. */
+  supportedCameras: () => invoke("supported_cameras"),
   scan: () => invoke("scan", { seconds: 6 }),
   offload: () => invoke("offload_state"),
   start: ({ id, name, model }) => invoke("start", { id, name, model }),
