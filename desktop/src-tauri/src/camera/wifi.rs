@@ -132,7 +132,17 @@ pub fn join(ssid: &str, password: &str, run: &Runner, platform: &str) -> Result<
             Ok(())
         }
         "windows" => join_windows(ssid, password, run),
-        _ => Err(JoinError("Automatic Wi-Fi join is not available on this system.".into())),
+        // iPadOS and Android keep joining a network to themselves — only
+        // `NEHotspotConfiguration` and `WifiNetworkSpecifier` can do it — and
+        // a system nobody built for has no command worth trying. Which
+        // platforms land here is also what `host::of(…).joins_wifi_itself()`
+        // reports, and a test holds the two together. The wording carries
+        // "not available" because `join_and_wait` stops retrying on that and
+        // falls through to the manual join: Offload shows the network and its
+        // password, the person joins from Settings, and the copy carries on.
+        _ => Err(JoinError(format!(
+            "Joining a camera's Wi-Fi from inside the app is not available on this system. Join {ssid} from the Wi-Fi settings and Offload carries on from there."
+        ))),
     }
 }
 
@@ -149,11 +159,21 @@ pub fn camera_answers(ip: &str, http_port: u16) -> bool {
 }
 
 /// The prefix every DJI camera access point hands out (`192.168.2.x`).
+/// Which connect error still means the camera is on the other end. Only a
+/// refusal does: the host answered, so something is there. A timeout or an
+/// unreachable host is what an absent camera looks like, so neither may count
+/// as present or every failed join would report a camera that isn't there.
+fn refusal_means_present(kind: std::io::ErrorKind) -> bool {
+    kind == std::io::ErrorKind::ConnectionRefused
+}
+
 pub const CAMERA_SUBNET: &str = "192.168.2.";
 
 /// This computer has an address on the camera's network: the join worked,
 /// whether or not the camera answers a port yet (seen live: 192.168.2.150
-/// while 192.168.2.1 answered neither 80 nor 7001).
+/// while 192.168.2.1 answered neither 80 nor 7001). A tablet has no tool that
+/// reads its own address, so there the answer is always no and
+/// [`camera_answers`] is the only test.
 pub fn on_camera_network(run: &Runner) -> bool {
     address_on_camera_network(&wifi_address(run))
 }
@@ -206,6 +226,9 @@ fn wifi_address_on(run: &Runner, platform: &str) -> String {
             }
             _ => "none yet".into(),
         },
+        // No `ipconfig`/`hostname` on a tablet, and nothing to gain by
+        // guessing: `camera_answers` is the test that matters there.
+        "ios" | "android" => "not read on a tablet".into(),
         _ => "not checked on this system".into(),
     }
 }
@@ -216,7 +239,7 @@ pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
         // access point can refuse 80 and 7001 until the datalink opens.
         Ok(addr) => match TcpStream::connect_timeout(&addr, timeout) {
             Ok(_) => true,
-            Err(e) => e.kind() == std::io::ErrorKind::ConnectionRefused,
+            Err(e) => refusal_means_present(e.kind()),
         },
         Err(_) => false,
     }
@@ -324,6 +347,35 @@ mod tests {
     }
 
     #[test]
+    fn a_tablet_falls_through_to_the_manual_join() {
+        for platform in ["ios", "android"] {
+            let (run, calls) = runner(vec![]);
+            let err = join("OsmoPocket4P-6E55", "secretkey", run.as_ref(), platform).unwrap_err();
+            // The wording is load-bearing: join_and_wait stops retrying on it.
+            assert!(err.0.contains("not available"), "{platform}: {}", err.0);
+            assert!(err.0.contains("OsmoPocket4P-6E55"), "say which network to join");
+            assert!(!err.0.contains("secretkey"), "never put the camera's key in a message that gets logged");
+            assert!(calls.lock().unwrap().is_empty(), "{platform} has no command to run");
+            let (run, calls) = runner(vec![]);
+            assert_eq!(wifi_address_on(run.as_ref(), platform), "not read on a tablet");
+            assert!(calls.lock().unwrap().is_empty());
+        }
+    }
+
+    /// `host` tells the window which platforms join by themselves; `join` is
+    /// what actually does it. A platform in one list and not the other would
+    /// show the wrong screen, so they are checked against each other.
+    #[test]
+    fn join_agrees_with_what_host_promises() {
+        for os in crate::camera::host::PLATFORMS {
+            let promised = crate::camera::host::of(os).joins_wifi_itself();
+            let (run, _) = runner(vec![]);
+            let refused = join("Cam", "pw", run.as_ref(), os).is_err_and(|e| e.0.contains("not available"));
+            assert_ne!(promised, refused, "{os}: host says {promised}, join says {}", !refused);
+        }
+    }
+
+    #[test]
     fn windows_profile_escapes_and_is_removed() {
         let xml = windows_profile("Cam & <1>", "p\"w");
         assert!(xml.contains("<name>Cam &amp; &lt;1&gt;</name>") && xml.contains("<keyMaterial>p&quot;w</keyMaterial>"));
@@ -335,14 +387,25 @@ mod tests {
     }
 
     #[test]
-    fn reachable_when_something_listens_or_refuses() {
+    fn reachable_when_something_listens() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         assert!(camera_reachable("127.0.0.1", port, Duration::from_millis(300)));
-        drop(listener);
-        // Refused: the host answered, so the camera is there.
-        assert!(camera_reachable("127.0.0.1", port, Duration::from_millis(300)));
         assert!(!camera_reachable("not an ip", 80, Duration::from_millis(100)));
+    }
+
+    /// The refusal rule used to be checked by closing the listener above and
+    /// connecting again, which is not portable: on Windows a just-closed
+    /// loopback port can time out instead of refusing, because the first
+    /// connect is still sitting in the accept backlog when the socket goes.
+    /// The rule itself is what matters, so it is checked directly.
+    #[test]
+    fn a_refusal_counts_as_present_and_nothing_else_does() {
+        use std::io::ErrorKind;
+        assert!(refusal_means_present(ErrorKind::ConnectionRefused));
+        for kind in [ErrorKind::TimedOut, ErrorKind::HostUnreachable, ErrorKind::NetworkUnreachable, ErrorKind::PermissionDenied] {
+            assert!(!refusal_means_present(kind), "{kind:?} must not read as a camera being there");
+        }
     }
 
     #[test]

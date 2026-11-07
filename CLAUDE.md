@@ -10,6 +10,8 @@ on `main`. Work inside one folder at a time; read that folder's `CLAUDE.md`.
 | `phone/` — V2 phone apps + the Python receiver | `phone/CLAUDE.md`, skill `offload-phone` |
 | `website/` — product site (Svelte 5) | `website/src/lib/content.js` holds all copy |
 
+Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/PLATFORMS.md).
+
 ## Rules
 
 1. **Never import across folders.** Each builds and ships on its own.

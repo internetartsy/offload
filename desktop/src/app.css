@@ -164,6 +164,13 @@
   a {
     -webkit-user-drag: none;
   }
+  /* A tap acts at once: no 300 ms wait for a double-tap that would zoom. */
+  button,
+  [role="button"],
+  [role="tab"],
+  label {
+    touch-action: manipulation;
+  }
   input,
   textarea,
   code,
@@ -178,6 +185,56 @@
   overflow-y: auto;
   overscroll-behavior: none;
   scrollbar-gutter: stable;
+}
+
+/* Tablets. The window is the whole screen there, so the content has to keep
+   clear of the rounded corners, the camera housing and the home indicator,
+   and every row has to be tappable: 44 pt on iPadOS, 48 dp on Android.
+   `--tap` and `[data-layout]` are set from the real window size by
+   `src/lib/layout.svelte.js`; both are inert on a desktop, where `--tap` is
+   0 and a mouse needs no minimum. */
+:root {
+  --tap: 0px;
+}
+
+/* The safe area, on the edges the system can cover. These rules sit outside
+   Tailwind's layers, so they outrank a `px-*` utility on the same element and
+   would leave it with no padding at all once the insets are 0 (every desktop).
+   So the element's own gutter comes in as `--gutter` and the inset is added to
+   it rather than replacing it. */
+.safe-x {
+  padding-left: calc(env(safe-area-inset-left, 0px) + var(--gutter, 0px));
+  padding-right: calc(env(safe-area-inset-right, 0px) + var(--gutter, 0px));
+}
+.safe-top {
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--gutter-t, 0px));
+}
+/* `padding-block` from a `py-*` utility sets the bottom too, so this would
+   wipe it out on a desktop just as `.safe-x` would: the gutter comes in the
+   same way. */
+.safe-bottom {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gutter-b, 0px));
+}
+
+/* Upright or narrow: bigger targets. A tablet on its side falls through to the
+   desktop layout, and the rest of the narrow-window work is done by Tailwind's
+   own width breakpoints in the components. Written flat rather than nested:
+   iPadOS 16.0 shipped before CSS nesting did. */
+:root[data-layout="regular"] button,
+:root[data-layout="regular"] [role="button"],
+:root[data-layout="regular"] [role="tab"],
+:root[data-layout="regular"] a[href],
+:root[data-layout="compact"] button,
+:root[data-layout="compact"] [role="button"],
+:root[data-layout="compact"] [role="tab"],
+:root[data-layout="compact"] a[href] {
+  min-height: var(--tap);
+}
+
+/* A list row is the target, so the whole row gets the height. */
+:root[data-layout="regular"] .tap-row,
+:root[data-layout="compact"] .tap-row {
+  min-height: calc(var(--tap) + 12px);
 }
 
 /* Short windows: the welcome block gives its room to the content. */

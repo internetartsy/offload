@@ -163,7 +163,11 @@ mod tests {
     #[test]
     fn exact_files_win_over_filters() {
         let (root, snap) = session("exact");
-        let pick = root.join("2026-10-12/1080p/C_1080.MP4").to_string_lossy().into_owned();
+        // Built component by component, the same way `session` built the
+        // snapshot's `local`. `Path::join` does not rewrite separators inside
+        // the string it is given, so a single "a/b/c" argument yields mixed
+        // separators on Windows and the string compare below misses.
+        let pick = root.join("2026-10-12").join("1080p").join("C_1080.MP4").to_string_lossy().into_owned();
         let sel = Selection { files: vec![pick], categories: vec!["4K".into()], ..Default::default() };
         assert_eq!(names(&choose(&snap, &sel)), vec!["C_1080.MP4"]);
     }

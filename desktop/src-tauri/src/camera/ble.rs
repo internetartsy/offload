@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use super::datalink::Log;
 use super::job::{EventFn, Pairing};
-use super::models::{classify_dji, AdvertInfo};
+use super::models::{classify, AdvertInfo};
 use super::pairing::{describe, wifi_mode_label, Event, PairingProtocol, WifiCredentials, CHAR_NOTIFY, CHAR_WRITE, SERVICE};
 
 const WRITE_SPACING: Duration = Duration::from_millis(120); // fff5 drops back-to-back frames (Osmosis: 100–500 ms)
@@ -49,6 +49,8 @@ static FOUND: LazyLock<Mutex<HashMap<String, Peripheral>>> = LazyLock::new(|| Mu
 /// Whether macOS lets this process use Bluetooth. Its privacy guard kills a
 /// process that touches CoreBluetooth without the Bluetooth usage text in its
 /// Info.plist, which only the packaged Offload.app has (not `tauri dev`).
+/// iPadOS has the same guard, but there every build is a signed bundle with
+/// the key, so there is nothing to refuse.
 pub fn bluetooth_allowed() -> bool {
     if !cfg!(target_os = "macos") {
         return true;
@@ -65,7 +67,7 @@ pub fn permission() -> &'static str {
     if !bluetooth_allowed() {
         return "unavailable";
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         use objc2_core_bluetooth::{CBManager, CBManagerAuthorization};
         // SAFETY: a class property read; it allocates no manager and shows no prompt.
@@ -77,7 +79,7 @@ pub fn permission() -> &'static str {
             _ => "not_determined",
         };
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     "granted"
 }
 
@@ -115,7 +117,7 @@ pub fn scan(seconds: f64) -> Result<Vec<AdvertInfo>, String> {
         for p in adapter.peripherals().await.map_err(|e| format!("Bluetooth: {e}"))? {
             let Ok(Some(props)) = p.properties().await else { continue };
             let id = p.id().to_string();
-            if let Some(advert) = classify_dji(&id, props.local_name.as_deref(), props.rssi, &props.manufacturer_data) {
+            if let Some(advert) = classify(&id, props.local_name.as_deref(), props.rssi, &props.manufacturer_data) {
                 FOUND.lock().unwrap().insert(id, p.clone());
                 cameras.push(advert.info());
             }
