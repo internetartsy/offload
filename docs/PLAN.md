@@ -845,6 +845,19 @@ camera that Offload reaches directly, with no phone involved. The two ideas
 worth taking are camera-path improvements, not LocalSend features, and belong
 in #14: parallel transfers, and auto-accepting a camera already approved.
 
+### Market check (Reddit, searched 2026-11-12)
+
+| Found | What it means |
+| --- | --- |
+| **Pocket File Manager**: free, Mac App Store, no account; copies from Pocket 3/4/4P over the camera's Wi-Fi. You join the camera's network yourself. Pocket line only | A free app already does the basic job on a Mac. **It weakens Option A** (paying for copying) unless Offload's extras are worth paying for: pairing and joining done for you, Action and Nano support, sorting, resume, verify. Little response so far (9 points, 5 comments) |
+| **Pocket+** (webcam control): $14.99/yr or $39.99 lifetime; 350 downloads; 41 points and 52 comments in r/osmopocket; "Developer ID signed and notarized" in its trust line | Developer posts that say who you are are welcome. Mac Osmo owners do pay for apps. A price benchmark, and confirmation that signing is expected |
+| Pain in their own words: *"hate that you have to plug it in… so slow"*, *"wirelessly WITHOUT MY PHONE"* | Assumption 1 has real signal; the interviews confirm how often and how much |
+| One Action 5 Pro owner reports ~32 MB/s over the cable | Offload's 37 MB/s (one run) may be comparable to the cable; don't claim "faster" from two single reports |
+| Many people asking use Windows PCs | Real Windows demand, which can't be served until a camera has copied on Windows |
+
+Drafts and script: [`docs/gtm/reddit-posts.md`](gtm/reddit-posts.md),
+[`docs/gtm/interview-script.md`](gtm/interview-script.md).
+
 ### The funnel as it stands (checked 2026-11-12)
 
 | Stage | State | Effect on GTM |
@@ -889,7 +902,10 @@ needs least: a solo vlogger often has no NAS.
 | A | Free month, then pay for Offload itself; backup included | Everyone who keeps using it; matches the job |
 | B | Copying stays free; pay for backup (today's model) | A smaller, more technical group: crews and pros with storage |
 
-Don't pick from opinion: the interviews below decide it. Either way, **say on
+Don't pick from opinion: the interviews below decide it. Factor in the free
+Pocket File Manager (market check above): with a free app copying
+Pocket footage, Option A only works if what Offload adds is clearly worth
+paying for. Either way, **say on
 the pricing page what happens on day 31.**
 
 ### Using the 52-person audience
@@ -909,7 +925,9 @@ r/OsmoAction, r/vlogging, r/videography); several allow it only in set
 threads. Measure replies that describe a current workflow, DMs, and sign-ups,
 not likes.
 
-**Interview script (20 minutes, past behaviour only):**
+**Interview script (20 minutes, past behaviour only).** The full version,
+with recruiting message, screener, probes, notes template and how to read the
+results, is in [`docs/gtm/interview-script.md`](gtm/interview-script.md):
 
 1. Walk me through the last time you got footage off your camera. What did
    you use, how long did it take, what annoyed you?
