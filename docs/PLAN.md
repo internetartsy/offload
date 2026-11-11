@@ -33,6 +33,7 @@ remembered. All thirteen items are now accounted for.
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 21 | iOS / Android tablet versions | **Site claims removed and deployed; iPad runs in the simulator** (`feat/ipad-sim`). Needs a Wi-Fi-join Swift plugin (paid Apple team), iPad wording, a real iPad. Bluetooth-unavailable message fixed (PR #34). Android not started | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 22 | Agentic repo analysis | **Done, scoped narrowly** (offload-site PR #8): `npm run check:claims` + a `claims` CI job keep the site's platform claims within `claims.json`, and with `APP_REPO_TOKEN` check that against this repo's build matrix. Blocked from running by GitHub billing | [§5d](#5d-1722--the-2026-10-25-batch) |
+| 23 | Go-to-market for the first paying customers | **Research plan written** (2026-11-12). LocalSend features decided against. Funnel can't be measured until #15 lands | [§5f](#5f-23--go-to-market-for-the-first-paying-customers) |
 
 ---
 
@@ -825,6 +826,134 @@ the same name in the same space. **Decided 2026-10-27: keep "Offload" for
 now.** Revisit before spending on marketing; a later rename touches the
 visible name, site, domain and screens, but can leave the bundle id
 `app.offload.desktop` alone so settings, pairing and licences carry over.
+
+## 5f. #23 — go-to-market for the first paying customers
+
+Written 2026-11-12, from the state of both repos that day. The goal: find out
+whether the current positioning ("no cable, no phone, no cloud") wins paying
+customers, and who the first 100–200 should be, before spending more build
+time on reach.
+
+### Decided: no LocalSend features
+
+LocalSend (free, open source, 8M+ downloads, all five platforms) already owns
+"send any file between my devices over local Wi-Fi". Copying its features
+would mean competing with free on its own ground, and would blur Offload into
+a general file mover. **Decided 2026-11-12: not building them.** For the next
+100–200 paying users they would add little: the customer below has a DJI
+camera that Offload reaches directly, with no phone involved. The two ideas
+worth taking are camera-path improvements, not LocalSend features, and belong
+in #14: parallel transfers, and auto-accepting a camera already approved.
+
+### The funnel as it stands (checked 2026-11-12)
+
+| Stage | State | Effect on GTM |
+| --- | --- | --- |
+| Hear about it | Reddit and X, an audience of about 52 | Enough for conversations, not for statistics (see below) |
+| Visit the site | Live; claims checked by CI (`check:claims`) | Works |
+| Get the download | Name-and-email pop-up (offload-site #13); Mac, Windows as early access | **Broken:** the Workers aren't deployed (3 KV ids and 1 D1 id are still `REPLACE_WITH_…`) |
+| Install | Built and signed with a self-signed certificate only | **Gatekeeper warns** on every Mac; non-technical creators will stop here. Needs an Apple Developer ID and notarisation before a paid launch |
+| First copy | Verified once: Osmo Pocket 4 Pro on a Mac (2026-10-13) | The single proof point. Windows and Ubuntu build but have never copied from a camera, so the site rightly says "soon" |
+| Day 31 | The free trial is "first month"; the site doesn't say what happens next | **Undefined.** A buyer can't tell what stops working |
+| Pay | Stripe checkout built and tested; not deployed | **Broken** until #15 |
+
+**Implication:** the funnel can't yet be measured past "visited the site".
+Fixing #15 (deploys, Developer ID, `LICENSE_ENDPOINT`) comes before any reach
+push; otherwise posts drive people into a dead end, and the first impression
+is a broken download.
+
+### Who to sell to first (hypothesis)
+
+**A Mac user with a DJI Osmo camera (Pocket 3, 4, 4 Pro, Action 4–6) who
+edits on that same Mac and shoots several times a week**: a vlogger, a travel
+shooter, or a small crew's editor.
+
+Why this narrow: it is the only path verified end to end, it is where the
+product's headline ("no phone") is literally true, and the job is concrete:
+*"When a shoot ends, I want today's clips on my editing Mac, sorted, without
+Mimo or a cable, so I can start cutting tonight."*
+
+Not yet: Windows and Ubuntu users (unverified on cameras; offer them early
+access, not a paid plan), and non-DJI cameras (phone route only). Win the
+narrow segment first; widen once the paid path works there.
+
+### The pricing question
+
+Today money buys **only cloud backup** to the person's own NAS, Nextcloud or
+S3. Copying from the camera, the reason anyone installs Offload, is the same
+on every plan. That may mean charging for the feature the first customer
+needs least: a solo vlogger often has no NAS.
+
+| Option | Shape | Who pays |
+| --- | --- | --- |
+| A | Free month, then pay for Offload itself; backup included | Everyone who keeps using it; matches the job |
+| B | Copying stays free; pay for backup (today's model) | A smaller, more technical group: crews and pros with storage |
+
+Don't pick from opinion: the interviews below decide it. Either way, **say on
+the pricing page what happens on day 31.**
+
+### Using the 52-person audience
+
+What it **can** do: give 8–10 real conversations, find 5–10 beta testers with
+a DJI camera and a Mac, and show which way of describing the problem gets
+replies. What it **can't** do: tell you what the market wants by vote. Fifty
+people is too few, self-selected, and mostly not yet customers, so a poll
+mostly measures who answers polls. Use it to recruit and to listen, not to
+decide.
+
+**Posts (Reddit, X):** lead with the problem, not the product. For example, a
+short clip of clips landing on a Mac straight from an Osmo, sorted, with no
+phone and no cable: "how do you get footage off your Osmo at the end of a
+shoot?" Read each subreddit's self-promotion rules first (r/dji, r/osmopocket,
+r/OsmoAction, r/vlogging, r/videography); several allow it only in set
+threads. Measure replies that describe a current workflow, DMs, and sign-ups,
+not likes.
+
+**Interview script (20 minutes, past behaviour only):**
+
+1. Walk me through the last time you got footage off your camera. What did
+   you use, how long did it take, what annoyed you?
+2. How often does that happen in a normal week?
+3. What have you tried to make it better? (Mimo, a cable, a card reader,
+   LocalSend, cloud?) Why did you stop?
+4. Where does the footage live afterwards, and is it backed up? How?
+5. Have you paid for anything to do with this? What, and how much?
+
+Avoid "would you pay for…": people say yes and then don't. Question 5 and
+real payment (below) are the evidence.
+
+### Assumptions, riskiest first
+
+| # | Assumption | Test | Passes if |
+| --- | --- | --- | --- |
+| 1 | DJI-on-Mac creators feel this pain often enough to switch | 8 interviews from the audience | At least 5 describe the pain unprompted, from the last two weeks |
+| 2 | They'll pay, and we know for what (copying or backup) | Interview question 5; then a founder price with **real payment** once checkout is live | At least 10 of the first 50 who copy successfully pay within 30 days |
+| 3 | The first copy works on their camera without help | Closed beta: 5–10 testers, watched over a call | At least 80% copy their first clip within 10 minutes |
+| 4 | The Gatekeeper warning blocks installs | Count beta testers who stall at install | If more than 1 in 5 stall: Developer ID before any paid launch (likely regardless) |
+| 5 | The name holds up | Trademark and store search for "Offload" in software and cameras (see §5e) | Nothing blocking before money goes into marketing |
+
+### What to measure, privacy-first
+
+No tracking in the app, in keeping with its own promise. The counts come from
+places that already exist:
+
+| Step | Source |
+| --- | --- |
+| Visits | Vercel analytics on the site |
+| Download requests | The pop-up's own records (D1, once deployed) |
+| First copy worked | Ask: a follow-up email, and the in-app feedback button (#16) |
+| Trial to paid | Stripe |
+| What broke | Feedback reports in Slack (#16, once its Worker is deployed) |
+
+### Order
+
+| Order | Step | Why then |
+| --- | --- | --- |
+| 1 | Interviews and problem posts, now | Cost nothing, need nothing deployed, and decide the pricing question |
+| 2 | Fix the funnel: #15 deploys, Developer ID and notarisation, day-31 wording | Nothing past "visited" can be measured until then |
+| 3 | Closed beta, 5–10 testers from the audience | Proves assumption 3 on cameras other than the one Pocket 4 Pro |
+| 4 | Paid launch to the first 100, DJI on Mac only | Assumption 2 with real money |
+| 5 | Widen: Windows once a camera copies there, then Ubuntu | Only after the narrow segment pays |
 
 ## 6. Verified open work, not yet numbered
 
