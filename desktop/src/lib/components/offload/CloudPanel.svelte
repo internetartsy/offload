@@ -4,6 +4,9 @@
   import Lock from "@lucide/svelte/icons/lock";
   import Plus from "@lucide/svelte/icons/plus";
   import Folder from "@lucide/svelte/icons/folder";
+  import Trash from "@lucide/svelte/icons/trash";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -134,6 +137,33 @@
     await act(() => api.cloudTestDestination(saved.id), (r) => `Connected to ${r.destination}`);
   }
 
+  const s3Presets = [
+    { label: "AWS S3", endpoint: "", region: "us-east-1", tip: "Standard AWS S3. Endpoint left blank." },
+    { label: "Cloudflare R2", endpoint: "https://<account-id>.r2.cloudflarestorage.com", region: "auto", tip: "Replace <account-id> with your Cloudflare R2 Account ID." },
+    { label: "Backblaze B2", endpoint: "https://s3.us-west-004.backblazeb2.com", region: "us-west-004", tip: "S3-compatible Backblaze B2 storage." },
+    { label: "Wasabi", endpoint: "https://s3.wasabisys.com", region: "us-east-1", tip: "Wasabi S3 cloud storage." },
+    { label: "MinIO / NAS", endpoint: "http://127.0.0.1:9000", region: "us-east-1", tip: "Local MinIO server or self-hosted S3 on NAS." },
+  ];
+
+  function applyPreset(p) {
+    form.endpoint = p.endpoint;
+    form.region = p.region;
+    if (!form.name) form.name = p.label;
+    toast.info(p.tip);
+  }
+
+  async function removeDestination(id, name) {
+    if (!confirm(`Remove destination "${name}"? Any saved password in the keychain will be deleted.`)) return;
+    await act(() => api.cloudRemoveDestination(id), () => `Removed ${name}`);
+    if (destinationId === id) {
+      destinationId = cloud?.destinations?.[0]?.id || "";
+    }
+  }
+
+  async function testDestination(id) {
+    await act(() => api.cloudTestDestination(id), (r) => `Connected to ${r.destination}`);
+  }
+
   const statusText = {
     queued: "Waiting",
     uploading: "Uploading",
@@ -222,17 +252,47 @@
       <div>
         <div class="mb-2 text-[13px] font-medium">Send to</div>
         {#if destinations.length}
-          <RadioGroup.Root bind:value={destinationId} class="gap-1" aria-label="Cloud destination">
+          <div class="grid gap-1">
             {#each destinations as d (d.id)}
-              <label class={["flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2", d.id === destinationId ? "bg-muted" : "hover:bg-muted/60"]}>
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[14px] font-medium">{d.name}</span>
-                  <span class="block truncate text-[12px] text-muted-foreground">{d.label}{d.has_secret ? "" : " · password missing"}</span>
-                </span>
-                <RadioGroup.Item value={d.id} />
-              </label>
+              <div class={["flex items-center gap-2 rounded-lg px-3 py-2 transition", d.id === destinationId ? "bg-muted" : "hover:bg-muted/60"]}>
+                <button
+                  type="button"
+                  class="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  onclick={() => (destinationId = d.id)}
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-[14px] font-medium">{d.name}</span>
+                    <span class="block truncate text-[12px] text-muted-foreground">{d.label}{d.has_secret ? "" : " · password missing"}</span>
+                  </span>
+                  <span class={["size-4 rounded-full border grid place-items-center shrink-0", d.id === destinationId ? "border-foreground" : "border-muted-foreground/40"]}>
+                    {#if d.id === destinationId}
+                      <span class="size-2 rounded-full bg-foreground"></span>
+                    {/if}
+                  </span>
+                </button>
+                <div class="flex items-center gap-1 shrink-0 ml-1">
+                  <button
+                    type="button"
+                    class="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground transition"
+                    title="Test connection"
+                    disabled={busy}
+                    onclick={(e) => { e.stopPropagation(); testDestination(d.id); }}
+                  >
+                    <RefreshCw class="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive transition"
+                    title="Remove destination"
+                    disabled={busy}
+                    onclick={(e) => { e.stopPropagation(); removeDestination(d.id, d.name); }}
+                  >
+                    <Trash class="size-3.5" />
+                  </button>
+                </div>
+              </div>
             {/each}
-          </RadioGroup.Root>
+          </div>
         {/if}
         {#if adding}
           <div class="mt-2 grid gap-3 rounded-lg border p-3">
@@ -249,12 +309,26 @@
                 <label class="grid gap-1 text-[12.5px]">Password or app password<input id="cloud-secret" class="cloud-input" type="password" bind:value={secret} autocomplete="current-password" /></label>
               </div>
             {:else if kind === "s3"}
-              <label class="grid gap-1 text-[12.5px]">Endpoint (empty for AWS)<input id="cloud-endpoint" class="cloud-input" bind:value={form.endpoint} placeholder="https://<account>.r2.cloudflarestorage.com" /></label>
+              <div class="grid gap-1.5">
+                <span class="text-[11.5px] font-medium text-muted-foreground">Provider Presets</span>
+                <div class="flex flex-wrap gap-1">
+                  {#each s3Presets as preset}
+                    <button
+                      type="button"
+                      class="rounded-md border bg-muted/50 px-2 py-0.5 text-[11.5px] font-medium transition hover:bg-muted hover:text-foreground"
+                      onclick={() => applyPreset(preset)}
+                    >
+                      {preset.label}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+              <label class="grid gap-1 text-[12.5px]">Endpoint (empty for AWS S3)<input id="cloud-endpoint" class="cloud-input font-mono text-[12px]" bind:value={form.endpoint} placeholder="https://<account>.r2.cloudflarestorage.com" /></label>
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label class="grid gap-1 text-[12.5px]">Bucket<input id="cloud-bucket" class="cloud-input" bind:value={form.bucket} /></label>
-                <label class="grid gap-1 text-[12.5px]">Region<input id="cloud-region" class="cloud-input" bind:value={form.region} /></label>
-                <label class="grid gap-1 text-[12.5px]">Access key ID<input id="cloud-key" class="cloud-input" bind:value={form.access_key_id} /></label>
-                <label class="grid gap-1 text-[12.5px]">Secret access key<input id="cloud-secret" class="cloud-input" type="password" bind:value={secret} /></label>
+                <label class="grid gap-1 text-[12.5px]">Bucket<input id="cloud-bucket" class="cloud-input font-mono text-[12px]" bind:value={form.bucket} placeholder="my-footage-bucket" /></label>
+                <label class="grid gap-1 text-[12.5px]">Region<input id="cloud-region" class="cloud-input font-mono text-[12px]" bind:value={form.region} placeholder="us-east-1" /></label>
+                <label class="grid gap-1 text-[12.5px]">Access key ID<input id="cloud-key" class="cloud-input font-mono text-[12px]" bind:value={form.access_key_id} autocomplete="off" /></label>
+                <label class="grid gap-1 text-[12.5px]">Secret access key<input id="cloud-secret" class="cloud-input font-mono text-[12px]" type="password" bind:value={secret} autocomplete="off" /></label>
               </div>
             {:else}
               <div class="flex items-center gap-2">
@@ -263,8 +337,11 @@
               </div>
             {/if}
             {#if kind !== "folder"}
-              <label class="grid gap-1 text-[12.5px]">Folder on the server<input id="cloud-root" class="cloud-input" bind:value={form.root} /></label>
-              <p class="text-[12px] text-muted-foreground">The password is kept in this computer's keychain, never in Offload's settings.</p>
+              <label class="grid gap-1 text-[12.5px]">Folder on server<input id="cloud-root" class="cloud-input font-mono text-[12px]" bind:value={form.root} placeholder="Offload" /></label>
+              <div class="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                <ShieldCheck class="size-3.5 text-ok shrink-0" />
+                <span>Saved securely in your OS keychain (Apple Keychain / Windows Credential Manager).</span>
+              </div>
             {/if}
             <div class="flex gap-2">
               <Button size="sm" disabled={busy} onclick={saveDestination}>Save and test</Button>
