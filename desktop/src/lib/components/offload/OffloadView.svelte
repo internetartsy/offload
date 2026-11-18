@@ -114,6 +114,20 @@
       {/if}
     </div>
 
+    {#if job.phase === "pairing"}
+      <div class="mt-4 flex items-center gap-4 rounded-lg border border-primary/30 bg-primary/10 p-4 text-foreground">
+        <div class="relative flex h-12 w-9 shrink-0 items-center justify-center rounded-md border-2 border-primary">
+          <Camera class="size-5 text-primary" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[15px] font-semibold">Stay on the camera's connect screen</div>
+          <div class="mt-0.5 text-[13px] text-muted-foreground">
+            Keep camera screen showing <em>"Stay on current screen until complete"</em> ({job.camera?.name || "e.g. OsmoPocket4P"}).
+          </div>
+        </div>
+      </div>
+    {/if}
+
     {#if job.phase === "approve"}
       <div class="mt-4 flex items-center gap-4 rounded-lg bg-primary p-4 text-primary-foreground">
         <div class="relative flex h-12 w-9 shrink-0 items-center justify-center rounded-md border-2 border-current">

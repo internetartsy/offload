@@ -4,8 +4,10 @@
   import Camera from "@lucide/svelte/icons/camera";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Loader from "@lucide/svelte/icons/loader-circle";
+  import Power from "@lucide/svelte/icons/power";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Switch } from "$lib/components/ui/switch/index.js";
   import { api } from "$lib/native.js";
   import { signal } from "$lib/format.js";
   import SignalBars from "./SignalBars.svelte";
@@ -15,6 +17,9 @@
   let { capabilities = null, onConnect, onScanned = () => {}, busy = false } = $props();
   const permission = $derived(capabilities?.bluetooth_permission);
   const blocked = $derived(permission === "denied" || permission === "restricted");
+
+  let autoPowerOff = $state(true);
+  let clientName = $state("Dhix");
 
   async function openSettings() {
     try {
@@ -138,6 +143,26 @@
       {/each}
     </div>
   {/if}
+
+  <div class="rounded-xl border bg-card p-4">
+    <div class="flex items-start gap-3">
+      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-background text-primary">
+        <Power class="size-[18px]" />
+      </span>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-[14px] font-semibold">Offload after power off</span>
+            <Badge variant="outline" class="text-[11px]">DJI Osmo Pocket & Action</Badge>
+          </div>
+          <Switch checked={autoPowerOff} onCheckedChange={(v) => (autoPowerOff = v)} aria-label="Auto-offload after power off" />
+        </div>
+        <p class="mt-1 text-[13px] text-muted-foreground">
+          Files will be automatically transferred to <strong class="text-foreground">{clientName}</strong> after power off. Uses a small amount of battery.
+        </p>
+      </div>
+    </div>
+  </div>
 
   <SaveFolder disabled={busy} />
 
