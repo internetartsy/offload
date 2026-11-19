@@ -52,6 +52,7 @@
       <span class="absolute right-1 top-1 size-1.5 rounded-full bg-rec"></span>
     </span>
     <span class="text-[14px] font-semibold tracking-tight" data-tauri-drag-region>Offload</span>
+    <span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-mono font-medium text-primary border border-primary/20">v2.0</span>
   </div>
   <div class="flex-1 self-stretch" data-tauri-drag-region></div>
   <Button variant="ghost" size="icon" class="size-8" aria-label={label} title={label} onclick={() => flipAppearance()}>

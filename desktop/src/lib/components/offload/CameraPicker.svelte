@@ -65,6 +65,10 @@
         <Camera class="size-7" />
       </span>
     </div>
+    <div class="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[12px] font-medium text-white backdrop-blur">
+      <span class="size-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+      <span>Offload v2.0 · Auto-Offload & Expanded Model Architecture</span>
+    </div>
     <h1 class="text-balance text-[34px] font-bold leading-tight tracking-tight text-white [text-shadow:0_2px_30px_rgb(120_20_10/0.2)] sm:text-[44px]">
       Bring your footage home
     </h1>
