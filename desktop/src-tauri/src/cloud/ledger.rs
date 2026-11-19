@@ -91,6 +91,25 @@ impl Ledger {
         self.with(|d| d.uploads.get(destination).and_then(|u| u.get(sha256)).cloned())
     }
 
+    /// Fast check if content hash is already verified in the cloud destination.
+    pub fn is_uploaded(&self, destination: &str, sha256: &str) -> bool {
+        self.uploaded(destination, sha256).is_some()
+    }
+
+    /// Return count of (already_uploaded, pending) for a slice of content hashes.
+    pub fn batch_status(&self, destination: &str, hashes: &[String]) -> (usize, usize) {
+        let mut uploaded = 0;
+        let mut pending = 0;
+        for h in hashes {
+            if self.is_uploaded(destination, h) {
+                uploaded += 1;
+            } else {
+                pending += 1;
+            }
+        }
+        (uploaded, pending)
+    }
+
     /// Record a verified upload (the cloud reported the same size back).
     pub fn record(&self, destination: &str, sha256: &str, remote: &str, size: u64) {
         let at = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -164,7 +183,11 @@ mod tests {
         std::fs::write(&clip, b"second, longer").unwrap(); // size changes
         assert_eq!(ledger.fingerprint(&clip, None).unwrap(), sha256_file(&clip).unwrap());
         ledger.record("nas", &given, "b.mp4", 5);
+        assert!(ledger.is_uploaded("nas", &given));
+        let (uploaded, pending) = ledger.batch_status("nas", &[given.clone(), "unknown".into()]);
+        assert_eq!((uploaded, pending), (1, 1));
         ledger.forget("nas");
         assert!(ledger.uploaded("nas", &given).is_none());
+        assert!(!ledger.is_uploaded("nas", &given));
     }
 }

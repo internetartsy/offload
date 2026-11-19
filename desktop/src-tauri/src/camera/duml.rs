@@ -237,6 +237,26 @@ pub fn hex(data: &[u8]) -> String {
     data.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Query battery percentage and power state from camera.
+pub fn get_battery_request(msg_id: u16) -> Frame {
+    Frame::new(address(0x02, 0x01), msg_id, make_type(0x0D, 0x02, REQUEST), vec![])
+}
+
+/// Decode battery percentage (0-100) from camera reply.
+pub fn parse_battery_percent(payload: &[u8]) -> Option<u8> {
+    if payload.is_empty() {
+        return None;
+    }
+    let pct = payload[0];
+    if pct <= 100 {
+        Some(pct)
+    } else if payload.len() > 1 && payload[1] <= 100 {
+        Some(payload[1])
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn unhex(s: &str) -> Vec<u8> {
     (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
@@ -309,5 +329,12 @@ mod tests {
         assert_eq!(unpack_status_string(b"\x00\x08s3cretpw").as_deref(), Some("s3cretpw"));
         assert_eq!(unpack_status_string(b"\x00\x09short"), None);
         assert_eq!(unpack_status_string(b"\x00"), None);
+    }
+
+    #[test]
+    fn battery_parsing() {
+        assert_eq!(parse_battery_percent(&[84, 0]), Some(84));
+        assert_eq!(parse_battery_percent(&[255, 18]), Some(18));
+        assert_eq!(parse_battery_percent(&[]), None);
     }
 }

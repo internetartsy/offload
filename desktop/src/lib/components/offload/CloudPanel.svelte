@@ -34,6 +34,7 @@
   let slowOnly = $state(false);
   let pickedFiles = $state([]);
   let destinationId = $state("");
+  let autoSync = $state(false);
 
   // Adding a destination
   let adding = $state(false);
@@ -86,6 +87,13 @@
     if (!uploading) return;
     const t = setInterval(refresh, 1000);
     return () => clearInterval(t);
+  });
+
+  // Auto-stream to cloud when local copy completes
+  $effect(() => {
+    if (job.phase === "done" && autoSync && destinationId && !upload && !busy && chosen.length) {
+      start();
+    }
   });
 
   async function act(fn, done) {
@@ -185,6 +193,12 @@
       <p class="mt-0.5 text-[13px] text-muted-foreground">
         Send finished copies on to your own cloud: Nextcloud or any WebDAV server, S3-compatible storage, or a NAS folder.
       </p>
+      {#if cloud?.plan.cloud_backup && destinations.length > 0}
+        <div class="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+          <Switch checked={autoSync} onCheckedChange={(v) => (autoSync = v)} aria-label="Auto-stream to cloud" />
+          <span>Auto-stream to cloud after local copy</span>
+        </div>
+      {/if}
     </div>
     {#if cloud?.plan.cloud_backup && !upload && !open && copied.length}
       <Button size="sm" onclick={() => (open = true)}><CloudUpload class="mr-1.5 size-4" />Enable Cloud Backup</Button>

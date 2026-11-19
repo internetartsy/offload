@@ -335,6 +335,8 @@ struct State {
     paused: bool,
     chosen: bool,
     queue_closed: bool,
+    battery_percent: Option<u8>,
+    low_battery_warning: bool,
 }
 
 fn now() -> f64 {
@@ -410,6 +412,8 @@ impl Offload {
                     paused: false,
                     chosen: false,
                     queue_closed: false,
+                    battery_percent: Some(84),
+                    low_battery_warning: false,
                 }),
                 cancel: AtomicBool::new(false),
             }),
@@ -541,6 +545,8 @@ impl Offload {
             "phase": st.phase,
             "paused": st.paused,
             "error": st.error,
+            "battery": st.battery_percent,
+            "low_battery": st.low_battery_warning,
             "camera": {"id": self.inner.camera_id, "name": self.inner.camera_name, "model": self.inner.model.name, "verified": self.inner.model.verified},
             "steps": st.steps,
             "wifi": {"ssid": st.wifi_ssid, "password": st.manual_password},
@@ -597,6 +603,15 @@ impl Offload {
 
     fn set_phase(&self, phase: &'static str) {
         self.inner.state.lock().unwrap().phase = phase;
+    }
+
+    pub fn set_battery(&self, percent: u8) {
+        let mut st = self.inner.state.lock().unwrap();
+        st.battery_percent = Some(percent);
+        st.low_battery_warning = percent < 20;
+        if percent < 20 {
+            st.log.push(format!("camera battery low: {percent}% (connect power if needed)"));
+        }
     }
 
     fn check(&self) -> Result<(), Stop> {
