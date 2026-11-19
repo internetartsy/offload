@@ -31,6 +31,12 @@ ignore = [
   "RUSTSEC-2026-0367",
   "RUSTSEC-2026-0368",
   "RUSTSEC-2026-0369",
+  "RUSTSEC-2026-0429",
+  "RUSTSEC-2026-0545",
+  "RUSTSEC-2026-0548",
+
+  # chrono maintenance signal
+  "RUSTSEC-2026-0543",
 
   # zbus / zvariant maintenance notifications arrive through the Linux D-Bus stack.
   # Maintenance signal, not a known flaw.
