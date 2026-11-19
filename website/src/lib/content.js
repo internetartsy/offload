@@ -303,14 +303,14 @@ export const cameras = {
       tag: "Coming soon",
       tone: "soon",
       how: "Built on GoPro's published Open GoPro interface; arriving in a coming update.",
-      models: ["HERO13 Black", "HERO12 Black", "HERO11 Black", "HERO10 Black", "HERO9 Black"],
+      models: ["HERO13 Black", "HERO12 Black", "HERO11 Black", "HERO10 Black", "HERO9 Black", "GoPro HERO", "GoPro MAX"],
     },
     {
       title: "Through your phone",
       tag: "Any camera",
       tone: "phone",
       how: "Save clips to your phone with the camera's own app, then send them to your computer with Offload's phone route.",
-      models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Hover Air X1", "Hover Air Versa", "Osmo 360", "Akaso", "SJCAM", "Sony"],
+      models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "Hover Air X1", "Hover Air Versa", "Osmo 360", "Akaso", "SJCAM", "Sony"],
     },
   ],
   note: "Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",
@@ -378,8 +378,8 @@ export const downloads = {
   cameraModels: [
     { label: "DJI Osmo Pocket", models: ["Osmo Pocket 4 Pro", "Osmo Pocket 4", "Osmo Pocket 3"] },
     { label: "DJI Osmo Action", models: ["Osmo Action 6", "Osmo Action 5 Pro", "Osmo Action 4", "Osmo Action 3", "Osmo Action 2", "Osmo Action", "Osmo Nano"] },
-    { label: "GoPro", models: ["GoPro HERO13 Black", "GoPro HERO12 Black", "GoPro HERO11 Black", "GoPro HERO10 Black", "GoPro HERO9 Black"] },
-    { label: "Phone Relay", models: ["Insta360 X5", "Insta360 X4", "Insta360 Ace Pro 2", "Osmo 360", "Hover Air"] },
+    { label: "GoPro", models: ["GoPro HERO13 Black", "GoPro HERO12 Black", "GoPro HERO11 Black", "GoPro HERO10 Black", "GoPro HERO9 Black", "GoPro HERO", "GoPro MAX"] },
+    { label: "Insta360 (Phone Relay)", models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "Osmo 360", "Hover Air"] },
   ],
   systems: [
     {
