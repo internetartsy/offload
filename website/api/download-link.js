@@ -40,9 +40,27 @@ export function modelDetails(model) {
       label: ` · ready for ${model}`,
     };
   }
-  if (m.includes("pocket 3")) {
+  if (m.includes("pocket 3") && !m.includes("feiyu")) {
     return {
       tip: "Power on your Pocket 3, tap Connect in Offload, and approve on the camera touchscreen.",
+      label: ` · ready for ${model}`,
+    };
+  }
+  if (m.includes("hoverair") || m.includes("versa") || m.includes("hover air")) {
+    return {
+      tip: `Power on your ${model}, keep it close to your computer with Wi-Fi enabled, and tap Connect in Offload.`,
+      label: ` · ready for ${model}`,
+    };
+  }
+  if (m.includes("feiyu") || m.includes("feiyutech")) {
+    return {
+      tip: `Power on your ${model} (camera head attached or detached), enable Wi-Fi in settings, then connect from Offload.`,
+      label: ` · ready for ${model}`,
+    };
+  }
+  if (m.includes("agfa") || m.includes("realishot")) {
+    return {
+      tip: `Power on your ${model}, activate Wi-Fi mode on the camera, then pair and import clips in Offload.`,
       label: ` · ready for ${model}`,
     };
   }

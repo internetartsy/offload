@@ -44,6 +44,45 @@ impl CameraModel {
         }
     }
 
+    fn feiyu(name: &str, model_id: u16) -> Self {
+        Self {
+            name: name.into(),
+            model_id: Some(model_id),
+            datalink_port: 8080,
+            tcp_poke: false,
+            verified: false,
+            single_sd: true,
+            pairing_token: "feiyu",
+            brand: "feiyu",
+        }
+    }
+
+    fn hoverair(name: &str, model_id: u16) -> Self {
+        Self {
+            name: name.into(),
+            model_id: Some(model_id),
+            datalink_port: 80,
+            tcp_poke: false,
+            verified: false,
+            single_sd: true,
+            pairing_token: "hoverair",
+            brand: "hoverair",
+        }
+    }
+
+    fn agfaphoto(name: &str, model_id: u16) -> Self {
+        Self {
+            name: name.into(),
+            model_id: Some(model_id),
+            datalink_port: 80,
+            tcp_poke: false,
+            verified: false,
+            single_sd: true,
+            pairing_token: "agfaphoto",
+            brand: "agfaphoto",
+        }
+    }
+
     /// The other datalink profile, for a body whose port is not known.
     pub fn alternate(&self) -> Self {
         let mut other = self.clone();
@@ -74,6 +113,12 @@ pub fn models() -> Vec<CameraModel> {
         pocket3,
         CameraModel::dji("Osmo Pocket 4", 0x0021, true),
         CameraModel::dji("Osmo Pocket 4 Pro", 0x0022, true),
+        CameraModel::feiyu("Feiyu Pocket 3", 0x0103),
+        CameraModel::feiyu("Feiyu Pocket 2S", 0x0102),
+        CameraModel::hoverair("HoverAir Versa", 0x0201),
+        CameraModel::hoverair("HoverAir X1", 0x0202),
+        CameraModel::agfaphoto("AgfaPhoto Realishot", 0x0301),
+        CameraModel::agfaphoto("AgfaPhoto Action Cam", 0x0302),
     ]
 }
 
@@ -108,7 +153,14 @@ fn product_type_to_model(product: u16) -> Option<u16> {
     })
 }
 
-const NAME_HINTS: [(&str, u16); 11] = [
+const NAME_HINTS: [(&str, u16); 18] = [
+    ("feiyupocket3", 0x0103),
+    ("feiyupocket", 0x0103),
+    ("feiyu", 0x0103),
+    ("hoverair", 0x0201),
+    ("versa", 0x0201),
+    ("realishot", 0x0301),
+    ("agfaphoto", 0x0301),
     ("pocket4p", 0x0022), ("pocket4", 0x0021), ("pocket3", 0x0020), ("nano", 0x0019),
     ("action6", 0x0018), ("action5", 0x0015), ("action4", 0x0014),
     ("action3", 0x0012), ("action2", 0x0010), ("osmo360", 0x0017),
@@ -196,7 +248,8 @@ pub fn classify_dji(address: &str, name: Option<&str>, rssi: Option<i16>, manufa
     let payload = manufacturer_data.iter().find(|(k, _)| DJI_COMPANY_IDS.contains(k)).map(|(_, v)| v.as_slice());
     let lower = name.unwrap_or("").to_lowercase();
     let looks_dji = payload.is_some() || ["osmo", "xtra"].iter().any(|h| lower.contains(h));
-    if !looks_dji {
+    let looks_other = ["hoverair", "versa", "feiyu", "agfa", "realishot"].iter().any(|h| lower.contains(h));
+    if !looks_dji && !looks_other {
         return None;
     }
     let model_id = payload.and_then(model_id_from_payload);
@@ -262,5 +315,17 @@ mod tests {
         let alt = m.alternate();
         assert_eq!((alt.datalink_port, alt.tcp_poke, alt.verified), (10004, false, false));
         assert_eq!(alt.alternate().datalink_port, 9004);
+    }
+
+    #[test]
+    fn hoverair_feiyu_and_agfaphoto_models() {
+        let hover = classify_dji("u1", Some("HoverAir Versa Drone"), Some(-55), &HashMap::new()).unwrap();
+        assert_eq!(hover.model.unwrap().name, "HoverAir Versa");
+
+        let feiyu = classify_dji("u2", Some("Feiyu Pocket 3 Gimbal"), Some(-50), &HashMap::new()).unwrap();
+        assert_eq!(feiyu.model.unwrap().name, "Feiyu Pocket 3");
+
+        let agfa = classify_dji("u3", Some("AgfaPhoto Realishot Cam"), Some(-65), &HashMap::new()).unwrap();
+        assert_eq!(agfa.model.unwrap().name, "AgfaPhoto Realishot");
     }
 }

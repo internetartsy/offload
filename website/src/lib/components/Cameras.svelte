@@ -6,7 +6,7 @@
 
   const all = cameras.groups.flatMap((g) => g.models);
 
-  const brands = ["DJI", "GoPro", "Insta360", "Hover Air", "Akaso", "SJCAM", "Sony"];
+  const brands = ["DJI", "GoPro", "Insta360", "HoverAir", "FeiyuTech", "AgfaPhoto", "Akaso", "SJCAM", "Sony"];
 
   let section;
 

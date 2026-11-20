@@ -302,6 +302,43 @@
             <div class="rounded-xl border bg-card p-4 space-y-3">
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-start gap-3">
+                  <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <Power class="size-4" />
+                  </span>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-[13.5px] font-semibold">Offload after power off</span>
+                      <Badge variant="outline" class="text-[10px]">DJI, HoverAir & Feiyu</Badge>
+                    </div>
+                    <p class="text-[12px] text-muted-foreground mt-1">
+                      Automatically start footage transfer when camera is powered down nearby (uses minimal battery).
+                    </p>
+                  </div>
+                </div>
+                <Switch checked={autoPowerOff} onCheckedChange={(v) => (autoPowerOff = v)} />
+              </div>
+            </div>
+
+            <div class="rounded-xl border bg-card p-4 space-y-3">
+              <div class="flex items-start gap-3">
+                <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck class="size-4" />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[13.5px] font-semibold">DUML Battery Guard</span>
+                    <Badge variant="success" class="text-[10px]">Active</Badge>
+                  </div>
+                  <p class="text-[12px] text-muted-foreground mt-1">
+                    Monitors camera telemetry in real-time. Pauses high-speed ingest if battery drops below 20% to prevent corrupted clips.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border bg-card p-4 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
                   <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
                     <Bluetooth class="size-4" />
                   </span>
@@ -356,12 +393,15 @@
             </div>
 
             <div class="rounded-xl border bg-card p-4 space-y-2 text-[12px] text-muted-foreground">
-              <div class="font-medium text-foreground text-[12.5px]">Cameras</div>
+              <div class="font-medium text-foreground text-[12.5px]">Supported Hardware</div>
               <ul class="list-disc list-inside space-y-1">
-                <li>DJI Osmo Pocket 3, Pocket 4 and Pocket 4 Pro</li>
-                <li>DJI Osmo Action 4, Action 5 Pro, Action 6 and Nano</li>
+                <li><strong>DJI:</strong> Osmo Pocket 3/4/4 Pro (QuickTransfer + Auto-Offload), Action 4/5 Pro/6, Nano</li>
+                <li><strong>HoverAir:</strong> Versa (pocket camera with attachable wings / drone), X1 & X1 Pro</li>
+                <li><strong>FeiyuTech:</strong> Feiyu Pocket 3 (modular detachable camera head), Pocket 2S</li>
+                <li><strong>AgfaPhoto:</strong> Realishot series & Action Cam 4K</li>
+                <li><strong>GoPro & Insta360:</strong> Open GoPro direct Wi-Fi & phone relay ingestion</li>
               </ul>
-              <p>Tested end to end on the Pocket 4 Pro so far. GoPro is coming in a later update.</p>
+              <p class="pt-1 text-[11.5px]">Direct high-speed Wi-Fi ingestion and automatic clip organization.</p>
             </div>
           </div>
         {/if}

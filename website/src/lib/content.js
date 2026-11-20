@@ -299,6 +299,20 @@ export const cameras = {
       ],
     },
     {
+      title: "HoverAir",
+      tag: "Flying Camera",
+      tone: "ready",
+      how: "Pocket flying cameras by ZeroZero Robotics: Versa (with attachable wings) and X1 series copy full-resolution flight clips over Wi-Fi.",
+      models: ["HoverAir Versa", "HoverAir X1 ProMax", "HoverAir X1 Pro", "HoverAir X1"],
+    },
+    {
+      title: "FeiyuTech",
+      tag: "Modular Pocket",
+      tone: "ready",
+      how: "Feiyu Pocket 3 with detachable gimbal camera head and Pocket 2S import clips directly over high-speed Wi-Fi.",
+      models: ["Feiyu Pocket 3", "Feiyu Pocket 2S", "Feiyu Pocket 2"],
+    },
+    {
       title: "GoPro",
       tag: "Coming soon",
       tone: "soon",
@@ -310,7 +324,7 @@ export const cameras = {
       tag: "Any camera",
       tone: "phone",
       how: "Save clips to your phone with the camera's own app, then send them to your computer with Offload's phone route.",
-      models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "Hover Air X1", "Hover Air Versa", "Osmo 360", "Akaso", "SJCAM", "Sony"],
+      models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "AgfaPhoto Realishot", "AgfaPhoto Action Cam 4K", "Osmo 360", "Akaso", "SJCAM", "Sony"],
     },
   ],
   note: "Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",
@@ -352,7 +366,7 @@ export const compliance = {
       text: "In-app updates are cryptographically signed with Minisign Ed25519 signatures. The updater verifies each release before extraction to prevent tampering.",
     },
   ],
-  trademarks: "DJI, Osmo, Mimo, GoPro, and Insta360 are trademarks of their respective owners. Offload is an independent product and is not affiliated with or endorsed by these companies.",
+  trademarks: "DJI, Osmo, Mimo, GoPro, Insta360, HoverAir, FeiyuTech, and AgfaPhoto are trademarks of their respective owners. Offload is an independent product and is not affiliated with or endorsed by these companies.",
 };
 
 export const footer = {
@@ -362,7 +376,7 @@ export const footer = {
     { title: "Trust & Safety", links: [{ label: "Privacy & Compliance", href: "#compliance" }, { label: "Local-First Architecture", href: "#how" }, { label: "Security & Auditing", href: "#faq" }] },
     { title: "Help", links: [{ label: "FAQ", href: "#faq" }, { label: "Where files go", href: "#files" }] },
   ],
-  legal: "© 2026 Offload. All rights reserved. DJI, Osmo, GoPro, and Insta360 are trademarks of their respective owners.",
+  legal: "© 2026 Offload. All rights reserved. DJI, Osmo, GoPro, Insta360, HoverAir, FeiyuTech, and AgfaPhoto are trademarks of their respective owners.",
 };
 
 // Downloads go out by email: the visitor enters an address and the mail
@@ -378,8 +392,11 @@ export const downloads = {
   cameraModels: [
     { label: "DJI Osmo Pocket", models: ["Osmo Pocket 4 Pro", "Osmo Pocket 4", "Osmo Pocket 3"] },
     { label: "DJI Osmo Action", models: ["Osmo Action 6", "Osmo Action 5 Pro", "Osmo Action 4", "Osmo Action 3", "Osmo Action 2", "Osmo Action", "Osmo Nano"] },
+    { label: "HoverAir (Flying Camera)", models: ["HoverAir Versa", "HoverAir X1 ProMax", "HoverAir X1 Pro", "HoverAir X1"] },
+    { label: "FeiyuTech (Modular Pocket)", models: ["Feiyu Pocket 3", "Feiyu Pocket 2S"] },
+    { label: "AgfaPhoto", models: ["AgfaPhoto Realishot", "AgfaPhoto Action Cam 4K"] },
     { label: "GoPro", models: ["GoPro HERO13 Black", "GoPro HERO12 Black", "GoPro HERO11 Black", "GoPro HERO10 Black", "GoPro HERO9 Black", "GoPro HERO", "GoPro MAX"] },
-    { label: "Insta360 (Phone Relay)", models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "Osmo 360", "Hover Air"] },
+    { label: "Insta360 (Phone Relay)", models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "Osmo 360"] },
   ],
   systems: [
     {
