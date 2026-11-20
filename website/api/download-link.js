@@ -55,8 +55,8 @@ export function modelDetails(model) {
   }
   if (m.includes("insta360") || m.includes("osmo 360")) {
     return {
-      tip: `Because ${model} uses proprietary Wi-Fi, save clips to your phone first, then Offload relays them straight to your computer at original quality.`,
-      label: ` · ${model} relay`,
+      tip: `Support for ${model} is coming soon. Until then, save clips with the camera's own app, then send them over.`,
+      label: ` · ${model} coming soon`,
     };
   }
   if (m.includes("gopro") || m.includes("hero")) {

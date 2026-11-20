@@ -112,10 +112,10 @@ test("customizes email subject and instructions when a camera model is provided"
   assert.equal(sent[1].subject, "Your Offload download for macOS · ready for Osmo Action 5 Pro");
   assert.ok(sent[1].html.includes("Power on your Osmo Action 5 Pro"));
 
-  // Insta360 X5 (Relay)
+  // Insta360 X5: not supported yet
   await worker.fetch(post({ ...ok, email: "insta@example.com", model: "Insta360 X5" }), env);
-  assert.equal(sent[2].subject, "Your Offload download for macOS · Insta360 X5 relay");
-  assert.ok(sent[2].html.includes("Because Insta360 X5 uses proprietary Wi-Fi"));
+  assert.equal(sent[2].subject, "Your Offload download for macOS · Insta360 X5 coming soon");
+  assert.ok(sent[2].html.includes("Support for Insta360 X5 is coming soon"));
 
   // GoPro
   await worker.fetch(post({ ...ok, email: "gopro@example.com", model: "GoPro HERO12 Black" }), env);
