@@ -107,6 +107,7 @@ fn start(state: Shared, id: String, name: Option<String>, model: Option<String>)
     let identity = install_identity(&st.data_dir);
     let mut env = real_environment(dest, st.places.sort_mode(), identity);
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
+    env.mirror = st.places.secondary_destination();
     let job = Offload::new(&id, &label, camera_model, env);
     job.start();
     let snap = job.snapshot();

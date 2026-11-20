@@ -400,3 +400,58 @@ fn a_resumed_copy_is_never_claimed_as_verified() {
     assert!(ledger.as_object().unwrap().values().all(|e| e["sha256"].is_null()), "no hash is recorded for a resumed copy");
     std::fs::remove_dir_all(&dest).unwrap();
 }
+
+#[test]
+fn second_folder_gets_its_own_copy_and_never_overwrites() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let (dest, ssd) = (temp("mirror-main"), temp("mirror-ssd"));
+    // Something already on the drive with a clip's name must survive.
+    std::fs::create_dir_all(ssd.join("4K 60fps Landscape")).unwrap();
+    let mut e = env(&cam, &dest, true, false);
+    e.mirror = Some(ssd.clone());
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    let main = files_named(&dest, "MP4");
+    assert_eq!(main.len(), 45);
+    for f in &main {
+        let copy = ssd.join(f.strip_prefix(&dest).unwrap());
+        assert_eq!(std::fs::read(&copy).unwrap(), std::fs::read(f).unwrap(), "{}", copy.display());
+    }
+    assert!(snap["files"].as_array().unwrap().iter().all(|f| f["mirrored"] == true));
+    assert!(files_named(&ssd, "part").is_empty());
+    let done = snap["steps"].as_array().unwrap().iter().find(|s| s["key"] == "copy").unwrap();
+    assert!(done["detail"].as_str().unwrap().contains("also on"), "{}", done["detail"]);
+
+    // A clash on the drive gets -1, the existing file is left alone.
+    let first = &main[0];
+    let on_drive = ssd.join(first.strip_prefix(&dest).unwrap());
+    std::fs::write(&on_drive, b"keep me").unwrap();
+    std::fs::remove_file(first).unwrap();
+    std::fs::remove_file(dest.join(LEDGER)).unwrap();
+    let mut e = env(&cam, &dest, true, false);
+    e.mirror = Some(ssd.clone());
+    run(e);
+    assert_eq!(std::fs::read(&on_drive).unwrap(), b"keep me");
+    let stem = on_drive.file_stem().unwrap().to_string_lossy().into_owned();
+    assert!(on_drive.with_file_name(format!("{stem}-1.MP4")).exists());
+    std::fs::remove_dir_all(&dest).unwrap();
+    std::fs::remove_dir_all(&ssd).unwrap();
+}
+
+#[test]
+fn unplugged_second_drive_is_reported_and_not_recreated() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("mirror-gone");
+    let gone = std::env::temp_dir().join(format!("offload-job-unplugged-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&gone);
+    let mut e = env(&cam, &dest, false, false);
+    e.mirror = Some(gone.clone());
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(snap["totals"]["copied"], 45, "the main copy is never held up");
+    assert!(!gone.exists(), "a missing drive must not be created on the internal disk");
+    assert!(snap["files"].as_array().unwrap().iter().all(|f| f["mirrored"] == false));
+    let done = snap["steps"].as_array().unwrap().iter().find(|s| s["key"] == "copy").unwrap();
+    assert!(done["detail"].as_str().unwrap().contains("45 not copied to"), "{}", done["detail"]);
+    std::fs::remove_dir_all(&dest).unwrap();
+}

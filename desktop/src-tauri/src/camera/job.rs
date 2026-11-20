@@ -112,6 +112,12 @@ pub struct Environment {
     /// Where each connection's technical log is also written (the latest one
     /// replaces the previous), so a failed live attempt can be read afterwards.
     pub log_file: Option<PathBuf>,
+    /// A second folder (a shuttle SSD, a NAS share) that gets its own copy of
+    /// every file as it lands, in the same subfolders. Copied from the saved
+    /// file, not from the camera, so it costs the camera nothing. Never
+    /// overwrites: a clash gets `-1`, `-2` … A failure here never fails the
+    /// main copy; it is counted and shown.
+    pub mirror: Option<PathBuf>,
 }
 
 pub fn disk_free(path: &Path) -> u64 {
@@ -254,6 +260,7 @@ pub fn real_environment(destination: PathBuf, sort_mode: SortMode, identity: Str
         verify_checksum: false,
         cleanup_after_copy: false,
         log_file: None,
+        mirror: None,
     }
 }
 
@@ -308,6 +315,9 @@ pub struct FileState {
     /// Set only when the received stream was hashed whole and matched the
     /// file on disk. Never set for a resumed copy.
     pub verified: bool,
+    /// `Some(true)` once the second copy is saved, `Some(false)` if it failed;
+    /// `None` when there is no second folder.
+    pub mirrored: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -319,6 +329,7 @@ pub struct FileView {
     pub local: Option<String>,
     pub error: Option<String>,
     pub verified: bool,
+    pub mirrored: Option<bool>,
 }
 
 struct State {
@@ -531,7 +542,7 @@ impl Offload {
         let files: Vec<FileView> = st
             .files
             .iter()
-            .map(|f| FileView { info: f.media.info(), status: f.status.as_str(), received: f.received, local: f.local.clone(), error: f.error.clone(), verified: f.verified })
+            .map(|f| FileView { info: f.media.info(), status: f.status.as_str(), received: f.received, local: f.local.clone(), error: f.error.clone(), verified: f.verified, mirrored: f.mirrored })
             .collect();
         let wanted: Vec<&FileView> = files.iter().filter(|f| matches!(f.status, "queued" | "copying" | "done" | "error")).collect();
         let count = |s: &str| files.iter().filter(|f| f.status == s).count();
@@ -773,7 +784,7 @@ impl Offload {
             let mut st = self.inner.state.lock().unwrap();
             st.files = media
                 .into_iter()
-                .map(|media| FileState { media, status: Status::Queued, received: 0, local: None, error: None, stop_requested: false, verified: false })
+                .map(|media| FileState { media, status: Status::Queued, received: 0, local: None, error: None, stop_requested: false, verified: false, mirrored: None })
                 .collect();
         }
         self.mark_existing();
@@ -953,6 +964,16 @@ impl Offload {
             (count(Status::Done), count(Status::Error), count(Status::Stopped))
         };
         let mut detail = format!("{copied} copied");
+        if let Some(mirror) = &self.inner.env.mirror {
+            let st = self.inner.state.lock().unwrap();
+            let missed = handled.iter().filter(|&&i| st.files[i].mirrored == Some(false)).count();
+            let name = mirror.file_name().map_or_else(|| mirror.display().to_string(), |n| n.to_string_lossy().into_owned());
+            if missed > 0 {
+                detail.push_str(&format!(" · {missed} not copied to {name}"));
+            } else if copied > 0 {
+                detail.push_str(&format!(" · also on {name}"));
+            }
+        }
         if stopped > 0 {
             detail.push_str(&format!(" · {stopped} stopped"));
         }
@@ -964,6 +985,44 @@ impl Offload {
             self.step("copy", "done", &format!("{detail} to {}", self.inner.env.destination.display()));
         }
         Ok(())
+    }
+
+    /// Save a second copy of a finished file in the mirror folder, at the same
+    /// place relative to the destination. Written to `.part` first and renamed,
+    /// so a pulled drive never leaves a file that looks whole.
+    fn mirror_one(&self, saved: &Path) -> bool {
+        let Some(root) = &self.inner.env.mirror else { return false };
+        // An unplugged drive leaves its mount point behind (or nothing); never
+        // create the root, or the "backup" would land on the internal disk.
+        if !root.is_dir() {
+            self.log(&format!("second copy skipped: {} isn't connected", root.display()));
+            return false;
+        }
+        let relative = saved.strip_prefix(&self.inner.env.destination).unwrap_or_else(|_| Path::new(saved.file_name().unwrap_or_default()));
+        let mut target = root.join(relative);
+        let result = (|| -> std::io::Result<PathBuf> {
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            if target.exists() {
+                target = unique(&target); // never overwrite what is already on the drive
+            }
+            let part = part_path(&target);
+            fs::copy(saved, &part)?;
+            fs::rename(&part, &target)?;
+            Ok(target.clone())
+        })();
+        match result {
+            Ok(path) => {
+                self.log(&format!("second copy saved to {}", path.display()));
+                true
+            }
+            Err(e) => {
+                let _ = fs::remove_file(part_path(&target));
+                self.log(&format!("second copy of {} failed: {e}", saved.display()));
+                false
+            }
+        }
     }
 
     /// Stop cleanly before a file that would fill the disk. Files already
@@ -1165,6 +1224,10 @@ impl Offload {
                         self.log(&format!("{} was resumed, so it could not be checked end to end", media.name()));
                     }
                     self.remember(&media, &final_path, received, whole_file_digest.as_deref());
+                    if self.inner.env.mirror.is_some() {
+                        let ok = self.mirror_one(&final_path);
+                        self.inner.state.lock().unwrap().files[index].mirrored = Some(ok);
+                    }
                     // Cleanup is opt-in, and when verification is on it only ever runs
                     // on a copy that was actually proved whole.
                     let safe_to_remove = if self.inner.env.verify_checksum { whole_file_digest.is_some() } else { true };

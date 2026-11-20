@@ -55,6 +55,13 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `tests/golden.rs` checks the captures in `src-tauri/fixtures/osmosis/`.
   To compare with Python field by field:
   `cargo run --example dump_manifest -- <capture.bin>`.
+- Second copy (Settings → Files): `Environment.mirror` / `secondary_destination`
+  in settings.json. After each file lands, `job::mirror_one` copies the saved
+  file (not the camera) to the same subfolder there via `.part` + rename,
+  never overwriting; an unplugged drive is skipped and never created; the
+  folder can't sit inside the save folder (or contain it). `camera/driver.rs`
+  is a not-yet-wired multi-brand interface: every call returns
+  `NotImplemented`.
 - `src-tauri/src/lib.rs` — Tauri commands, one per Python API route
   (`scan`, `start`, `offload_state`, `select`, `stop_file`, `resume_file`,
   `pause`, `resume`, `cancel`, `settings`, `set_destination`, `set_sorting`). `Info.plist` carries the macOS

@@ -143,7 +143,7 @@ ${message.trim() || "(No additional details provided)"}
           placeholder={category === "bug"
             ? "Describe what happened, camera model, and what you expected…"
             : category === "camera"
-              ? "Which camera model (e.g. HoverAir Versa, Feiyu Pocket 3, AgfaPhoto, Pocket 4 Pro)? What transfer mode?"
+              ? "Which camera model (e.g. Osmo Action 6, GoPro HERO13)? Has it worked with Offload?"
               : "Share your thoughts or feature recommendations…"}
           class="w-full resize-none rounded-xl border border-input bg-transparent px-3 py-2 text-[13px] shadow-sm placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         ></textarea>

@@ -122,24 +122,14 @@ test("customizes email subject and instructions when a camera model is provided"
   assert.equal(sent[3].subject, "Your Offload download for macOS · ready for GoPro HERO12 Black");
   assert.ok(sent[3].html.includes("Wireless Connections"));
 
-  // HoverAir Versa
-  await worker.fetch(post({ ...ok, email: "hover@example.com", model: "HoverAir Versa" }), env);
-  assert.equal(sent[4].subject, "Your Offload download for macOS · ready for HoverAir Versa");
-  assert.ok(sent[4].html.includes("keep it close to your computer with Wi-Fi enabled"));
-
-  // Feiyu Pocket 3
+  // Another brand's "Pocket 3" must not get the DJI pairing tip.
   await worker.fetch(post({ ...ok, email: "feiyu@example.com", model: "Feiyu Pocket 3" }), env);
-  assert.equal(sent[5].subject, "Your Offload download for macOS · ready for Feiyu Pocket 3");
-  assert.ok(sent[5].html.includes("camera head attached or detached"));
-
-  // AgfaPhoto Realishot
-  await worker.fetch(post({ ...ok, email: "agfa@example.com", model: "AgfaPhoto Realishot" }), env);
-  assert.equal(sent[6].subject, "Your Offload download for macOS · ready for AgfaPhoto Realishot");
-  assert.ok(sent[6].html.includes("activate Wi-Fi mode on the camera"));
+  assert.ok(!sent[4].html.includes("approve on the camera touchscreen"));
+  assert.ok(!sent[4].subject.includes("ready for"));
 
   // Header injection prevention: CRLF stripped
   await worker.fetch(post({ ...ok, email: "crlf@example.com", model: "Pocket 4\r\nBcc: evil@example.com\r\n" }), env);
-  assert.ok(!sent[7].subject.includes("\r"));
-  assert.ok(!sent[7].subject.includes("\n"));
-  assert.ok(!sent[7].subject.includes("Bcc:"));
+  assert.ok(!sent[5].subject.includes("\r"));
+  assert.ok(!sent[5].subject.includes("\n"));
+  assert.ok(!sent[5].subject.includes("Bcc:"));
 });

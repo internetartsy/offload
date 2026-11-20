@@ -5,6 +5,11 @@
 //! - Open GoPro REST API over HTTP (`OpenGoProDriver`)
 //! - Generic HTTP streaming for HoverAir Versa, Feiyu Pocket 3, and AgfaPhoto (`GenericHttpDriver`)
 //! - Local phone relay over TLS WebSockets (`PhoneRelayDriver`)
+//!
+//! **Not wired in yet.** The live copy still runs through `job::DjiSource`.
+//! Until a driver talks to a real camera, every call answers
+//! `DriverError::NotImplemented`, never made-up battery or storage numbers,
+//! so nothing built on this can show a reading the camera never gave.
 
 use std::fmt;
 use async_trait::async_trait;
@@ -39,6 +44,8 @@ pub enum DriverError {
     Protocol(String),
     Busy,
     Auth(String),
+    /// This driver does not talk to the camera yet.
+    NotImplemented(&'static str),
 }
 
 impl fmt::Display for DriverError {
@@ -48,6 +55,7 @@ impl fmt::Display for DriverError {
             DriverError::Protocol(s) => write!(f, "Protocol error: {s}"),
             DriverError::Busy => write!(f, "Camera is busy or recording"),
             DriverError::Auth(s) => write!(f, "Authentication or pairing failed: {s}"),
+            DriverError::NotImplemented(brand) => write!(f, "{brand} cameras aren't supported by this driver yet"),
         }
     }
 }
@@ -86,29 +94,16 @@ impl CameraDriver for DjiDriver {
         &self.model.name
     }
 
-    async fn probe(&self, host: &str) -> Result<CameraDeviceStatus, DriverError> {
-        if host.is_empty() {
-            return Err(DriverError::Network("Host is empty".into()));
-        }
-        Ok(CameraDeviceStatus {
-            brand: "DJI".into(),
-            model: self.model.name.clone(),
-            battery: Some(85),
-            storage_free_bytes: Some(120_000_000_000),
-            storage_total_bytes: Some(256_000_000_000),
-            is_recording: false,
-        })
+    async fn probe(&self, _host: &str) -> Result<CameraDeviceStatus, DriverError> {
+        Err(DriverError::NotImplemented("DJI"))
     }
 
-    async fn list_clips(&self, host: &str) -> Result<Vec<RemoteClip>, DriverError> {
-        if host.is_empty() {
-            return Err(DriverError::Network("Host is empty".into()));
-        }
-        Ok(Vec::new())
+    async fn list_clips(&self, _host: &str) -> Result<Vec<RemoteClip>, DriverError> {
+        Err(DriverError::NotImplemented("DJI"))
     }
 
     async fn stream_chunk(&self, _url: &str, _offset: u64, _length: u32) -> Result<Vec<u8>, DriverError> {
-        Ok(Vec::new())
+        Err(DriverError::NotImplemented("DJI"))
     }
 }
 
@@ -135,26 +130,16 @@ impl CameraDriver for OpenGoProDriver {
         &self.model.name
     }
 
-    async fn probe(&self, host: &str) -> Result<CameraDeviceStatus, DriverError> {
-        let _endpoint = if host.is_empty() { "10.5.5.9:8080" } else { host };
-        Ok(CameraDeviceStatus {
-            brand: "GoPro".into(),
-            model: self.model.name.clone(),
-            battery: Some(90),
-            storage_free_bytes: None,
-            storage_total_bytes: None,
-            is_recording: false,
-        })
+    async fn probe(&self, _host: &str) -> Result<CameraDeviceStatus, DriverError> {
+        Err(DriverError::NotImplemented("GoPro"))
     }
 
-    async fn list_clips(&self, host: &str) -> Result<Vec<RemoteClip>, DriverError> {
-        let _base = if host.is_empty() { "10.5.5.9:8080" } else { host };
-        // GoPro endpoint: GET /gopro/media/list
-        Ok(Vec::new())
+    async fn list_clips(&self, _host: &str) -> Result<Vec<RemoteClip>, DriverError> {
+        Err(DriverError::NotImplemented("GoPro"))
     }
 
     async fn stream_chunk(&self, _url: &str, _offset: u64, _length: u32) -> Result<Vec<u8>, DriverError> {
-        Ok(Vec::new())
+        Err(DriverError::NotImplemented("GoPro"))
     }
 }
 
@@ -181,27 +166,16 @@ impl CameraDriver for GenericHttpDriver {
         &self.model.name
     }
 
-    async fn probe(&self, host: &str) -> Result<CameraDeviceStatus, DriverError> {
-        let _h = if host.is_empty() { "192.168.1.1" } else { host };
-        Ok(CameraDeviceStatus {
-            brand: self.model.brand.to_uppercase(),
-            model: self.model.name.clone(),
-            battery: None,
-            storage_free_bytes: None,
-            storage_total_bytes: None,
-            is_recording: false,
-        })
+    async fn probe(&self, _host: &str) -> Result<CameraDeviceStatus, DriverError> {
+        Err(DriverError::NotImplemented("HoverAir, Feiyu and AgfaPhoto"))
     }
 
-    async fn list_clips(&self, host: &str) -> Result<Vec<RemoteClip>, DriverError> {
-        if host.is_empty() {
-            return Err(DriverError::Network("No camera IP reachable".into()));
-        }
-        Ok(Vec::new())
+    async fn list_clips(&self, _host: &str) -> Result<Vec<RemoteClip>, DriverError> {
+        Err(DriverError::NotImplemented("HoverAir, Feiyu and AgfaPhoto"))
     }
 
     async fn stream_chunk(&self, _url: &str, _offset: u64, _length: u32) -> Result<Vec<u8>, DriverError> {
-        Ok(Vec::new())
+        Err(DriverError::NotImplemented("HoverAir, Feiyu and AgfaPhoto"))
     }
 }
 
@@ -229,22 +203,15 @@ impl CameraDriver for PhoneRelayDriver {
     }
 
     async fn probe(&self, _host: &str) -> Result<CameraDeviceStatus, DriverError> {
-        Ok(CameraDeviceStatus {
-            brand: "PhoneRelay".into(),
-            model: self.model.name.clone(),
-            battery: None,
-            storage_free_bytes: None,
-            storage_total_bytes: None,
-            is_recording: false,
-        })
+        Err(DriverError::NotImplemented("Phone relay"))
     }
 
     async fn list_clips(&self, _host: &str) -> Result<Vec<RemoteClip>, DriverError> {
-        Ok(Vec::new())
+        Err(DriverError::NotImplemented("Phone relay"))
     }
 
     async fn stream_chunk(&self, _url: &str, _offset: u64, _length: u32) -> Result<Vec<u8>, DriverError> {
-        Ok(Vec::new())
+        Err(DriverError::NotImplemented("Phone relay"))
     }
 }
 
@@ -277,9 +244,8 @@ mod tests {
         let driver = driver_for(&m);
         assert_eq!(driver.brand(), "dji");
         assert_eq!(driver.model_name(), "Osmo Pocket 4 Pro");
-        let status = driver.probe("192.168.2.1").await.unwrap();
-        assert_eq!(status.brand, "DJI");
-        assert_eq!(status.battery, Some(85));
+        // Not wired to a camera yet: it must say so, not invent a reading.
+        assert!(matches!(driver.probe("192.168.2.1").await, Err(DriverError::NotImplemented(_))));
     }
 
     #[tokio::test]

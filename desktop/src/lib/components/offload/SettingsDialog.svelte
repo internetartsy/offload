@@ -1,14 +1,13 @@
 <script>
   import { fileManager } from "$lib/platform.js";
   import Folder from "@lucide/svelte/icons/folder";
+  import FolderTree from "@lucide/svelte/icons/folder-tree";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
-  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Bluetooth from "@lucide/svelte/icons/bluetooth";
-  import Cloud from "@lucide/svelte/icons/cloud";
+  import Camera from "@lucide/svelte/icons/camera";
   import Info from "@lucide/svelte/icons/info";
   import Check from "@lucide/svelte/icons/check";
-  import Power from "@lucide/svelte/icons/power";
-  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -22,52 +21,55 @@
   import { checkForUpdate } from "$lib/updates.js";
 
   /**
-   * Central settings dialog: storage destination, sorting rules,
-   * Bluetooth permission, and about / updates.
+   * Settings: where files go (and an optional second copy), how they're
+   * sorted, Bluetooth and the cameras Offload works with, version and updates.
+   * Everything here is read from and saved to the engine; nothing is for show.
    */
   let { onClose, version = "2.0.0", capabilities = null, onOpenFeedback = () => {} } = $props();
 
   let open = $state(true);
-  let activeTab = $state("storage");
+  let tab = $state("files");
   let places = $state(null);
   let freeBytes = $state(null);
   let busy = $state(false);
   let checkingUpdate = $state(false);
 
   const permission = $derived(capabilities?.bluetooth_permission || "unknown");
-  const PERMISSION_LABEL = { granted: "Allowed", denied: "Not allowed", restricted: "Restricted", not_determined: "Not asked yet", unavailable: "Unavailable", unknown: "Unknown" };
+  const PERMISSION = {
+    granted: { label: "Allowed", tone: "success" },
+    denied: { label: "Not allowed", tone: "destructive" },
+    restricted: { label: "Restricted", tone: "destructive" },
+    not_determined: { label: "Not asked yet", tone: "warning" },
+    unavailable: { label: "Unavailable", tone: "warning" },
+    unknown: { label: "Unknown", tone: "outline" },
+  };
+  const bt = $derived(PERMISSION[permission] || { label: permission, tone: "outline" });
 
-  async function loadSettings() {
-    try {
-      const p = await api.settings();
-      places = p;
-      if (p?.destination) {
-        try {
-          freeBytes = await freeSpace(p.destination);
-        } catch {
-          freeBytes = null;
-        }
-      }
-    } catch (e) {
-      toast.error(e.message);
-    }
-  }
+  // Mirrors `models.rs`: only bodies the engine pairs with. `tested` = a full
+  // copy has run on real hardware.
+  const CAMERAS = [
+    { family: "Osmo Pocket", models: [["Pocket 4 Pro", true], ["Pocket 4", false], ["Pocket 3", false]] },
+    { family: "Osmo Action", models: [["Action 6", false], ["Action 5 Pro", false], ["Action 4", false]] },
+    { family: "Osmo Nano", models: [["Nano", false]] },
+  ];
 
-  loadSettings();
+  const LAYOUTS = [
+    { id: "by_quality", title: "By quality", desc: "One folder per resolution, frame rate and orientation.", example: ["4K 60fps Landscape", "DJI_0001.MP4"] },
+    { id: "by_date", title: "By day", desc: "One folder per shoot day.", example: ["2026-11-20", "DJI_0001.MP4"] },
+    { id: "by_date_and_quality", title: "By day, then quality", desc: "Each shoot day, split by quality.", example: ["2026-11-20", "4K 60fps", "DJI_0001.MP4"] },
+    { id: "flat", title: "No folders", desc: "Every clip straight into the save folder.", example: ["DJI_0001.MP4"] },
+  ];
 
-  async function chooseOther() {
+  /** Run an engine call with the buttons disabled; any error becomes a toast. */
+  async function act(fn, done) {
     busy = true;
     try {
-      const next = await api.chooseDestination();
-      if (!next.cancelled && next.destination) {
+      const next = await fn();
+      if (next && !next.cancelled) {
         places = next;
-        try {
-          freeBytes = await freeSpace(next.destination);
-        } catch {
-          freeBytes = null;
-        }
-        toast.success(`Save folder updated`);
+        if (done) toast.success(done);
       }
+      return next;
     } catch (e) {
       toast.error(e.message);
     } finally {
@@ -75,68 +77,32 @@
     }
   }
 
-  async function setDestination(path) {
-    busy = true;
+  async function refreshFree() {
+    if (!places?.destination) return;
     try {
-      const next = await api.setDestination(path);
-      if (next?.destination) {
-        places = next;
-        try {
-          freeBytes = await freeSpace(next.destination);
-        } catch {
-          freeBytes = null;
-        }
-        toast.success(`Save folder updated`);
-      }
-    } catch (e) {
-      toast.error(e.message);
-    } finally {
-      busy = false;
+      freeBytes = await freeSpace(places.destination);
+    } catch {
+      freeBytes = null;
     }
   }
 
-  async function setSortMode(mode) {
-    try {
-      places = await api.setSortMode(mode);
-      toast.success("Folder layout updated");
-    } catch (e) {
-      toast.error(e.message);
-    }
+  async function load() {
+    await act(() => api.settings());
+    refreshFree();
   }
+  load();
 
-  async function revealDestination() {
+  const chooseFolder = () => act(() => api.chooseDestination(), "Save folder changed").then(refreshFree);
+  const useFolder = (path) => act(() => api.setDestination(path), "Save folder changed").then(refreshFree);
+  const chooseSecond = () => act(() => api.chooseSecondaryDestination(), "Clips will also be copied there");
+  const clearSecond = () => act(() => api.setSecondaryDestination(null), "Second copy turned off");
+  const setLayout = (mode) => act(() => api.setSortMode(mode), "Folder layout changed");
+
+  async function reveal() {
     try {
       await api.reveal();
     } catch (e) {
       toast.error(e.message);
-    }
-  }
-
-  async function chooseSecondary() {
-    busy = true;
-    try {
-      const next = await api.chooseSecondaryDestination();
-      if (!next.cancelled) {
-        places = next;
-        toast.success("Secondary backup drive enabled");
-      }
-    } catch (e) {
-      toast.error(e.message);
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function clearSecondary() {
-    busy = true;
-    try {
-      const next = await api.setSecondaryDestination(null);
-      places = next;
-      toast.info("Secondary backup drive disabled");
-    } catch (e) {
-      toast.error(e.message);
-    } finally {
-      busy = false;
     }
   }
 
@@ -152,343 +118,218 @@
     checkingUpdate = true;
     try {
       const update = await checkForUpdate();
-      if (update) {
-        toast.info(`Version ${update.version} is available!`);
-      } else {
-        toast.success(`Offload ${version} is up to date.`);
-      }
+      if (update) toast.info(`Version ${update.version} is available.`);
+      else toast.success(`Offload ${version} is up to date.`);
     } catch {
-      toast.error("Couldn't check for updates. Check internet connection.");
+      toast.error("Couldn't check for updates. Are you online?");
     } finally {
       checkingUpdate = false;
     }
   }
 
-  const LAYOUTS = [
-    {
-      id: "by_quality",
-      title: "By quality",
-      desc: "4K 60fps Landscape, 1080p 30fps Portrait, Photos\u2026",
-      example: "Offload / 4K 60fps Landscape / DJI_0001.MP4",
-    },
-    {
-      id: "by_date",
-      title: "By date",
-      desc: "2026-11-20 \u2014 one folder per shoot day",
-      example: "Offload / 2026-11-20 / DJI_0001.MP4",
-    },
-    {
-      id: "by_date_and_quality",
-      title: "By date, then quality",
-      desc: "Shoot day sub-categorized by recording quality",
-      example: "Offload / 2026-11-20 / 4K 60fps / DJI_0001.MP4",
-    },
-    {
-      id: "flat",
-      title: "No folders (Flat)",
-      desc: "Every clip copied straight into the destination folder",
-      example: "Offload / DJI_0001.MP4",
-    },
+  const TABS = [
+    { id: "files", label: "Files", icon: Folder },
+    { id: "layout", label: "Folders", icon: FolderTree },
+    { id: "camera", label: "Camera", icon: Camera },
+    { id: "about", label: "About", icon: Info },
   ];
 </script>
 
+{#snippet heading(title, hint)}
+  <div class="mb-2">
+    <h3 class="text-[13px] font-semibold">{title}</h3>
+    {#if hint}<p class="mt-0.5 text-[12px] text-muted-foreground">{hint}</p>{/if}
+  </div>
+{/snippet}
+
+{#snippet folderRow(icon, path, display, sub, tone = "primary")}
+  {@const Icon = icon}
+  <div class="flex items-center gap-3">
+    <span
+      class={[
+        "grid size-9 shrink-0 place-items-center rounded-lg",
+        tone === "primary" && "bg-primary/10 text-primary",
+        tone === "ok" && "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+        tone === "warn" && "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+      ]}
+    >
+      <Icon class="size-4" />
+    </span>
+    <div class="min-w-0 flex-1">
+      <div class="truncate font-mono text-[12.5px]" title={path}>{display}</div>
+      {#if sub}<div class="mt-0.5 text-[11.5px] text-muted-foreground">{sub}</div>{/if}
+    </div>
+  </div>
+{/snippet}
+
 <Dialog.Root bind:open onOpenChange={(o) => !o && onClose()}>
-  <Dialog.Content class="sm:max-w-[560px] p-0 overflow-hidden rounded-2xl gap-0 max-h-[85vh] flex flex-col bg-background border shadow-2xl">
-    <Dialog.Header class="px-6 pt-5 pb-3 border-b bg-muted/30">
-      <div class="flex items-center gap-2">
-        <span class="size-2 rounded-full bg-primary"></span>
-        <Dialog.Title class="text-[17px] font-semibold tracking-tight">Settings</Dialog.Title>
-        <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-mono font-medium text-primary border border-primary/20">v{version}</span>
-      </div>
-      <Dialog.Description class="text-[12.5px] text-muted-foreground">
-        Save folder, folder layout, Bluetooth and updates.
-      </Dialog.Description>
+  <Dialog.Content class="flex h-[min(85vh,600px)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[540px]">
+    <Dialog.Header class="px-6 pb-3 pt-5">
+      <Dialog.Title class="text-[17px] font-semibold tracking-tight">Settings</Dialog.Title>
+      <Dialog.Description class="text-[12.5px] text-muted-foreground">Changes save as you make them.</Dialog.Description>
     </Dialog.Header>
 
-    <Tabs.Root bind:value={activeTab} class="flex-1 flex flex-col min-h-0">
-      <div class="px-6 pt-3 pb-2 border-b bg-muted/15">
-        <Tabs.List class="grid grid-cols-4 w-full h-9">
-          <Tabs.Trigger value="storage" class="text-[12px] gap-1.5">
-            <Folder class="size-3.5" /> Storage
-          </Tabs.Trigger>
-          <Tabs.Trigger value="organization" class="text-[12px] gap-1.5">
-            <SlidersHorizontal class="size-3.5" /> Layout
-          </Tabs.Trigger>
-          <Tabs.Trigger value="camera" class="text-[12px] gap-1.5">
-            <Power class="size-3.5" /> Camera
-          </Tabs.Trigger>
-          <Tabs.Trigger value="about" class="text-[12px] gap-1.5">
-            <Info class="size-3.5" /> About
-          </Tabs.Trigger>
+    <Tabs.Root bind:value={tab} class="flex min-h-0 flex-1 flex-col gap-0">
+      <div class="px-6 pb-3">
+        <Tabs.List class="grid h-9 w-full grid-cols-4">
+          {#each TABS as t (t.id)}
+            {@const Icon = t.icon}
+            <Tabs.Trigger value={t.id} class="gap-1.5 text-[12px]"><Icon class="size-3.5" />{t.label}</Tabs.Trigger>
+          {/each}
         </Tabs.List>
       </div>
 
-      <div class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-        {#if activeTab === "storage"}
-          <div class="space-y-4">
-            <div>
-              <div class="text-[13px] font-medium mb-1.5 flex items-center justify-between">
-                <span>Save Destination</span>
-                {#if freeBytes != null}
-                  <span class="text-[11.5px] font-normal text-muted-foreground">
-                    Free on disk: <strong class="text-foreground font-mono">{bytes(freeBytes)}</strong>
-                  </span>
-                {/if}
-              </div>
-              <div class="rounded-xl border bg-card p-3.5 space-y-3">
-                <div class="flex items-center gap-3">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                    <Folder class="size-4" />
-                  </span>
-                  <div class="min-w-0 flex-1">
-                    <div class="text-[13px] font-mono truncate" title={places?.destination || ""}>
-                      {places?.display || places?.destination || "~/Movies/Offload"}
-                    </div>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-2 pt-1 border-t">
-                  <Button size="sm" variant="default" onclick={chooseOther} disabled={busy}>
-                    Choose another folder…
-                  </Button>
-                  <Button size="sm" variant="outline" onclick={revealDestination}>
-                    Show in {fileManager}
-                  </Button>
-                  {#if places && places.destination !== places.default}
-                    <Button size="sm" variant="ghost" onclick={() => setDestination(places.default)} disabled={busy}>
-                      Reset to default
-                    </Button>
-                  {/if}
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div class="text-[13px] font-medium mb-1.5 flex items-center justify-between">
-                <span>Secondary Backup Target (Shuttle SSD / Mirror)</span>
-                {#if places?.secondary_destination}
-                  <Badge variant="success" class="text-[10px]">Dual Ingest Active</Badge>
-                {:else}
-                  <Badge variant="outline" class="text-[10px]">Optional</Badge>
-                {/if}
-              </div>
-              <div class="rounded-xl border bg-card p-3.5 space-y-3">
-                {#if places?.secondary_destination}
-                  <div class="flex items-center gap-3">
-                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                      <HardDrive class="size-4" />
-                    </span>
-                    <div class="min-w-0 flex-1">
-                      <div class="text-[13px] font-mono truncate" title={places.secondary_destination}>
-                        {places.secondary_display || places.secondary_destination}
-                      </div>
-                      <div class="text-[11.5px] text-muted-foreground mt-0.5">Clips mirror here simultaneously in a single read pass</div>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2 pt-1 border-t">
-                    <Button size="sm" variant="outline" onclick={chooseSecondary} disabled={busy}>
-                      Change Backup Drive…
-                    </Button>
-                    <Button size="sm" variant="ghost" onclick={clearSecondary} disabled={busy} class="text-rec hover:text-rec">
-                      Remove
-                    </Button>
-                  </div>
-                {:else}
-                  <div class="flex items-start gap-3">
-                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-                      <HardDrive class="size-4" />
-                    </span>
-                    <div class="min-w-0 flex-1">
-                      <div class="text-[13px] font-medium">Dual-Target Ingestion</div>
-                      <p class="text-[12px] text-muted-foreground mt-0.5">
-                        Mirror footage to a second portable SSD or RAID during transfer with zero camera battery loss.
-                      </p>
-                    </div>
-                  </div>
-                  <div class="pt-1 border-t">
-                    <Button size="sm" variant="secondary" onclick={chooseSecondary} disabled={busy}>
-                      Select Backup / Shuttle SSD…
-                    </Button>
-                  </div>
+      <div class="min-h-0 flex-1 overflow-y-auto border-t px-6 py-5">
+        <Tabs.Content value="files" class="space-y-6">
+          <section>
+            {@render heading("Save folder", "Where clips land when they come off the camera.")}
+            <div class="space-y-3 rounded-xl border bg-card p-3.5">
+              {@render folderRow(
+                Folder,
+                places?.destination || "",
+                places?.display || places?.destination || "…",
+                freeBytes != null ? `${bytes(freeBytes)} free` : null,
+              )}
+              <div class="flex flex-wrap items-center gap-2 border-t pt-3">
+                <Button size="sm" onclick={chooseFolder} disabled={busy}>Choose folder…</Button>
+                <Button size="sm" variant="outline" onclick={reveal}>Show in {fileManager}</Button>
+                {#if places && places.destination !== places.default}
+                  <Button size="sm" variant="ghost" onclick={() => useFolder(places.default)} disabled={busy}>Use default</Button>
                 {/if}
               </div>
             </div>
 
             {#if places?.recent?.length > 1}
-              <div>
-                <div class="text-[12px] font-medium uppercase tracking-wide text-muted-foreground mb-2">Recent Save Folders</div>
-                <div class="divide-y rounded-xl border bg-card overflow-hidden">
-                  {#each places.recent as r (r.path)}
-                    <button
-                      class="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-[13px] hover:bg-muted/50 transition-colors"
-                      onclick={() => setDestination(r.path)}
-                      disabled={busy}
-                    >
-                      <span class="flex items-center gap-2.5 min-w-0">
-                        <span class="size-4 shrink-0 flex items-center justify-center">
-                          {#if r.path === places.destination}
-                            <Check class="size-4 text-primary" />
-                          {/if}
-                        </span>
-                        <span class="font-mono text-[12.5px] truncate" title={r.path}>{r.display}</span>
-                      </span>
-                      {#if r.path === places.default}
-                        <Badge variant="outline" class="text-[10px] shrink-0">Default</Badge>
-                      {/if}
-                    </button>
-                  {/each}
-                </div>
+              <div class="mt-3 divide-y overflow-hidden rounded-xl border bg-card">
+                {#each places.recent as r (r.path)}
+                  {@const current = r.path === places.destination}
+                  <button
+                    class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left transition-colors hover:bg-muted/50 disabled:opacity-60"
+                    onclick={() => useFolder(r.path)}
+                    disabled={busy || current}
+                    aria-current={current}
+                  >
+                    <span class="grid size-4 shrink-0 place-items-center">{#if current}<Check class="size-4 text-primary" />{/if}</span>
+                    <span class="min-w-0 flex-1 truncate font-mono text-[12px]" title={r.path}>{r.display}</span>
+                    {#if r.path === places.default}<Badge variant="outline" class="text-[10px]">Default</Badge>{/if}
+                  </button>
+                {/each}
               </div>
             {/if}
-          </div>
+          </section>
 
-        {:else if activeTab === "organization"}
-          <div class="space-y-4">
-            <div>
-              <div class="text-[13px] font-medium mb-1">Folder Structure</div>
-              <p class="text-[12px] text-muted-foreground mb-3">
-                Choose how files are organized on disk when imported from your camera.
-              </p>
-              <RadioGroup.Root value={places?.sort_mode || "by_quality"} onValueChange={(m) => setSortMode(m)} class="gap-2.5">
-                {#each LAYOUTS as item (item.id)}
-                  <label
-                    class={[
-                      "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
-                      places?.sort_mode === item.id ? "border-primary bg-primary/5" : "hover:bg-muted/40",
-                    ]}
-                  >
-                    <RadioGroup.Item value={item.id} id={item.id} class="mt-0.5" />
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-2">
-                        <span class="text-[13.5px] font-medium">{item.title}</span>
-                        {#if item.id === "by_quality"}
-                          <Badge variant="outline" class="text-[10px]">Default</Badge>
-                        {/if}
-                      </div>
-                      <p class="text-[12px] text-muted-foreground mt-0.5">{item.desc}</p>
-                      <p class="font-mono text-[11px] text-muted-foreground/80 mt-1.5 bg-muted/50 px-2 py-0.5 rounded w-fit">
-                        {item.example}
-                      </p>
-                    </div>
-                  </label>
-                {/each}
-              </RadioGroup.Root>
-            </div>
-          </div>
-
-        {:else if activeTab === "camera"}
-          <div class="space-y-4">
-            <div class="rounded-xl border bg-card p-4 space-y-3">
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-start gap-3">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <Power class="size-4" />
-                  </span>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="text-[13.5px] font-semibold">Offload after power off</span>
-                      <Badge variant="outline" class="text-[10px]">DJI, HoverAir & Feiyu</Badge>
-                    </div>
-                    <p class="text-[12px] text-muted-foreground mt-1">
-                      Automatically start footage transfer when camera is powered down nearby (uses minimal battery).
-                    </p>
-                  </div>
+          <section>
+            {@render heading("Second copy", "Also copy each clip to another drive, such as a shuttle SSD or a NAS. It's copied from this computer, not the camera, so it costs no camera battery.")}
+            <div class="space-y-3 rounded-xl border bg-card p-3.5">
+              {#if places?.secondary_destination}
+                {@render folderRow(
+                  HardDrive,
+                  places.secondary_destination,
+                  places.secondary_display || places.secondary_destination,
+                  places.secondary_connected ? "Each clip is copied here too, in the same folders." : "Not connected. Plug it in before you copy, or clips go to the save folder only.",
+                  places.secondary_connected ? "ok" : "warn",
+                )}
+                <div class="flex flex-wrap items-center gap-2 border-t pt-3">
+                  <Button size="sm" variant="outline" onclick={chooseSecond} disabled={busy}>Change drive…</Button>
+                  <Button size="sm" variant="ghost" onclick={clearSecond} disabled={busy}>Turn off</Button>
                 </div>
-                <Switch checked={autoPowerOff} onCheckedChange={(v) => (autoPowerOff = v)} />
-              </div>
+              {:else}
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-[12.5px] text-muted-foreground">Off</span>
+                  <Button size="sm" variant="outline" onclick={chooseSecond} disabled={busy}><HardDrive />Choose drive…</Button>
+                </div>
+              {/if}
             </div>
+          </section>
+        </Tabs.Content>
 
-            <div class="rounded-xl border bg-card p-4 space-y-3">
-              <div class="flex items-start gap-3">
-                <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <ShieldCheck class="size-4" />
-                </span>
+        <Tabs.Content value="layout">
+          {@render heading("Folder layout", "How clips are sorted inside the save folder. Applies to the next copy.")}
+          <RadioGroup.Root value={places?.sort_mode || "by_quality"} onValueChange={setLayout} class="gap-2">
+            {#each LAYOUTS as item (item.id)}
+              {@const chosen = (places?.sort_mode || "by_quality") === item.id}
+              <label
+                class={[
+                  "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors",
+                  chosen ? "border-primary bg-primary/5" : "hover:bg-muted/40",
+                ]}
+              >
+                <RadioGroup.Item value={item.id} class="mt-0.5" disabled={busy} />
                 <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-2">
-                    <span class="text-[13.5px] font-semibold">DUML Battery Guard</span>
-                    <Badge variant="success" class="text-[10px]">Active</Badge>
-                  </div>
-                  <p class="text-[12px] text-muted-foreground mt-1">
-                    Monitors camera telemetry in real-time. Pauses high-speed ingest if battery drops below 20% to prevent corrupted clips.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div class="rounded-xl border bg-card p-4 space-y-3">
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-start gap-3">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                    <Bluetooth class="size-4" />
-                  </span>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="text-[13.5px] font-semibold">Bluetooth Status</span>
-                      <Badge variant={permission === "granted" ? "success" : "warning"} class="text-[10px]">
-                        {PERMISSION_LABEL[permission] || permission}
-                      </Badge>
-                    </div>
-                    <p class="text-[12px] text-muted-foreground mt-1">
-                      Required for camera beacon discovery and automatic Wi-Fi handshake.
-                    </p>
+                  <div class="text-[13px] font-medium">{item.title}</div>
+                  <p class="mt-0.5 text-[12px] text-muted-foreground">{item.desc}</p>
+                  <div class="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
+                    <span>{places?.display?.split("/").pop() || "Offload"}</span>
+                    {#each item.example as part, i (i)}
+                      <span class="text-muted-foreground/50">/</span>
+                      <span class={i === item.example.length - 1 ? "" : "rounded bg-muted px-1.5 py-0.5 text-foreground"}>{part}</span>
+                    {/each}
                   </div>
                 </div>
-                {#if permission !== "granted"}
-                  <Button size="sm" variant="outline" onclick={openBluetoothSettings}>
-                    Open Settings
-                  </Button>
-                {/if}
+              </label>
+            {/each}
+          </RadioGroup.Root>
+        </Tabs.Content>
+
+        <Tabs.Content value="camera" class="space-y-6">
+          <section>
+            {@render heading("Bluetooth", "Offload finds and pairs with your camera over Bluetooth, then copies over the camera's Wi-Fi.")}
+            <div class="flex items-center justify-between gap-3 rounded-xl border bg-card p-3.5">
+              <div class="flex items-center gap-3">
+                <span class="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary"><Bluetooth class="size-4" /></span>
+                <Badge variant={bt.tone}>{bt.label}</Badge>
               </div>
+              {#if permission !== "granted"}
+                <Button size="sm" variant="outline" onclick={openBluetoothSettings} disabled={!inTauri}>Open Bluetooth settings</Button>
+              {/if}
+            </div>
+          </section>
+
+          <section>
+            {@render heading("Cameras", "DJI Osmo cameras. Untested models use the same protocol; tell us how yours goes.")}
+            <div class="divide-y overflow-hidden rounded-xl border bg-card">
+              {#each CAMERAS as group (group.family)}
+                <div class="flex items-start gap-3 px-3.5 py-3">
+                  <span class="w-24 shrink-0 text-[12px] font-medium">{group.family}</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each group.models as [name, tested] (name)}
+                      <span class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11.5px]">
+                        {name}
+                        {#if tested}<Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-label="tested" />{/if}
+                      </span>
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+            </div>
+            <p class="mt-2 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <Check class="size-3 text-emerald-600 dark:text-emerald-400" /> Tested end to end. GoPro is planned; other brands aren't supported yet.
+            </p>
+          </section>
+        </Tabs.Content>
+
+        <Tabs.Content value="about" class="space-y-4">
+          <div class="flex items-center gap-3.5 rounded-xl border bg-card p-4">
+            <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-foreground"><span class="size-3 rounded-full bg-rec"></span></span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[15px] font-semibold">Offload <span class="font-mono text-[12px] font-normal text-muted-foreground">{version}</span></div>
+              <p class="text-[12px] text-muted-foreground">Copies footage from your camera to this computer. Copy only: clips on the camera are never changed.</p>
             </div>
           </div>
-
-        {:else if activeTab === "about"}
-          <div class="space-y-4">
-            <div class="rounded-xl border bg-card p-5 text-center space-y-3">
-              <div class="inline-flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-                <span class="relative size-3 rounded-full bg-rec"></span>
-              </div>
-              <div>
-                <h3 class="text-[16px] font-bold">Offload</h3>
-                <p class="text-[12px] text-muted-foreground">High-Speed Camera Footage Ingestion Engine</p>
-              </div>
-              <div class="inline-flex items-center gap-1.5 rounded-full border bg-muted/60 px-3 py-0.5 text-[11px] font-mono text-muted-foreground">
-                <span>Version {version}</span>
-                <span>•</span>
-                <span>Production</span>
-              </div>
-              <div class="pt-2 flex items-center justify-center gap-2">
-                <Button size="sm" variant="secondary" onclick={checkUpdates} disabled={checkingUpdate || !inTauri}>
-                  {#if checkingUpdate}
-                    <RefreshCw class="size-3.5 animate-spin mr-1.5" /> Checking…
-                  {:else}
-                    <RefreshCw class="size-3.5 mr-1.5" /> Check for updates
-                  {/if}
-                </Button>
-                <Button size="sm" variant="outline" onclick={onOpenFeedback} class="gap-1.5">
-                  <MessageSquare class="size-3.5" /> Feedback
-                </Button>
-              </div>
-            </div>
-
-            <div class="rounded-xl border bg-card p-4 space-y-2 text-[12px] text-muted-foreground">
-              <div class="font-medium text-foreground text-[12.5px]">Supported Hardware</div>
-              <ul class="list-disc list-inside space-y-1">
-                <li><strong>DJI:</strong> Osmo Pocket 3/4/4 Pro (QuickTransfer + Auto-Offload), Action 4/5 Pro/6, Nano</li>
-                <li><strong>HoverAir:</strong> Versa (pocket camera with attachable wings / drone), X1 & X1 Pro</li>
-                <li><strong>FeiyuTech:</strong> Feiyu Pocket 3 (modular detachable camera head), Pocket 2S</li>
-                <li><strong>AgfaPhoto:</strong> Realishot series & Action Cam 4K</li>
-                <li><strong>GoPro & Insta360:</strong> Open GoPro direct Wi-Fi & phone relay ingestion</li>
-              </ul>
-              <p class="pt-1 text-[11.5px]">Direct high-speed Wi-Fi ingestion and automatic clip organization.</p>
-            </div>
+          <div class="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onclick={checkUpdates} disabled={checkingUpdate || !inTauri}>
+              <RefreshCw class={checkingUpdate ? "animate-spin" : ""} />{checkingUpdate ? "Checking…" : "Check for updates"}
+            </Button>
+            <Button size="sm" variant="outline" onclick={onOpenFeedback}><MessageSquare />Send feedback</Button>
           </div>
-        {/if}
+          {#if !inTauri}
+            <p class="flex items-center gap-1.5 text-[11.5px] text-muted-foreground"><TriangleAlert class="size-3.5" />Updates and Bluetooth only work inside the app.</p>
+          {/if}
+        </Tabs.Content>
       </div>
 
-      <div class="px-6 py-3 border-t bg-muted/30 flex items-center justify-between">
-        <span class="text-[11px] text-muted-foreground font-mono">Preferences saved automatically</span>
-        <Button size="sm" variant="default" onclick={onClose}>Done</Button>
+      <div class="flex justify-end border-t bg-muted/30 px-6 py-3">
+        <Button size="sm" onclick={onClose}>Done</Button>
       </div>
     </Tabs.Root>
   </Dialog.Content>

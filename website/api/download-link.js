@@ -40,31 +40,14 @@ export function modelDetails(model) {
       label: ` · ready for ${model}`,
     };
   }
-  if (m.includes("pocket 3") && !m.includes("feiyu")) {
+  if (m.includes("pocket 3") && !m.includes("feiyu")) { // Feiyu Pocket 3 is a different camera
     return {
       tip: "Power on your Pocket 3, tap Connect in Offload, and approve on the camera touchscreen.",
       label: ` · ready for ${model}`,
     };
   }
-  if (m.includes("hoverair") || m.includes("versa") || m.includes("hover air")) {
-    return {
-      tip: `Power on your ${model}, keep it close to your computer with Wi-Fi enabled, and tap Connect in Offload.`,
-      label: ` · ready for ${model}`,
-    };
-  }
-  if (m.includes("feiyu") || m.includes("feiyutech")) {
-    return {
-      tip: `Power on your ${model} (camera head attached or detached), enable Wi-Fi in settings, then connect from Offload.`,
-      label: ` · ready for ${model}`,
-    };
-  }
-  if (m.includes("agfa") || m.includes("realishot")) {
-    return {
-      tip: `Power on your ${model}, activate Wi-Fi mode on the camera, then pair and import clips in Offload.`,
-      label: ` · ready for ${model}`,
-    };
-  }
-  if (m.includes("action") || m.includes("nano")) {
+  // DJI only: "AgfaPhoto Action Cam" must not get the Bluetooth pairing tip.
+  if (m.includes("osmo action") || m.includes("osmo nano") || /^(action|nano)\b/.test(m)) {
     return {
       tip: `Power on your ${model} and keep it close. Offload pairs over Bluetooth and copies over the camera's own Wi-Fi.`,
       label: ` · ready for ${model}`,
@@ -83,7 +66,7 @@ export function modelDetails(model) {
     };
   }
   return {
-    tip: `Power on your ${model}, allow Bluetooth when asked, then Find my camera → Connect.`,
+    tip: `Offload connects straight to DJI Osmo cameras. For a ${model}, save clips with the camera's own app first, then send them over.`,
     label: ` · ${model}`,
   };
 }
