@@ -26,6 +26,7 @@ settings.json
 # Desktop app (Tauri): npm dependencies; Rust output is src-tauri/target/
 desktop/node_modules/
 desktop/src-tauri/target/
+desktop/src-tauri/gen/
 
 # V2 Phone: generated and machine-specific
 phone/android/build/

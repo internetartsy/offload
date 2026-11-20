@@ -8,6 +8,8 @@
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
   import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
+  import SettingsDialog from "$lib/components/offload/SettingsDialog.svelte";
+  import FeedbackDialog from "$lib/components/offload/FeedbackDialog.svelte";
   import UpdateBanner from "$lib/components/offload/UpdateBanner.svelte";
   import { checkForUpdate } from "$lib/updates.js";
 
@@ -20,6 +22,16 @@
   let leaving = $state(false);
   let cancelling = $state(false);
   let asking = $state(null); // the camera whose save folder is being chosen
+  let showSettings = $state(false);
+  let showFeedback = $state(false);
+
+  // Keyboard shortcut: Cmd+, (macOS) or Ctrl+, (Windows/Linux)
+  function handleKeydown(e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+      e.preventDefault();
+      showSettings = !showSettings;
+    }
+  }
 
   appVersion().then((v) => (version = v)).catch(() => {});
 
@@ -104,13 +116,14 @@
   }
 </script>
 
+<svelte:window onkeydown={handleKeydown} />
 <ModeWatcher />
 <Toaster position="bottom-center" offset={48} />
 
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
 <div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
   <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
-  <AppHeader {busy} />
+  <AppHeader {busy} onSettings={() => (showSettings = true)} />
 
   <main class="pane relative min-h-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
@@ -133,8 +146,20 @@
     <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => (asking = null)} />
   {/if}
 
+  {#if showSettings}
+    <SettingsDialog {capabilities} {version} onClose={() => (showSettings = false)} onOpenFeedback={() => { showSettings = false; showFeedback = true; }} />
+  {/if}
+
+  {#if showFeedback}
+    <FeedbackDialog {capabilities} {version} onClose={() => (showFeedback = false)} />
+  {/if}
+
   <footer class="relative flex items-center gap-2 border-t bg-background/85 px-4 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>copy only. your camera's clips stay untouched ✌️</span>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showFeedback = true)}>
+      Feedback
+    </button>
+    <span>•</span>
     <button title={version ? `Offload ${version}` : undefined} class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
       {checking ? "Checking…" : "Check for updates"}
     </button>

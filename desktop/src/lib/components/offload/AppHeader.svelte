@@ -3,6 +3,7 @@
   import { mode } from "mode-watcher";
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
+  import Settings from "@lucide/svelte/icons/settings";
   import { flipAppearance, followClock, LIGHT_FROM, DARK_FROM } from "$lib/daynight.js";
   import Power from "@lucide/svelte/icons/power";
   import { toast } from "svelte-sonner";
@@ -10,7 +11,7 @@
   import { api } from "$lib/native.js";
 
   /** The window toolbar: logo, appearance, quit. Doubles as the window's drag area. */
-  let { busy = false } = $props();
+  let { busy = false, onSettings = () => {} } = $props();
 
   // Light by day, dark at night (07:00 / 19:00); the button flips it by hand
   // until the next change-over.
@@ -55,6 +56,9 @@
     <span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-mono font-medium text-primary border border-primary/20">v2.0</span>
   </div>
   <div class="flex-1 self-stretch" data-tauri-drag-region></div>
+  <Button variant="ghost" size="icon" class="size-8" aria-label="Settings" title="Settings (⌘,)" onclick={onSettings}>
+    <Settings class="size-4" />
+  </Button>
   <Button variant="ghost" size="icon" class="size-8" aria-label={label} title={label} onclick={() => flipAppearance()}>
     {#if dark}<Moon />{:else}<Sun />{/if}
   </Button>
