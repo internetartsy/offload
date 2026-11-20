@@ -119,8 +119,9 @@ test("customizes email subject and instructions when a camera model is provided"
 
   // GoPro
   await worker.fetch(post({ ...ok, email: "gopro@example.com", model: "GoPro HERO12 Black" }), env);
-  assert.equal(sent[3].subject, "Your Offload download for macOS · ready for GoPro HERO12 Black");
-  assert.ok(sent[3].html.includes("Wireless Connections"));
+  assert.equal(sent[3].subject, "Your Offload download for macOS · GoPro HERO12 Black coming soon");
+  assert.ok(sent[3].html.includes("GoPro support is coming soon"));
+  assert.ok(!sent[3].subject.includes("ready for"));
 
   // Another brand's "Pocket 3" must not get the DJI pairing tip.
   await worker.fetch(post({ ...ok, email: "feiyu@example.com", model: "Feiyu Pocket 3" }), env);

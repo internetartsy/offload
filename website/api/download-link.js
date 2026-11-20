@@ -61,8 +61,8 @@ export function modelDetails(model) {
   }
   if (m.includes("gopro") || m.includes("hero")) {
     return {
-      tip: `Put your ${model} in Wireless Connections → Connect Device, then connect from Offload.`,
-      label: ` · ready for ${model}`,
+      tip: `GoPro support is coming soon. Until then, save clips with the GoPro Quik app, then send them over.`,
+      label: ` · ${model} coming soon`,
     };
   }
   return {
