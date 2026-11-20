@@ -412,7 +412,7 @@ impl Offload {
                     paused: false,
                     chosen: false,
                     queue_closed: false,
-                    battery_percent: Some(84),
+                    battery_percent: None,
                     low_battery_warning: false,
                 }),
                 cancel: AtomicBool::new(false),

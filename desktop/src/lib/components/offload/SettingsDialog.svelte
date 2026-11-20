@@ -8,24 +8,22 @@
   import Info from "@lucide/svelte/icons/info";
   import Check from "@lucide/svelte/icons/check";
   import Power from "@lucide/svelte/icons/power";
-  import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
-  import { Switch } from "$lib/components/ui/switch/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { api, inTauri } from "$lib/native.js";
+  import { api, freeSpace, inTauri } from "$lib/native.js";
   import { bytes } from "$lib/format.js";
   import { toast } from "svelte-sonner";
   import { checkForUpdate } from "$lib/updates.js";
 
   /**
    * Central settings dialog: storage destination, sorting rules,
-   * camera power-off auto-offload, Bluetooth permissions, and cloud destinations.
+   * Bluetooth permission, and about / updates.
    */
   let { onClose, version = "2.0.0", capabilities = null, onOpenFeedback = () => {} } = $props();
 
@@ -34,10 +32,10 @@
   let places = $state(null);
   let freeBytes = $state(null);
   let busy = $state(false);
-  let autoPowerOff = $state(true);
   let checkingUpdate = $state(false);
 
-  const permission = $derived(capabilities?.bluetooth_permission || "granted");
+  const permission = $derived(capabilities?.bluetooth_permission || "unknown");
+  const PERMISSION_LABEL = { granted: "Allowed", denied: "Not allowed", restricted: "Restricted", not_determined: "Not asked yet", unavailable: "Unavailable", unknown: "Unknown" };
 
   async function loadSettings() {
     try {
@@ -45,7 +43,7 @@
       places = p;
       if (p?.destination) {
         try {
-          freeBytes = await api.freeSpace(p.destination);
+          freeBytes = await freeSpace(p.destination);
         } catch {
           freeBytes = null;
         }
@@ -64,7 +62,7 @@
       if (!next.cancelled && next.destination) {
         places = next;
         try {
-          freeBytes = await api.freeSpace(next.destination);
+          freeBytes = await freeSpace(next.destination);
         } catch {
           freeBytes = null;
         }
@@ -84,7 +82,7 @@
       if (next?.destination) {
         places = next;
         try {
-          freeBytes = await api.freeSpace(next.destination);
+          freeBytes = await freeSpace(next.destination);
         } catch {
           freeBytes = null;
         }
@@ -175,7 +173,7 @@
         <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-mono font-medium text-primary border border-primary/20">v{version}</span>
       </div>
       <Dialog.Description class="text-[12.5px] text-muted-foreground">
-        Manage save folder, organization layout, camera auto-transfer, and cloud backups.
+        Save folder, folder layout, Bluetooth and updates.
       </Dialog.Description>
     </Dialog.Header>
 
@@ -304,40 +302,6 @@
             <div class="rounded-xl border bg-card p-4 space-y-3">
               <div class="flex items-start justify-between gap-3">
                 <div class="flex items-start gap-3">
-                  <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <Power class="size-4" />
-                  </span>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="text-[13.5px] font-semibold">Offload after power off</span>
-                      <Badge variant="outline" class="text-[10px]">Pocket & Action</Badge>
-                    </div>
-                    <p class="text-[12px] text-muted-foreground mt-1">
-                      Automatically start footage transfer when camera is powered down while close to this computer.
-                    </p>
-                  </div>
-                </div>
-                <Switch checked={autoPowerOff} onCheckedChange={(v) => (autoPowerOff = v)} />
-              </div>
-            </div>
-
-            <div class="rounded-xl border bg-card p-4 space-y-3">
-              <div class="flex items-start gap-3">
-                <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <ShieldCheck class="size-4" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <span class="text-[13.5px] font-semibold">DUML Battery Guard</span>
-                  <p class="text-[12px] text-muted-foreground mt-1">
-                    Monitors camera battery in real-time. Pauses high-speed transfer if battery drops below 20% to prevent unexpected shutdowns.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div class="rounded-xl border bg-card p-4 space-y-3">
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-start gap-3">
                   <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
                     <Bluetooth class="size-4" />
                   </span>
@@ -345,7 +309,7 @@
                     <div class="flex items-center gap-2">
                       <span class="text-[13.5px] font-semibold">Bluetooth Status</span>
                       <Badge variant={permission === "granted" ? "success" : "warning"} class="text-[10px]">
-                        {permission === "granted" ? "Authorized" : permission}
+                        {PERMISSION_LABEL[permission] || permission}
                       </Badge>
                     </div>
                     <p class="text-[12px] text-muted-foreground mt-1">
@@ -392,13 +356,12 @@
             </div>
 
             <div class="rounded-xl border bg-card p-4 space-y-2 text-[12px] text-muted-foreground">
-              <div class="font-medium text-foreground text-[12.5px]">Supported Hardware</div>
+              <div class="font-medium text-foreground text-[12.5px]">Cameras</div>
               <ul class="list-disc list-inside space-y-1">
-                <li>DJI Osmo Pocket 3 & Osmo Pocket 4 Pro (QuickTransfer + Auto-Offload)</li>
-                <li>DJI Osmo Action 4 & Action 5 Pro</li>
-                <li>GoPro Hero 10/11/12/13 (Direct Wi-Fi OpenGoPro)</li>
-                <li>Insta360 X3/X4/Ace Pro (Phone Relay & Fast Ingestion)</li>
+                <li>DJI Osmo Pocket 3, Pocket 4 and Pocket 4 Pro</li>
+                <li>DJI Osmo Action 4, Action 5 Pro, Action 6 and Nano</li>
               </ul>
+              <p>Tested end to end on the Pocket 4 Pro so far. GoPro is coming in a later update.</p>
             </div>
           </div>
         {/if}

@@ -4,10 +4,8 @@
   import Camera from "@lucide/svelte/icons/camera";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Loader from "@lucide/svelte/icons/loader-circle";
-  import Power from "@lucide/svelte/icons/power";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { Switch } from "$lib/components/ui/switch/index.js";
   import { api } from "$lib/native.js";
   import { signal } from "$lib/format.js";
   import SignalBars from "./SignalBars.svelte";
@@ -17,9 +15,6 @@
   let { capabilities = null, onConnect, onScanned = () => {}, busy = false } = $props();
   const permission = $derived(capabilities?.bluetooth_permission);
   const blocked = $derived(permission === "denied" || permission === "restricted");
-
-  let autoPowerOff = $state(true);
-  let clientName = $state("Dhix");
 
   async function openSettings() {
     try {
@@ -67,7 +62,7 @@
     </div>
     <div class="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[12px] font-medium text-white backdrop-blur">
       <span class="size-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-      <span>Offload v2.0 · Auto-Offload & Expanded Model Architecture</span>
+      <span>Offload v2.0</span>
     </div>
     <h1 class="text-balance text-[34px] font-bold leading-tight tracking-tight text-white [text-shadow:0_2px_30px_rgb(120_20_10/0.2)] sm:text-[44px]">
       Bring your footage home
@@ -147,26 +142,6 @@
       {/each}
     </div>
   {/if}
-
-  <div class="rounded-xl border bg-card p-4">
-    <div class="flex items-start gap-3">
-      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-background text-primary">
-        <Power class="size-[18px]" />
-      </span>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="text-[14px] font-semibold">Offload after power off</span>
-            <Badge variant="outline" class="text-[11px]">DJI Osmo Pocket & Action</Badge>
-          </div>
-          <Switch checked={autoPowerOff} onCheckedChange={(v) => (autoPowerOff = v)} aria-label="Auto-offload after power off" />
-        </div>
-        <p class="mt-1 text-[13px] text-muted-foreground">
-          Files will be automatically transferred to <strong class="text-foreground">{clientName}</strong> after power off. Uses a small amount of battery.
-        </p>
-      </div>
-    </div>
-  </div>
 
   <SaveFolder disabled={busy} />
 

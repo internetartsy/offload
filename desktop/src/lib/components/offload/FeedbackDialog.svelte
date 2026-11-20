@@ -8,11 +8,17 @@
   import Check from "@lucide/svelte/icons/check";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { toast } from "svelte-sonner";
   import { inTauri } from "$lib/native.js";
 
   let { onClose, version = "2.0.0", capabilities = null } = $props();
+
+  // Where feedback goes. Both stay hidden until they're real: offload.app isn't
+  // our domain, and internetartsy/offload is private, so its issue page is a 404
+  // for everyone else. Set them (e.g. an @offload.live inbox, a public tracker)
+  // to show the buttons. "Copy details" always works.
+  const FEEDBACK_EMAIL = null;
+  const ISSUES_URL = null; // e.g. "https://github.com/<owner>/<public-repo>/issues/new"
 
   let open = $state(true);
   let category = $state("idea"); // bug | camera | idea | general
@@ -27,8 +33,8 @@
   ];
 
   function getDiagnostics() {
-    const os = capabilities?.platform || (typeof navigator !== "undefined" ? navigator.platform : "macos");
-    const bt = capabilities?.bluetooth_permission || "granted";
+    const os = capabilities?.platform || (typeof navigator !== "undefined" ? navigator.platform : "unknown");
+    const bt = capabilities?.bluetooth_permission || "unknown";
     return `### Environment
 - **App Version:** Offload v${version}
 - **Platform:** ${os}
@@ -59,7 +65,7 @@ ${message.trim() || "(No additional details provided)"}
     const summary = message.trim().slice(0, 60) || "User feedback";
     const title = encodeURIComponent(`${titlePrefix}${summary}`);
     const body = encodeURIComponent(getDiagnostics());
-    const url = `https://github.com/internetartsy/offload/issues/new?title=${title}&body=${body}`;
+    const url = `${ISSUES_URL}?title=${title}&body=${body}`;
 
     try {
       if (inTauri) {
@@ -79,7 +85,7 @@ ${message.trim() || "(No additional details provided)"}
   async function sendEmail() {
     const subject = encodeURIComponent(`Offload v${version} Feedback [${category}]`);
     const body = encodeURIComponent(getDiagnostics());
-    const mailto = `mailto:feedback@offload.app?subject=${subject}&body=${body}`;
+    const mailto = `mailto:${FEEDBACK_EMAIL}?subject=${subject}&body=${body}`;
     if (typeof window !== "undefined") {
       window.location.href = mailto;
     }
@@ -145,10 +151,10 @@ ${message.trim() || "(No additional details provided)"}
 
       <div class="rounded-xl border bg-muted/40 p-3 text-[11.5px] space-y-1 text-muted-foreground">
         <div class="font-medium text-foreground flex items-center justify-between">
-          <span>Diagnostics Included:</span>
-          <span class="font-mono text-[10.5px]">Offload v{version} • macOS</span>
+          <span>Included with your message</span>
+          <span class="font-mono text-[10.5px]">Offload v{version}</span>
         </div>
-        <p>Your hardware and connection environment will be attached to help resolve issues faster.</p>
+        <p>App version, system and Bluetooth permission. Nothing else: no file names, no footage.</p>
       </div>
     </div>
 
@@ -162,12 +168,16 @@ ${message.trim() || "(No additional details provided)"}
       </Button>
 
       <div class="flex items-center gap-2">
-        <Button size="sm" variant="ghost" onclick={sendEmail} class="text-[12px]">
-          Email
-        </Button>
-        <Button size="sm" variant="default" onclick={openGitHubIssue} class="gap-1.5 text-[12px]">
-          <ExternalLink class="size-3.5" /> Open Issue
-        </Button>
+        {#if FEEDBACK_EMAIL}
+          <Button size="sm" variant={ISSUES_URL ? "ghost" : "default"} onclick={sendEmail} class="text-[12px]">
+            Email
+          </Button>
+        {/if}
+        {#if ISSUES_URL}
+          <Button size="sm" variant="default" onclick={openGitHubIssue} class="gap-1.5 text-[12px]">
+            <ExternalLink class="size-3.5" /> Open Issue
+          </Button>
+        {/if}
       </div>
     </div>
   </Dialog.Content>
