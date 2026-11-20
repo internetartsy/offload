@@ -183,6 +183,13 @@ fn set_destination(state: Shared, path: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn set_secondary_destination(state: Shared, path: Option<String>) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_secondary_destination(path.as_deref())?;
+    Ok(st.places.view())
+}
+
+#[tauri::command]
 fn set_sorting(state: Shared, enabled: bool) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_sort_by_quality(enabled)?;
@@ -425,6 +432,7 @@ pub fn run() {
             resume,
             settings,
             set_destination,
+            set_secondary_destination,
             set_sorting,
             set_sort_mode,
             cloud_state,

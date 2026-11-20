@@ -30,6 +30,7 @@ const native = {
   resume: () => invoke("resume"),
   settings: () => invoke("settings"),
   setDestination: (path) => invoke("set_destination", { path }),
+  setSecondaryDestination: (path) => invoke("set_secondary_destination", { path }),
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
@@ -60,6 +61,15 @@ export const api = {
     const path = await open({ directory: true, multiple: false, title: "Where should the files go?" });
     if (!path) return { ...(await engine.settings()), cancelled: true };
     return engine.setDestination(String(path));
+  },
+
+  /** Pick a secondary shuttle SSD or mirror backup folder. */
+  async chooseSecondaryDestination() {
+    if (!inTauri) throw new Error(OUTSIDE_APP);
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const path = await open({ directory: true, multiple: false, title: "Select Secondary Backup / Shuttle SSD" });
+    if (!path) return { ...(await engine.settings()), cancelled: true };
+    return engine.setSecondaryDestination(String(path));
   },
 
   /** Pick a folder for a cloud backup destination (a NAS share, a synced folder). */

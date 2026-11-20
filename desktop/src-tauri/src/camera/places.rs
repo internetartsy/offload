@@ -116,6 +116,28 @@ impl Places {
         self.load().get("destination").and_then(Value::as_str).map(PathBuf::from).unwrap_or_else(|| self.default.clone())
     }
 
+    pub fn secondary_destination(&self) -> Option<PathBuf> {
+        self.load().get("secondary_destination").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(PathBuf::from)
+    }
+
+    pub fn set_secondary_destination(&self, raw: Option<&str>) -> Result<Option<PathBuf>, String> {
+        let mut data = self.load();
+        match raw {
+            Some(text) if !text.trim().is_empty() => {
+                let path = validate_folder(text)?;
+                let chosen = path.to_string_lossy().into_owned();
+                data.insert("secondary_destination".into(), json!(chosen));
+                self.save(data)?;
+                Ok(Some(path))
+            }
+            _ => {
+                data.remove("secondary_destination");
+                self.save(data)?;
+                Ok(None)
+            }
+        }
+    }
+
     /// Recently used folders that still exist, newest first; the default is always offered.
     pub fn recent(&self) -> Vec<String> {
         let mut seen = vec![self.destination().to_string_lossy().into_owned()];
@@ -201,9 +223,12 @@ impl Places {
     /// The same shape as Python's `Places.to_dict()`.
     pub fn view(&self) -> Value {
         let dest = self.destination();
+        let sec = self.secondary_destination();
         json!({
             "destination": dest.to_string_lossy(),
             "display": display_path(&dest),
+            "secondary_destination": sec.as_ref().map(|p| p.to_string_lossy()),
+            "secondary_display": sec.as_ref().map(|p| display_path(p)),
             "default": self.default.to_string_lossy(),
             "recent": self.recent().iter().map(|p| json!({"path": p, "display": display_path(Path::new(p))})).collect::<Vec<_>>(),
             "can_choose": true,

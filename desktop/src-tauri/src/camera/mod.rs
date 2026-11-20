@@ -8,6 +8,7 @@
 
 pub mod ble;
 pub mod datalink;
+pub mod driver;
 pub mod duml;
 pub mod http;
 pub mod job;

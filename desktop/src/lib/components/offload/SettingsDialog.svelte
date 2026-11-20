@@ -112,6 +112,34 @@
     }
   }
 
+  async function chooseSecondary() {
+    busy = true;
+    try {
+      const next = await api.chooseSecondaryDestination();
+      if (!next.cancelled) {
+        places = next;
+        toast.success("Secondary backup drive enabled");
+      }
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function clearSecondary() {
+    busy = true;
+    try {
+      const next = await api.setSecondaryDestination(null);
+      places = next;
+      toast.info("Secondary backup drive disabled");
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function openBluetoothSettings() {
     try {
       await api.openBluetoothSettings();
@@ -232,6 +260,57 @@
                     </Button>
                   {/if}
                 </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-[13px] font-medium mb-1.5 flex items-center justify-between">
+                <span>Secondary Backup Target (Shuttle SSD / Mirror)</span>
+                {#if places?.secondary_destination}
+                  <Badge variant="success" class="text-[10px]">Dual Ingest Active</Badge>
+                {:else}
+                  <Badge variant="outline" class="text-[10px]">Optional</Badge>
+                {/if}
+              </div>
+              <div class="rounded-xl border bg-card p-3.5 space-y-3">
+                {#if places?.secondary_destination}
+                  <div class="flex items-center gap-3">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      <HardDrive class="size-4" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[13px] font-mono truncate" title={places.secondary_destination}>
+                        {places.secondary_display || places.secondary_destination}
+                      </div>
+                      <div class="text-[11.5px] text-muted-foreground mt-0.5">Clips mirror here simultaneously in a single read pass</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 pt-1 border-t">
+                    <Button size="sm" variant="outline" onclick={chooseSecondary} disabled={busy}>
+                      Change Backup Drive…
+                    </Button>
+                    <Button size="sm" variant="ghost" onclick={clearSecondary} disabled={busy} class="text-rec hover:text-rec">
+                      Remove
+                    </Button>
+                  </div>
+                {:else}
+                  <div class="flex items-start gap-3">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                      <HardDrive class="size-4" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[13px] font-medium">Dual-Target Ingestion</div>
+                      <p class="text-[12px] text-muted-foreground mt-0.5">
+                        Mirror footage to a second portable SSD or RAID during transfer with zero camera battery loss.
+                      </p>
+                    </div>
+                  </div>
+                  <div class="pt-1 border-t">
+                    <Button size="sm" variant="secondary" onclick={chooseSecondary} disabled={busy}>
+                      Select Backup / Shuttle SSD…
+                    </Button>
+                  </div>
+                {/if}
               </div>
             </div>
 
