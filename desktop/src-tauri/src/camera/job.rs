@@ -106,8 +106,9 @@ pub struct Environment {
     /// Off by default (adds ~1 s/GB).
     pub verify_checksum: bool,
     /// **Opt-in only.** Delete each file from the camera card *after* a
-    /// successful, verified copy. Never runs on a partial copy, and never
-    /// runs unless the user has explicitly enabled this. Default: false.
+    /// successful, verified copy. Has no effect unless `verify_checksum` is
+    /// also on: an unverified or resumed copy keeps its file on the card
+    /// (`may_remove_from_card`). Default: false.
     pub cleanup_after_copy: bool,
     /// Where each connection's technical log is also written (the latest one
     /// replaces the previous), so a failed live attempt can be read afterwards.
@@ -118,6 +119,15 @@ pub struct Environment {
     /// overwrites: a clash gets `-1`, `-2` … A failure here never fails the
     /// main copy; it is counted and shown.
     pub mirror: Option<PathBuf>,
+}
+
+/// Whether a finished file may be deleted from the camera card. Only when the
+/// person turned cleanup on **and** the saved file was proved identical to
+/// what the camera sent (a whole-file SHA-256, read back from disk). With
+/// verification off, or a resumed copy that could not be hashed whole, the
+/// card keeps the file: an unverified copy is never the only copy.
+pub fn may_remove_from_card(cleanup_on: bool, whole_file_digest: Option<&str>) -> bool {
+    cleanup_on && whole_file_digest.is_some()
 }
 
 pub fn disk_free(path: &Path) -> u64 {
@@ -1228,11 +1238,10 @@ impl Offload {
                         let ok = self.mirror_one(&final_path);
                         self.inner.state.lock().unwrap().files[index].mirrored = Some(ok);
                     }
-                    // Cleanup is opt-in, and when verification is on it only ever runs
-                    // on a copy that was actually proved whole.
-                    let safe_to_remove = if self.inner.env.verify_checksum { whole_file_digest.is_some() } else { true };
-                    if self.inner.env.cleanup_after_copy && safe_to_remove {
+                    if may_remove_from_card(self.inner.env.cleanup_after_copy, whole_file_digest.as_deref()) {
                         self.cleanup_on_camera(&media);
+                    } else if self.inner.env.cleanup_after_copy {
+                        self.log(&format!("kept {} on the camera card: the copy was not verified", media.name()));
                     }
                     return Ok(());
                 }
@@ -1332,6 +1341,14 @@ unsafe fn libc_time() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_card_keeps_any_file_whose_copy_was_not_proved_whole() {
+        assert!(!may_remove_from_card(false, None), "cleanup off");
+        assert!(!may_remove_from_card(false, Some("abc")), "cleanup off, even when verified");
+        assert!(!may_remove_from_card(true, None), "cleanup on but unverified or resumed copy");
+        assert!(may_remove_from_card(true, Some("abc")), "cleanup on and verified");
+    }
 
     #[test]
     fn safe_names_match_python() {

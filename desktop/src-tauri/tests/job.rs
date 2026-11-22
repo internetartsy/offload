@@ -380,6 +380,20 @@ fn cleanup_switched_on_still_leaves_the_card_alone() {
 }
 
 #[test]
+fn cleanup_without_verification_never_asks_the_camera_to_delete() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("cleanup-unverified");
+    let mut e = env_with(&cam, &dest, SortMode::ByQuality, false);
+    e.cleanup_after_copy = true;
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    let log = snap["log"].as_array().unwrap().iter().filter_map(|l| l.as_str()).collect::<Vec<_>>().join("\n");
+    assert!(log.contains("the copy was not verified"), "each file should be reported as kept");
+    assert!(!log.contains("could not remove") && !log.contains("removed "), "the card must not even be asked");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
 fn a_resumed_copy_is_never_claimed_as_verified() {
     // Every first transfer is cut part-way, so each file finishes by resuming
     // from an offset. The engine only hashes a stream it saw from byte 0, so it
