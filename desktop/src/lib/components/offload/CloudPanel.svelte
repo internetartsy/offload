@@ -123,7 +123,10 @@
   }
 
   async function chooseFolder() {
-    const path = await api.chooseCloudFolder().catch((e) => toast.error(e.message));
+    const path = await api.chooseCloudFolder().catch((e) => {
+      toast.error(e.message);
+      return null;
+    });
     if (path) {
       form.path = path;
       if (!form.name) form.name = path.split(/[\\/]/).filter(Boolean).pop();
