@@ -59,9 +59,13 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   in settings.json. After each file lands, `job::mirror_one` copies the saved
   file (not the camera) to the same subfolder there via `.part` + rename,
   never overwriting; an unplugged drive is skipped and never created; the
-  folder can't sit inside the save folder (or contain it). `camera/driver.rs`
-  is a not-yet-wired multi-brand interface: every call returns
-  `NotImplemented`.
+  folder can't sit inside the save folder (or contain it).
+- New camera brands implement `job::Pairing` + `job::MediaSource` (as
+  `DjiSource` does) and get a simulator in `tests/support/`. There is no
+  separate driver layer.
+- Card cleanup (`cleanup_after_copy`) only ever deletes a file whose copy was
+  verified whole (`job::may_remove_from_card`); with `verify_checksum` off it
+  never asks the camera to delete anything.
 - `src-tauri/src/lib.rs` — Tauri commands, one per Python API route
   (`scan`, `start`, `offload_state`, `select`, `stop_file`, `resume_file`,
   `pause`, `resume`, `cancel`, `settings`, `set_destination`, `set_sorting`). `Info.plist` carries the macOS
