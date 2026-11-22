@@ -46,7 +46,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
   silent-camera reconnect), `wifi` (networksetup / nmcli / netsh behind a
   swappable runner), `datalink` (UDP session, paged list, keep-alive),
-  `http` (GET with Range, HEAD), `job` (the transfer; ledger
+  `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
+  `connect`, `plan`, `transfer`, `store`, plus `dji`; ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
   (settings.json in the app data folder). `ble::permission()` reads macOS's
   Bluetooth permission without prompting.
@@ -56,7 +57,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   To compare with Python field by field:
   `cargo run --example dump_manifest -- <capture.bin>`.
 - Second copy (Settings → Files): `Environment.mirror` / `secondary_destination`
-  in settings.json. After each file lands, `job::mirror_one` copies the saved
+  in settings.json. After each file lands, `job/store.rs` `mirror_one` copies the saved
   file (not the camera) to the same subfolder there via `.part` + rename,
   never overwriting; an unplugged drive is skipped and never created; the
   folder can't sit inside the save folder (or contain it).
