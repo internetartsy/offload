@@ -233,7 +233,7 @@
       <!-- 1. Where -->
       <div>
         <div class="mb-2 text-[13px] font-medium">Send to</div>
-        <CloudDestinations {destinations} mode="pick" bind:selected={destinationId} disabled={busy} onchange={refresh} />
+        <CloudDestinations {destinations} googleDrive={cloud?.google_drive} mode="pick" bind:selected={destinationId} disabled={busy} onchange={refresh} />
       </div>
 
       <!-- 2. What -->

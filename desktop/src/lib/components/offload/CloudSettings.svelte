@@ -105,7 +105,7 @@
       {#if !destinations.length}
         <p class="mb-1 text-[13px] text-muted-foreground">None yet. Add one and Offload can send copies on once a transfer finishes.</p>
       {/if}
-      <CloudDestinations {destinations} mode="manage" onchange={refresh} />
+      <CloudDestinations {destinations} googleDrive={cloud?.google_drive} mode="manage" onchange={refresh} />
       <p class="mt-3 text-[12px] text-muted-foreground">
         What to send is chosen after a copy finishes, on the Transfer tab. Files on this computer are only ever read, never moved or deleted.
       </p>

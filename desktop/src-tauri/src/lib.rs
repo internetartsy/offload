@@ -357,6 +357,9 @@ fn cloud_state(state: Shared) -> Value {
         "plan": {"cloud_backup": plan.cloud_backup, "reason": plan.reason},
         "license": license_view(&st.data_dir),
         "destinations": destinations,
+        // Whether this build can sign in to Google Drive (it needs Offload's
+        // OAuth client, baked in at build time).
+        "google_drive": cloud::gdrive::OAuthClient::built_in().is_some(),
         "upload": upload,
         "offerable": offerable,
     })
@@ -390,7 +393,31 @@ fn cloud_remove_destination(state: Shared, id: String) -> Result<Value, String> 
     Ok(json!({"removed": id}))
 }
 
-fn open_destination(data_dir: &std::path::Path, id: &str) -> Result<(Destination, cloud::target::OpendalTarget), String> {
+/// Add a Google Drive: open Google's consent page in the browser, wait for it
+/// to come back to Offload, and keep the sign-in in the keychain. The token
+/// never reaches the window; it gets the new destination's id.
+#[tauri::command]
+async fn cloud_google_sign_in(app: tauri::AppHandle, state: Shared<'_>, name: String, root: String) -> Result<Value, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    require_cloud_plan(&data_dir)?;
+    let client = cloud::gdrive::OAuthClient::built_in().ok_or(cloud::gdrive::NOT_IN_BUILD)?;
+    let sign_in = cloud::gdrive::begin_sign_in(&cloud::gdrive::Endpoints::google(), &client)?;
+    app.opener().open_url(&sign_in.url, None::<&str>).map_err(|e| format!("Couldn't open the browser: {e}"))?;
+    let account = tauri::async_runtime::spawn_blocking(move || sign_in.finish(cloud::gdrive::SIGN_IN_WAIT)).await.map_err(|e| e.to_string())??;
+    let name = if name.trim().is_empty() { "Google Drive".to_string() } else { name.trim().to_string() };
+    let destination = Destination { id: uuid::Uuid::new_v4().to_string(), name, kind: cloud::config::Kind::GoogleDrive { account: account.email.clone(), root } };
+    destination.validate()?;
+    Keychain.set(&destination.id, &account.refresh_token)?;
+    let id = destination.id.clone();
+    if let Err(e) = Destinations::new(&data_dir).save(destination) {
+        let _ = Keychain.delete(&id);
+        return Err(e);
+    }
+    Ok(json!({"id": id, "account": account.email}))
+}
+
+fn open_destination(data_dir: &std::path::Path, id: &str) -> Result<(Destination, Box<dyn cloud::target::CloudTarget>), String> {
     let dest = Destinations::new(data_dir).get(id).ok_or("That destination no longer exists.")?;
     let secret = if dest.needs_secret() { Keychain.get(id)? } else { None };
     let target = cloud::target::open(&dest, secret.as_deref())?;
@@ -427,7 +454,7 @@ fn cloud_start(state: Shared, destination_id: String, selection: cloud::Selectio
     }
     let (dest, target) = open_destination(&st.data_dir, &destination_id)?;
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
-    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), Box::new(target), cloud_queue_file(&st.data_dir), Some(ledger));
+    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
     st.upload = Some(up);
     Ok(snap)
@@ -444,7 +471,7 @@ fn cloud_resume_interrupted(state: Shared) -> Result<Value, String> {
     let batch = Batch::load_unfinished(&cloud_queue_file(&st.data_dir)).ok_or("There is no unfinished upload.")?;
     let (_, target) = open_destination(&st.data_dir, &batch.destination_id)?;
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
-    let up = Uploader::start(batch, Box::new(target), cloud_queue_file(&st.data_dir), Some(ledger));
+    let up = Uploader::start(batch, target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
     st.upload = Some(up);
     Ok(snap)
@@ -518,6 +545,7 @@ pub fn run() {
             cloud_save_destination,
             cloud_remove_destination,
             cloud_test_destination,
+            cloud_google_sign_in,
             cloud_start,
             cloud_resume_interrupted,
             cloud_pause,

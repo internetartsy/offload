@@ -441,6 +441,7 @@ mod tests {
         struct Shared(std::sync::Arc<OpendalTarget>);
         impl CloudTarget for Shared {
             fn remote_size(&self, r: &str) -> Result<Option<u64>, String> { self.0.remote_size(r) }
+            fn check(&self) -> Result<(), String> { self.0.check() }
             fn upload(&self, l: &Path, r: &str, s: &dyn Fn(u64), h: &dyn Fn() -> bool) -> Result<u64, String> { self.0.upload(l, r, s, h) }
         }
         let up = Uploader::start(Batch::new("nas", "NAS", vec![first]), Box::new(Shared(target.clone())), dir.join("q.json"), Some(Ledger::open(&dir)));

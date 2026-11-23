@@ -50,7 +50,7 @@ fn a_finished_copy_goes_on_to_the_cloud_verified() {
     let items = choose(&snap, &Selection::default());
     assert_eq!(items.len(), copied);
     let dest = folder(&cloud);
-    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), Box::new(target::open(&dest, None).unwrap()), save.join(".cloud-queue.json"), Some(Ledger::open(&data)));
+    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), target::open(&dest, None).unwrap(), save.join(".cloud-queue.json"), Some(Ledger::open(&data)));
     up.join();
 
     let result = up.snapshot();
@@ -64,7 +64,7 @@ fn a_finished_copy_goes_on_to_the_cloud_verified() {
     }
 
     // Sending the session again finds everything already there.
-    let again = Uploader::start(Batch::new(&dest.id, &dest.label(), choose(&snap, &Selection::default())), Box::new(target::open(&dest, None).unwrap()), save.join(".cloud-queue.json"), Some(Ledger::open(&data)));
+    let again = Uploader::start(Batch::new(&dest.id, &dest.label(), choose(&snap, &Selection::default())), target::open(&dest, None).unwrap(), save.join(".cloud-queue.json"), Some(Ledger::open(&data)));
     again.join();
     assert_eq!(again.snapshot()["totals"]["skipped"].as_u64().unwrap() as usize, copied);
 }

@@ -21,6 +21,8 @@ pub trait CloudTarget: Send + Sync {
     /// Returns early with `Err(STOPPED)` when `stop` turns true; a partial
     /// upload is aborted, never left behind as a complete-looking file.
     fn upload(&self, local: &Path, remote: &str, sent: &dyn Fn(u64), stop: &dyn Fn() -> bool) -> Result<u64, String>;
+    /// Check the destination answers and accepts writes ("Test connection").
+    fn check(&self) -> Result<(), String>;
 }
 
 pub const STOPPED: &str = "stopped";
@@ -30,9 +32,19 @@ pub struct OpendalTarget {
     rt: tokio::runtime::Runtime,
 }
 
-/// Build the target for a destination. `secret` is the WebDAV password or S3
-/// secret key from the keychain.
-pub fn open(dest: &Destination, secret: Option<&str>) -> Result<OpendalTarget, String> {
+/// Build the target for a destination. `secret` is the WebDAV password, S3
+/// secret key or Google refresh token from the keychain.
+pub fn open(dest: &Destination, secret: Option<&str>) -> Result<Box<dyn CloudTarget>, String> {
+    if let Kind::GoogleDrive { root, .. } = &dest.kind {
+        let token = secret.filter(|s| !s.is_empty()).ok_or("This Google Drive isn't signed in any more. Remove it and sign in again.")?;
+        let client = super::gdrive::OAuthClient::built_in().ok_or(super::gdrive::NOT_IN_BUILD)?;
+        return Ok(Box::new(super::gdrive::DriveTarget::new(super::gdrive::Endpoints::google(), client, token, root)));
+    }
+    Ok(Box::new(open_opendal(dest, secret)?))
+}
+
+/// The opendal-backed destinations: WebDAV, S3 and a folder.
+pub fn open_opendal(dest: &Destination, secret: Option<&str>) -> Result<OpendalTarget, String> {
     let secret = || secret.filter(|s| !s.is_empty()).ok_or_else(|| "No password saved for this destination. Edit it and enter the password again.".to_string());
     let op = match &dest.kind {
         Kind::Webdav { endpoint, username, root } => {
@@ -47,6 +59,7 @@ pub fn open(dest: &Destination, secret: Option<&str>) -> Result<OpendalTarget, S
             Operator::new(b)
         }
         Kind::Folder { path } => Operator::new(services::Fs::default().root(path)),
+        Kind::GoogleDrive { .. } => return Err("Google Drive isn't an opendal destination.".into()),
     }
     .map_err(|e| format!("Couldn't set up {}: {e}", dest.label()))?;
     OpendalTarget::new(op)
@@ -67,10 +80,11 @@ impl OpendalTarget {
     pub fn memory() -> Self {
         Self::new(Operator::new(services::Memory::default()).unwrap()).unwrap()
     }
+}
 
-    /// Check the destination answers and accepts writes: writes and removes a
-    /// small marker file. Used by "Test connection".
-    pub fn check(&self) -> Result<(), String> {
+impl CloudTarget for OpendalTarget {
+    /// Writes and removes a small marker file.
+    fn check(&self) -> Result<(), String> {
         self.rt.block_on(async {
             let marker = ".offload-check";
             self.op.write(marker, b"ok".to_vec()).await.map_err(|e| plain(&e))?;
@@ -78,9 +92,7 @@ impl OpendalTarget {
             Ok(())
         })
     }
-}
 
-impl CloudTarget for OpendalTarget {
     fn remote_size(&self, remote: &str) -> Result<Option<u64>, String> {
         self.rt.block_on(async {
             match self.op.stat(remote).await {

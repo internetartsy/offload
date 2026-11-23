@@ -24,6 +24,14 @@ pub enum Kind {
     },
     /// A folder: a mounted NAS share, an external drive, a synced cloud folder.
     Folder { path: String },
+    /// A Google Drive, signed in through the browser. `account` is the
+    /// address shown in the window; the refresh token is the keychain secret.
+    /// `root` is the folder in My Drive (Offload unless they name another).
+    GoogleDrive {
+        account: String,
+        #[serde(default)]
+        root: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +54,7 @@ impl Destination {
             Kind::S3 { endpoint, bucket, .. } if endpoint.is_empty() => format!("S3 · {bucket}"),
             Kind::S3 { endpoint, bucket, .. } => format!("S3 · {bucket} on {}", host(endpoint)),
             Kind::Folder { path } => format!("Folder · {path}"),
+            Kind::GoogleDrive { account, .. } => format!("Google Drive · {account}"),
         }
     }
 
@@ -75,6 +84,11 @@ impl Destination {
             Kind::Folder { path } => {
                 if !Path::new(path).is_absolute() {
                     return Err("Choose a folder.".into());
+                }
+            }
+            Kind::GoogleDrive { account, .. } => {
+                if account.trim().is_empty() {
+                    return Err("Sign in to Google first.".into());
                 }
             }
         }

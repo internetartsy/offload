@@ -25,6 +25,9 @@
 #     TAURI_SIGNING_PRIVATE_KEY     contents of ~/.tauri/offload-updater.key
 #     RELEASES_TOKEN                token that can write releases to
 #                                   internetartsy/offload-releases
+#   Google Drive in cloud backup — Offload's OAuth client (desktop app type),
+#   baked into the build; without it the app says Drive isn't in this build:
+#     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 #
 # Actions are pinned to commit SHAs (tag in the comment); Dependabot
 # (.github/dependabot.yml) proposes updates.
@@ -151,6 +154,8 @@ jobs:
           NOTARY_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           NOTARY_TEAM: ${{ secrets.APPLE_TEAM_ID }}
           UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          OFFLOAD_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          OFFLOAD_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           # Tauri signs (and notarizes) whenever these are set, even to "",
           # so export them only when signing is configured.
