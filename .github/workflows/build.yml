@@ -277,11 +277,12 @@ jobs:
         run: npm audit --audit-level=moderate
 
   # The screens: svelte-check fails on names, imports, properties or engine
-  # calls that don't exist (desktop/scripts/check-ui.mjs), then both front
-  # ends must build. The Tauri matrix above builds the desktop screens too,
-  # but this answers in a minute instead of after the installers.
+  # calls that don't exist (desktop/scripts/check-ui.mjs), the layout tests
+  # run, then the screens must build. The website is its own repo with its
+  # own checks. The Tauri matrix above builds the screens too, but this
+  # answers in a minute instead of after the installers.
   ui-checks:
-    name: screens and website
+    name: screens
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -293,11 +294,7 @@ jobs:
         run: |
           npm ci
           npm run check
-          npm run build
-      - name: Website
-        working-directory: website
-        run: |
-          npm ci
+          npm run test:ui
           npm run build
 
   phone-receiver-tests:
