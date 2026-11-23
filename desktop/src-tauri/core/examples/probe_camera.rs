@@ -2,12 +2,12 @@
 //! camera's Wi-Fi (this computer on 192.168.2.x). Opens the media session,
 //! switches to playback and lists the files. Read-only: nothing is copied or
 //! changed. Usage: cargo run --example probe_camera
-use offload_lib::camera::datalink::{CameraLink, CAMERA_IP};
+use offload_core::camera::datalink::{CameraLink, CAMERA_IP};
 use std::sync::Arc;
 
 fn main() {
     let identity = dirs_identity().unwrap_or_default();
-    let log: offload_lib::camera::datalink::Log = Arc::new(|m: &str| println!("{m}"));
+    let log: offload_core::camera::datalink::Log = Arc::new(|m: &str| println!("{m}"));
     for (port, label) in [(9004u16, "udp/9004"), (10004, "udp/10004")] {
         println!("probe: opening the media session on {label}");
         let mut link = CameraLink::new(port, port == 9004, CAMERA_IP, log.clone());

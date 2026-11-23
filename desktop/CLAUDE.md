@@ -42,7 +42,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 - `src/lib/components/offload/` — the screens: AppHeader (appearance, quit),
   CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
   StorageSummary, CloudPanel (paid cloud backup under a finished copy).
-- `src-tauri/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
+- `src-tauri/core/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
   (media-list decoder, quality folders), `models` (DJI bodies, adverts),
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
   silent-camera reconnect), `wifi` (networksetup / nmcli / netsh behind a
@@ -52,22 +52,27 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `.osmorelay-copied.json` in the same format as the Python app), `places`
   (settings.json in the app data folder). `ble::permission()` reads macOS's
   Bluetooth permission without prompting.
-  `tests/job.rs` runs the whole job against a stand-in camera in
-  `tests/support/simulator.rs` (test code only).
-  `tests/golden.rs` checks the captures in `src-tauri/fixtures/osmosis/`.
+  `core/tests/job.rs` runs the whole job against a stand-in camera in
+  `core/tests/support/simulator.rs` (test code only).
+  `core/tests/golden.rs` checks the captures in `src-tauri/fixtures/osmosis/`.
   To compare with Python field by field:
-  `cargo run --example dump_manifest -- <capture.bin>`.
+  `cargo run -p offload-core --example dump_manifest -- <capture.bin>`.
 - Second copy (Settings → Files): `Environment.mirror` / `secondary_destination`
   in settings.json. After each file lands, `job/store.rs` `mirror_one` copies the saved
   file (not the camera) to the same subfolder there via `.part` + rename,
   never overwriting; an unplugged drive is skipped and never created; the
   folder can't sit inside the save folder (or contain it).
 - New camera brands implement `job::Pairing` + `job::MediaSource` (as
-  `DjiSource` does) and get a simulator in `tests/support/`. There is no
+  `DjiSource` does) and get a simulator in `core/tests/support/`. There is no
   separate driver layer.
 - Card cleanup (`cleanup_after_copy`) only ever deletes a file whose copy was
   verified whole (`job::may_remove_from_card`); with `verify_checksum` off it
   never asks the camera to delete anything.
+- `src-tauri/core/` — the engine as its own crate, `offload-core`
+  (`camera`, `cloud`, `license`). It has no Tauri dependency: it builds and
+  tests without a webview, and its examples run from Terminal. Keep it that
+  way; anything that needs the window belongs in `src-tauri/src/lib.rs`.
+  `src-tauri/Cargo.toml` is the workspace, so `cargo test` there runs both.
 - `src-tauri/src/lib.rs` — Tauri commands, one per Python API route
   (`scan`, `start`, `offload_state`, `select`, `stop_file`, `resume_file`,
   `pause`, `resume`, `cancel`, `settings`, `set_destination`, `set_sorting`). `Info.plist` carries the macOS
@@ -80,10 +85,10 @@ After a copy finishes, `CloudPanel.svelte` offers "Enable Cloud Backup":
 pick a destination (WebDAV / Nextcloud, S3 / R2 / MinIO, or a folder / NAS),
 pick what to send (whole session, quality categories, slow motion only, or
 single files), and it uploads in the background with progress, pause and
-resume. Engine: `src-tauri/src/cloud/` on opendal; secrets in the OS keychain;
+resume. Engine: `src-tauri/core/src/cloud/` on opendal; secrets in the OS keychain;
 queue in `<data>/cloud-queue.json`; each file is saved to a destination once
 only, by content (`<data>/cloud-ledger.json`). Rules and map: skill `cloud-backup`.
-Paid plans: `src-tauri/src/license.rs` checks the checkout Worker's signed
+Paid plans: `src-tauri/core/src/license.rs` checks the checkout Worker's signed
 token offline (public key `PUBLIC_KEY`; the private half is the Worker secret,
 kept on the maintainer's Mac in `~/.offload/license-signing.key`). The cloud
 panel's Activate field takes a license key (`license_activate`, needs
@@ -141,7 +146,7 @@ join → datalink up (3 s) → 112 files listed → 3 clips copied (~37 MB/s).
   up and reports the mode it last read instead of spinning on telemetry while
   the UI sits on "Read the card". Retries continue for the whole window
   (`MAX_AP_SWITCH`); after that the getters can't answer, so keep asking is pointless.
-- `cargo run --example probe_camera` opens the media session and lists files
+- `cargo run -p offload-core --example probe_camera` opens the media session and lists files
   from Terminal while Offload holds the camera's Wi-Fi: it tells a camera
   problem from a macOS permission problem.
 - The connection log is `~/Library/Application Support/app.offload.desktop/logs/last-connection.log`.

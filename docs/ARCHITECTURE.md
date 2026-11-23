@@ -11,7 +11,7 @@ Copy footage from a DJI Osmo camera to a Mac, Windows or Ubuntu computer with
 no cable and no phone, without the copy ever going through the cloud, and
 never change anything on the camera or overwrite anything in the save folder.
 Paid plans can then send finished copies on to the person's own cloud
-(`desktop/src-tauri/src/cloud/`, skill `cloud-backup`); that step only reads
+(`desktop/src-tauri/core/src/cloud/`, skill `cloud-backup`); that step only reads
 the save folder.
 
 ## System map
@@ -20,9 +20,10 @@ the save folder.
 ┌─ this computer ────────────────────────────────────────────────────┐
 │ Offload app (desktop/)                                             │
 │   Svelte screens ⇄ native.js ⇄ Tauri commands (lib.rs)             │
-│    ├─ camera engine  src-tauri/src/camera/   ──▶ save folder       │ ◀── camera: Bluetooth
-│    ├─ cloud backup   src-tauri/src/cloud/    ──▶ your own cloud    │     + its own Wi-Fi
-│    ├─ licence check  src-tauri/src/license.rs  (offline)           │
+│    │  engine: offload-core (src-tauri/core/, no Tauri)             │
+│    ├─ camera engine  core/src/camera/        ──▶ save folder       │ ◀── camera: Bluetooth
+│    ├─ cloud backup   core/src/cloud/         ──▶ your own cloud    │     + its own Wi-Fi
+│    ├─ licence check  core/src/license.rs  (offline)                │
 │    └─ updater        tauri-plugin-updater                          │
 └──────────────▲─────────────────────────────────────▲───────────────┘
                │ licence key ⇄ signed token          │ latest.json + signed bundles

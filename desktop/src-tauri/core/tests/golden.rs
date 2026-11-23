@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use offload_lib::camera::manifest;
+use offload_core::camera::manifest;
 
 fn fixtures() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures/osmosis")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/osmosis")
 }
 
 fn sample(name: &str) -> Vec<u8> {

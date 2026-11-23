@@ -5,12 +5,12 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use offload_lib::camera::job::{Offload, SortMode};
-use offload_lib::camera::models::model_by_id;
-use offload_lib::cloud::config::{Destination, Kind};
-use offload_lib::cloud::ledger::Ledger;
-use offload_lib::cloud::queue::{Batch, Uploader};
-use offload_lib::cloud::{choose, target, Selection};
+use offload_core::camera::job::{Offload, SortMode};
+use offload_core::camera::models::model_by_id;
+use offload_core::cloud::config::{Destination, Kind};
+use offload_core::cloud::ledger::Ledger;
+use offload_core::cloud::queue::{Batch, Uploader};
+use offload_core::cloud::{choose, target, Selection};
 #[path = "support/simulator.rs"]
 mod simulator;
 use serde_json::Value;

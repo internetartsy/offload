@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use offload_lib::camera::job::{Environment, Offload, SortMode, LEDGER};
-use offload_lib::camera::models::model_by_id;
+use offload_core::camera::job::{Environment, Offload, SortMode, LEDGER};
+use offload_core::camera::models::model_by_id;
 #[path = "support/simulator.rs"]
 mod simulator;
 use simulator::{demo_environment, FakeCamera};
@@ -236,8 +236,8 @@ fn moved_files_are_still_recognised() {
 fn waits_for_a_camera_slow_to_answer_the_media_session() {
     // Live Pocket 4 Pro: on its network well before its services answered.
     // The first handshake goes nowhere; the next one reaches the camera.
-    use offload_lib::camera::datalink::CameraLink;
-    use offload_lib::camera::job::DjiSource;
+    use offload_core::camera::datalink::CameraLink;
+    use offload_core::camera::job::DjiSource;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let cam = FakeCamera::start(64 * 1024, None).unwrap();
     let dest = temp("slow-handshake");

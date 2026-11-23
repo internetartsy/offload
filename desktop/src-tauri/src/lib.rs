@@ -3,9 +3,7 @@
 //! (`app.py` on the `python` branch), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
-pub mod camera;
-pub mod cloud;
-pub mod license;
+pub use offload_core::{camera, cloud, license};
 
 use std::path::PathBuf;
 use std::sync::Mutex;
