@@ -36,7 +36,9 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   glow); add more with `npx shadcn-svelte@1.7.0 add <name> --no-deps`.
 - `src/lib/native.js` — the only file the screens use to reach the engine.
   Same calls as the Python app's `api.js`, plus `pause`/`resume` and
-  `freeSpace`, `openBluetoothSettings`. Every call is a Tauri command on real
+  `freeSpace`, `openBluetoothSettings`. A running job is followed with
+  `followOffload` (event `offload://state`, sent by `follow` in `lib.rs` when
+  the engine's `Offload::on_change` fires), not by polling. Every call is a Tauri command on real
   cameras and folders; outside the app (a plain browser) calls fail with a
   message saying so. There is no stand-in data in the app.
 - `src/lib/components/offload/` — the screens: AppHeader (appearance, quit),

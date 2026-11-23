@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
-use tauri::{Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use camera::job::{real_environment, Offload};
 use camera::models::{self, find_model, resolve};
@@ -94,7 +94,7 @@ fn offload_state(state: Shared) -> Value {
 
 /// Start pulling from one camera. One offload at a time.
 #[tauri::command]
-fn start(state: Shared, id: String, name: Option<String>, model: Option<String>) -> Result<Value, String> {
+fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model: Option<String>) -> Result<Value, String> {
     let mut st = state.lock().unwrap();
     if st.job.as_ref().is_some_and(|j| !j.finished()) {
         return Err("an offload is already running".into());
@@ -107,10 +107,50 @@ fn start(state: Shared, id: String, name: Option<String>, model: Option<String>)
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     env.mirror = st.places.secondary_destination();
     let job = Offload::new(&id, &label, camera_model, env);
+    follow(app, job.clone());
     job.start();
     let snap = job.snapshot();
     st.job = Some(job);
     Ok(snap)
+}
+
+/// The window's event with a job's latest snapshot (same shape as
+/// `offload_state`). Sent when something changed, not on a timer.
+pub const OFFLOAD_EVENT: &str = "offload://state";
+
+/// At most this many snapshots a second reach the window during a copy; a
+/// burst of changes inside one window is sent once, as its final state.
+const EVENTS_PER_SECOND: u64 = 20;
+
+/// Send the job's snapshot to the window whenever it changes, until the job
+/// finishes. The engine only flags a change (a one-slot channel, so a burst
+/// collapses into one wake-up); this thread reads the snapshot and skips it
+/// if it is identical to the last one sent.
+fn follow(app: AppHandle, job: Offload) {
+    let (changed, wake) = std::sync::mpsc::sync_channel::<()>(1);
+    job.on_change(std::sync::Arc::new(move || {
+        let _ = changed.try_send(());
+    }));
+    std::thread::spawn(move || {
+        let mut last = Value::Null;
+        loop {
+            // The timeout is only a backstop for the end of the job.
+            let _ = wake.recv_timeout(std::time::Duration::from_secs(1));
+            std::thread::sleep(std::time::Duration::from_millis(1000 / EVENTS_PER_SECOND));
+            let snap = job.snapshot();
+            if snap != last {
+                let _ = app.emit(OFFLOAD_EVENT, &snap);
+                last = snap;
+            }
+            if job.finished() && wake.try_recv().is_err() {
+                let snap = job.snapshot();
+                if snap != last {
+                    let _ = app.emit(OFFLOAD_EVENT, &snap);
+                }
+                break;
+            }
+        }
+    });
 }
 
 fn running(state: &Shared) -> Result<Offload, String> {

@@ -469,3 +469,31 @@ fn unplugged_second_drive_is_reported_and_not_recreated() {
     assert!(done["detail"].as_str().unwrap().contains("45 not copied to"), "{}", done["detail"]);
     std::fs::remove_dir_all(&dest).unwrap();
 }
+
+#[test]
+fn a_watcher_hears_every_stage_without_polling() {
+    // The window follows a job through `on_change` instead of polling. Every
+    // phase must reach the watcher, and the last thing it hears must be the
+    // finished job, or the screen would sit on a stale "copying".
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("watch");
+    let job = Offload::new("demo", "Demo camera", model_by_id(0x0022).unwrap(), env_with(&cam, &dest, SortMode::ByQuality, false));
+    let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let (watched, heard) = (job.clone(), seen.clone());
+    job.on_change(Arc::new(move || {
+        // Reading the snapshot from inside the watcher must not deadlock.
+        let phase = watched.snapshot()["phase"].as_str().unwrap_or("").to_string();
+        let mut heard = heard.lock().unwrap();
+        if heard.last() != Some(&phase) {
+            heard.push(phase);
+        }
+    }));
+    job.start();
+    job.join();
+    let seen = seen.lock().unwrap().clone();
+    for phase in ["pairing", "joining", "listing", "copying", "done"] {
+        assert!(seen.iter().any(|p| p == phase), "watcher never heard {phase}: {seen:?}");
+    }
+    assert_eq!(seen.last().map(String::as_str), Some("done"), "{seen:?}");
+    std::fs::remove_dir_all(&dest).unwrap();
+}

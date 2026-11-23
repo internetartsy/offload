@@ -14,26 +14,26 @@ impl Offload {
         let media = media?;
         let count = media.len();
         {
-            let mut st = self.inner.state.lock().unwrap();
+            let mut st = self.state();
             st.files = media
                 .into_iter()
                 .map(|media| FileState { media, status: Status::Queued, received: 0, local: None, error: None, stop_requested: false, verified: false, mirrored: None })
                 .collect();
         }
         self.mark_existing();
-        let fresh = self.inner.state.lock().unwrap().files.iter().filter(|f| f.status != Status::Skipped).count();
+        let fresh = self.state().files.iter().filter(|f| f.status != Status::Skipped).count();
         self.step("list", "done", &format!("{count} files on the card · {fresh} new"));
         Ok(())
     }
 
     pub(super) fn wait_for_choice(&self) -> Result<(), Stop> {
-        if !self.inner.state.lock().unwrap().files.iter().any(|f| f.status == Status::Queued) {
+        if !self.state().files.iter().any(|f| f.status == Status::Queued) {
             return Ok(()); // nothing new: no question to ask
         }
         self.set_phase("choosing");
         self.step("copy", "active", "Choose the files to download");
         self.log("waiting for the file choice");
-        while !self.inner.state.lock().unwrap().chosen {
+        while !self.state().chosen {
             self.sleep(Duration::from_millis(200))?;
         }
         self.check()
@@ -42,7 +42,7 @@ impl Offload {
     pub(super) fn mark_existing(&self) {
         let ledger = self.read_ledger();
         let jobs: Vec<(usize, MediaFile)> = {
-            let st = self.inner.state.lock().unwrap();
+            let st = self.state();
             st.files.iter().enumerate().map(|(i, f)| (i, f.media.clone())).collect()
         };
         let mut updates = Vec::new();
@@ -63,7 +63,7 @@ impl Offload {
                 updates.push((i, size, local));
             }
         }
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         for (i, size, local) in updates {
             let f = &mut st.files[i];
             f.status = Status::Skipped;
@@ -76,7 +76,7 @@ impl Offload {
     /// Stop cleanly before a file that would fill the disk. Files already
     /// copied stay, and the ledger means the next connect carries on from here.
     pub(super) fn ensure_space(&self, index: usize, remaining: usize) -> Result<(), Stop> {
-        let media = self.inner.state.lock().unwrap().files[index].media.clone();
+        let media = self.state().files[index].media.clone();
         let free = (self.inner.env.free_space)(&self.inner.env.destination);
         let part = part_path(&self.folder_for(&media).join(safe_name(&media.name())));
         let already = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);

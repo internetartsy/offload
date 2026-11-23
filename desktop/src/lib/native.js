@@ -17,6 +17,20 @@ async function invoke(command, args) {
   }
 }
 
+/**
+ * Follow the running offload: `onSnapshot` gets the same snapshot as
+ * `api.offload()` each time the engine reports a change (event
+ * `offload://state`, src-tauri/src/lib.rs `follow`). Returns a function that
+ * stops listening. Outside the app it does nothing.
+ * @param {(snapshot: any) => void} onSnapshot
+ * @returns {Promise<() => void>}
+ */
+export async function followOffload(onSnapshot) {
+  if (!inTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://state", (event) => onSnapshot(event.payload));
+}
+
 const native = {
   capabilities: () => invoke("capabilities"),
   scan: () => invoke("scan", { seconds: 6 }),

@@ -44,7 +44,7 @@ impl Offload {
             }
             std::thread::sleep(Duration::from_millis(100));
         };
-        self.inner.state.lock().unwrap().wifi_ssid = Some(creds.ssid.clone());
+        self.state().wifi_ssid = Some(creds.ssid.clone());
         self.step("pair", "done", &format!("Paired · network {}", creds.ssid));
         Ok(pairing)
     }
@@ -59,7 +59,7 @@ impl Offload {
         }
         // Could not automate it: show the details and wait for a manual join.
         {
-            let mut st = self.inner.state.lock().unwrap();
+            let mut st = self.state();
             st.phase = "manual_join";
             st.manual_password = Some(creds.password.clone());
         }
@@ -68,7 +68,7 @@ impl Offload {
         while Instant::now() < deadline {
             self.check()?;
             if (self.inner.env.reachable)() {
-                self.inner.state.lock().unwrap().manual_password = None;
+                self.state().manual_password = None;
                 self.step("wifi", "done", &format!("On {}", creds.ssid));
                 return Ok(());
             }

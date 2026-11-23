@@ -5,7 +5,7 @@ use super::*;
 impl Offload {
     pub(super) fn copy(&self) -> Result<(), Stop> {
         self.set_phase("copying");
-        if !self.inner.state.lock().unwrap().files.iter().any(|f| f.status == Status::Queued) {
+        if !self.state().files.iter().any(|f| f.status == Status::Queued) {
             self.step("copy", "done", if self.inner.env.choose { "Nothing chosen" } else { "Nothing new to copy" });
             return Ok(());
         }
@@ -16,7 +16,7 @@ impl Offload {
             self.wait_while_paused(None)?;
             // Re-read the queue each time: files can be stopped or resumed meanwhile.
             let next = {
-                let mut st = self.inner.state.lock().unwrap();
+                let mut st = self.state();
                 let next = st.files.iter().position(|f| f.status == Status::Queued);
                 let remaining = st.files.iter().filter(|f| f.status == Status::Queued).count();
                 if next.is_none() {
@@ -29,22 +29,22 @@ impl Offload {
                 handled.push(index);
             }
             let done_so_far = {
-                let st = self.inner.state.lock().unwrap();
+                let st = self.state();
                 handled.iter().filter(|&&i| st.files[i].status != Status::Queued).count()
             };
             self.ensure_space(index, remaining)?;
-            let name = self.inner.state.lock().unwrap().files[index].media.name();
+            let name = self.state().files[index].media.name();
             self.step("copy", "active", &format!("{} of {} · {name}", done_so_far + 1, done_so_far + remaining));
             self.download(index)?;
         }
         let (copied, failed, stopped) = {
-            let st = self.inner.state.lock().unwrap();
+            let st = self.state();
             let count = |s: Status| handled.iter().filter(|&&i| st.files[i].status == s).count();
             (count(Status::Done), count(Status::Error), count(Status::Stopped))
         };
         let mut detail = format!("{copied} copied");
         if let Some(mirror) = &self.inner.env.mirror {
-            let st = self.inner.state.lock().unwrap();
+            let st = self.state();
             let missed = handled.iter().filter(|&&i| st.files[i].mirrored == Some(false)).count();
             let name = mirror.file_name().map_or_else(|| mirror.display().to_string(), |n| n.to_string_lossy().into_owned());
             if missed > 0 {
@@ -71,7 +71,7 @@ impl Offload {
         loop {
             self.check()?;
             {
-                let st = self.inner.state.lock().unwrap();
+                let st = self.state();
                 if let Some(i) = index {
                     if st.files[i].stop_requested {
                         return Ok(true);
@@ -86,11 +86,11 @@ impl Offload {
     }
 
     pub(super) fn file_stopped(&self, index: usize) -> bool {
-        self.inner.state.lock().unwrap().files[index].stop_requested
+        self.state().files[index].stop_requested
     }
 
     pub(super) fn download(&self, index: usize) -> Result<(), Stop> {
-        let mut media = self.inner.state.lock().unwrap().files[index].media.clone();
+        let mut media = self.state().files[index].media.clone();
         let (host, port) = (self.inner.env.http_host.clone(), self.inner.env.http_port);
         self.with_source(|s| s.prepare(&mut media, &host, port));
         let folder = self.folder_for(&media);
@@ -103,7 +103,7 @@ impl Offload {
         }
         let started = Instant::now();
         {
-            let mut st = self.inner.state.lock().unwrap();
+            let mut st = self.state();
             let f = &mut st.files[index];
             f.status = Status::Copying;
             f.stop_requested = false;
@@ -111,7 +111,7 @@ impl Offload {
         }
         let display_name = media.name();
         let stopped = |job: &Self, received: u64| -> Result<(), Stop> {
-            let mut st = job.inner.state.lock().unwrap();
+            let mut st = job.state();
             let f = &mut st.files[index];
             f.status = Status::Stopped;
             f.stop_requested = false;
@@ -138,7 +138,7 @@ impl Offload {
             let attempt = (|| -> Result<Option<u64>, String> {
                 let mut resp = http::get(&host, port, &path, offset).map_err(|e| e.to_string())?;
                 if resp.status == 404 && offset == 0 && self.with_source(|s| s.on_not_found(&mut media, &log)).unwrap_or(false) {
-                    self.inner.state.lock().unwrap().files[index].media.storage = media.storage;
+                    self.state().files[index].media.storage = media.storage;
                     return Ok(None); // try the other store
                 }
                 if resp.status != 200 && resp.status != 206 {
@@ -149,7 +149,7 @@ impl Offload {
                 }
                 if let Some(len) = resp.content_length {
                     media.size = offset + len;
-                    self.inner.state.lock().unwrap().files[index].media.size = media.size;
+                    self.state().files[index].media.size = media.size;
                 }
                 let mut out = OpenOptions::new().create(true).write(true).truncate(offset == 0).open(&part).map_err(|e| e.to_string())?;
                 out.set_len(offset).map_err(|e| e.to_string())?;
@@ -165,7 +165,7 @@ impl Offload {
                     if self.file_stopped(index) {
                         return Ok(Some(u64::MAX)); // stopped mid-file
                     }
-                    if self.inner.state.lock().unwrap().paused {
+                    if self.state().paused {
                         // Hold here; if the camera drops the idle connection, the read fails and we resume by Range.
                         match self.wait_while_paused(Some(index)) {
                             Ok(true) => return Ok(Some(u64::MAX)),
@@ -182,7 +182,7 @@ impl Offload {
                         sha2::Digest::update(h, &buf[..n]);
                     }
                     received += n as u64;
-                    self.inner.state.lock().unwrap().files[index].received = received;
+                    self.state().files[index].received = received;
                     self.tick_rate();
                 }
                 if media.size > 0 && received < media.size {
@@ -223,7 +223,7 @@ impl Offload {
                         return Err(Stop::Failed(format!("Could not save {}: {e}", media.name())));
                     }
                     {
-                        let mut st = self.inner.state.lock().unwrap();
+                        let mut st = self.state();
                         let f = &mut st.files[index];
                         f.status = Status::Done;
                         f.local = Some(final_path.to_string_lossy().into_owned());
@@ -238,7 +238,7 @@ impl Offload {
                     // rather than a label. A resumed copy cannot produce one; it is
                     // recorded as copied, not as verified.
                     if let Some(hex) = &whole_file_digest {
-                        self.inner.state.lock().unwrap().files[index].verified = true;
+                        self.state().files[index].verified = true;
                         self.log(&format!("verified {} sha256 {}", media.name(), &hex[..16]));
                     } else if self.inner.env.verify_checksum {
                         self.log(&format!("{} was resumed, so it could not be checked end to end", media.name()));
@@ -246,7 +246,7 @@ impl Offload {
                     self.remember(&media, &final_path, received, whole_file_digest.as_deref());
                     if self.inner.env.mirror.is_some() {
                         let ok = self.mirror_one(&final_path);
-                        self.inner.state.lock().unwrap().files[index].mirrored = Some(ok);
+                        self.state().files[index].mirrored = Some(ok);
                     }
                     if may_remove_from_card(self.inner.env.cleanup_after_copy, whole_file_digest.as_deref()) {
                         self.cleanup_on_camera(&media);
@@ -269,7 +269,7 @@ impl Offload {
                 }
             }
         }
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         let f = &mut st.files[index];
         f.status = Status::Error;
         f.error = Some("The camera kept dropping this file.".into());
@@ -278,7 +278,7 @@ impl Offload {
 
     pub(super) fn tick_rate(&self) {
         let now = Instant::now();
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         let total: u64 = st.files.iter().filter(|f| matches!(f.status, Status::Copying | Status::Done)).map(|f| f.received).sum();
         match st.rate_mark {
             None => st.rate_mark = Some((now, total)),
