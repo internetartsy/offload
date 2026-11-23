@@ -106,6 +106,7 @@ fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model:
     let mut env = real_environment(dest, st.places.sort_mode(), identity);
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     env.mirror = st.places.secondary_destination();
+    env.verify_checksum = st.places.verify_copies();
     let job = Offload::new(&id, &label, camera_model, env);
     follow(app, job.clone());
     job.start();
@@ -232,6 +233,14 @@ fn set_secondary_destination(state: Shared, path: Option<String>) -> Result<Valu
 fn set_sorting(state: Shared, enabled: bool) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_sort_by_quality(enabled)?;
+    Ok(st.places.view())
+}
+
+/// Turn the check of each copy on or off (Settings → Files).
+#[tauri::command]
+fn set_verify_copies(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_verify_copies(enabled)?;
     Ok(st.places.view())
 }
 
@@ -474,6 +483,7 @@ pub fn run() {
             set_secondary_destination,
             set_sorting,
             set_sort_mode,
+            set_verify_copies,
             cloud_state,
             cloud_save_destination,
             cloud_remove_destination,

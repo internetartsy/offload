@@ -67,6 +67,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 - New camera brands implement `job::Pairing` + `job::MediaSource` (as
   `DjiSource` does) and get a simulator in `core/tests/support/`. There is no
   separate driver layer.
+- Check each copy (Settings → Files, `verify_copies` in settings.json, on
+  unless turned off) sets `Environment.verify_checksum` for each job.
 - Card cleanup (`cleanup_after_copy`) only ever deletes a file whose copy was
   verified whole (`job::may_remove_from_card`); with `verify_checksum` off it
   never asks the camera to delete anything.

@@ -47,6 +47,7 @@ const native = {
   setSecondaryDestination: (path) => invoke("set_secondary_destination", { path }),
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
+  setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
   quit: () => invoke("quit_app"),
   // Cloud backup (paid plans): sends finished copies on to the person's cloud.

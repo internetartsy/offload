@@ -3,6 +3,7 @@
   import Folder from "@lucide/svelte/icons/folder";
   import FolderTree from "@lucide/svelte/icons/folder-tree";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import Bluetooth from "@lucide/svelte/icons/bluetooth";
   import Camera from "@lucide/svelte/icons/camera";
   import Info from "@lucide/svelte/icons/info";
@@ -15,6 +16,7 @@
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
+  import { Switch } from "$lib/components/ui/switch/index.js";
   import { api, freeSpace, inTauri } from "$lib/native.js";
   import { bytes } from "$lib/format.js";
   import { toast } from "svelte-sonner";
@@ -96,6 +98,7 @@
   const useFolder = (path) => act(() => api.setDestination(path), "Save folder changed").then(refreshFree);
   const chooseSecond = () => act(() => api.chooseSecondaryDestination(), "Clips will also be copied there");
   const clearSecond = () => act(() => api.setSecondaryDestination(null), "Second copy turned off");
+  const setVerify = (on) => act(() => api.setVerifyCopies(on), on ? "Copies will be checked" : "Copies won't be checked");
   const setLayout = (mode) => act(() => api.setSortMode(mode), "Folder layout changed");
 
   async function reveal() {
@@ -216,6 +219,29 @@
                 {/each}
               </div>
             {/if}
+          </section>
+
+          <section>
+            {@render heading("Check each copy", "Reads every saved clip back and compares it with what the camera sent, so a damaged copy is fetched again. Adds about a second per GB.")}
+            <label class="flex items-center gap-3 rounded-xl border bg-card p-3.5">
+              <ShieldCheck class="size-4 shrink-0 text-muted-foreground" />
+              <span class="min-w-0 flex-1 text-[12.5px]">
+                {#if !places}
+                  …
+                {:else if places.verify_copies}
+                  On. Checked clips are marked Verified.
+                  <span class="mt-0.5 block text-muted-foreground">A clip that resumed part-way is saved, but can't be checked.</span>
+                {:else}
+                  Off. Clips are saved without the check.
+                {/if}
+              </span>
+              <Switch
+                checked={!!places?.verify_copies}
+                onCheckedChange={(on) => setVerify(on)}
+                disabled={busy || !places}
+                aria-label="Check each copy"
+              />
+            </label>
           </section>
 
           <section>

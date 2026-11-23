@@ -193,6 +193,19 @@ impl Places {
         self.save(data)
     }
 
+    /// Check each copy: hash what the camera sent and compare it with the file
+    /// read back from disk before it counts as saved (`Environment.verify_checksum`).
+    /// On unless the person turned it off.
+    pub fn verify_copies(&self) -> bool {
+        self.load().get("verify_copies").and_then(Value::as_bool).unwrap_or(true)
+    }
+
+    pub fn set_verify_copies(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("verify_copies".into(), json!(enabled));
+        self.save(data)
+    }
+
     /// How copies are foldered. Newer setting; when it is absent the older
     /// `sort_by_quality` switch still decides, so an existing install keeps
     /// the behaviour it had.
@@ -240,6 +253,7 @@ impl Places {
             "recent": self.recent().iter().map(|p| json!({"path": p, "display": display_path(Path::new(p))})).collect::<Vec<_>>(),
             "can_choose": true,
             "sort_by_quality": self.sort_by_quality(),
+            "verify_copies": self.verify_copies(),
             "sort_mode": match self.sort_mode() {
                 SortMode::Flat => "flat",
                 SortMode::ByQuality => "by_quality",
@@ -275,6 +289,19 @@ mod tests {
         places.set_secondary_destination(None).unwrap();
         assert_eq!(places.secondary_destination(), None);
         assert_eq!(places.view()["secondary_connected"], false);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn copies_are_checked_unless_turned_off_and_the_choice_is_kept() {
+        let dir = temp("verify");
+        let places = Places::new(dir.join("settings.json"));
+        assert!(places.verify_copies(), "on for a fresh install");
+        assert_eq!(places.view()["verify_copies"], true);
+        places.set_verify_copies(false).unwrap();
+        assert!(!Places::new(dir.join("settings.json")).verify_copies(), "off survives a restart");
+        places.set_verify_copies(true).unwrap();
+        assert!(Places::new(dir.join("settings.json")).verify_copies());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
