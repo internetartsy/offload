@@ -30,6 +30,7 @@ use super::datalink::Log;
 use super::http;
 use super::job::{MediaSource, Stop};
 use super::manifest::MediaFile;
+use super::models::{Advert, CameraModel};
 
 /// Where a GoPro answers HTTP once you are on its Wi-Fi.
 pub const HOST: &str = "10.5.5.9";
@@ -49,6 +50,7 @@ pub const AP_SSID: u16 = 0x0002; // read
 pub const AP_PASSWORD: u16 = 0x0003; // read
 pub const COMMAND: u16 = 0x0072; // write
 pub const COMMAND_RESPONSE: u16 = 0x0073; // notify
+pub const SETTINGS: u16 = 0x0074; // write
 
 /// Command ids (spec: Control).
 pub const CMD_SET_AP: u8 = 0x17;
@@ -78,6 +80,45 @@ pub fn set_access_point(on: bool) -> Vec<u8> {
 /// "wait for camera BLE readiness".
 pub fn hardware_info() -> Vec<u8> {
     command(CMD_HARDWARE_INFO, &[])
+}
+
+/// The Bluetooth heartbeat: setting 91 set to 66, every few seconds, so the
+/// camera doesn't drop the link and sleep mid-copy. This is what GoPro's own
+/// Python SDK sends (`keep_alive`: `ble_setting.led.set(66)`, every 3 s),
+/// written to the Settings characteristic.
+pub fn keep_alive_setting() -> Vec<u8> {
+    command(91, &[&[66]])
+}
+
+/// The 16-bit `0xFEA6` advert as a full Bluetooth base UUID, the way a scan reports it.
+pub const ADVERT_SERVICE_UUID: &str = "0000fea6-0000-1000-8000-00805f9b34fb";
+
+/// A scan result that is a GoPro (it advertises `0xFEA6`), or None. Named
+/// after the camera's own Bluetooth name, e.g. "GoPro 1234".
+pub fn classify(address: &str, name: Option<&str>, rssi: Option<i16>, services: &[String]) -> Option<Advert> {
+    if !services.iter().any(|s| s.eq_ignore_ascii_case(ADVERT_SERVICE_UUID)) {
+        return None;
+    }
+    let label = name.filter(|n| !n.trim().is_empty()).unwrap_or("GoPro").to_string();
+    let label = if label.to_lowercase().starts_with("gopro") { label } else { format!("GoPro ({label})") };
+    Some(Advert { address: address.into(), name: label.clone(), rssi, model: Some(CameraModel::gopro(&label)), unsupported: None })
+}
+
+/// Everything a real GoPro offload uses: Open GoPro pairing over Bluetooth,
+/// the camera's Wi-Fi, and its HTTP API at 10.5.5.9:8080.
+pub fn environment(destination: std::path::PathBuf, sort_mode: super::job::SortMode) -> super::job::Environment {
+    use super::wifi;
+    let mut env = super::job::real_environment(destination, sort_mode, String::new());
+    env.pairing = Box::new(|address, on_event, log| Box::new(super::gopro_ble::GoProPairing::new(address, on_event, log)));
+    env.join = Box::new(|creds, log| {
+        let say = |m: &str| log(m);
+        wifi::join_and_wait(&creds.ssid, &creds.password, HOST, PORT, &say, &wifi::run)
+    });
+    env.reachable = Box::new(|| wifi::camera_answers(HOST, PORT));
+    env.source = Box::new(|_model, log| Box::new(GoProSource::new(HOST, PORT, log)));
+    env.http_host = HOST.into();
+    env.http_port = PORT;
+    env
 }
 
 /// Command statuses (spec: Data Protocol).
@@ -337,6 +378,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_scan_picks_gopros_out_by_their_advert() {
+        let gopro = vec![ADVERT_SERVICE_UUID.to_uppercase()];
+        let a = classify("id-1", Some("GoPro 1234"), Some(-50), &gopro).unwrap();
+        assert_eq!(a.info().model.as_deref(), Some("GoPro 1234"));
+        assert_eq!(a.info().brand, Some("gopro"));
+        assert!(!a.info().verified, "never shown as tested");
+        assert_eq!(classify("id-2", None, None, &gopro).unwrap().name, "GoPro");
+        assert!(classify("id-3", Some("GoPro 1234"), None, &["0000fff0-0000-1000-8000-00805f9b34fb".into()]).is_none(), "a name alone is not enough");
+    }
+
+    #[test]
     fn uuids_follow_the_spec_pattern() {
         assert_eq!(uuid(AP_SSID), "b5f90002-aa8d-11e3-9046-0002a5d5c51b");
         assert_eq!(uuid(COMMAND), "b5f90072-aa8d-11e3-9046-0002a5d5c51b");
@@ -348,6 +400,7 @@ mod tests {
         assert_eq!(set_access_point(true), vec![0x03, 0x17, 0x01, 0x01]);
         assert_eq!(set_access_point(false), vec![0x03, 0x17, 0x01, 0x00]);
         assert_eq!(hardware_info(), vec![0x01, 0x3C]);
+        assert_eq!(keep_alive_setting(), vec![0x03, 0x5B, 0x01, 0x42]);
     }
 
     #[test]

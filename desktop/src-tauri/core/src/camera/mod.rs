@@ -10,6 +10,7 @@ pub mod ble;
 pub mod datalink;
 pub mod duml;
 pub mod gopro;
+pub mod gopro_ble;
 pub mod http;
 pub mod job;
 pub mod manifest;

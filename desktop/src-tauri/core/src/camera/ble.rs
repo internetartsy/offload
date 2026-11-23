@@ -42,9 +42,9 @@ const CONNECT_ATTEMPTS: usize = 3;
 const LEASE_RECONNECTS: usize = 5;
 
 /// One runtime for all Bluetooth work, so peripherals found in a scan stay usable for pairing.
-static RUNTIME: LazyLock<tokio::runtime::Runtime> =
+pub(crate) static RUNTIME: LazyLock<tokio::runtime::Runtime> =
     LazyLock::new(|| tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("bluetooth runtime"));
-static FOUND: LazyLock<Mutex<HashMap<String, Peripheral>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+pub(crate) static FOUND: LazyLock<Mutex<HashMap<String, Peripheral>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Whether macOS lets this process use Bluetooth. Its privacy guard kills a
 /// process that touches CoreBluetooth without the Bluetooth usage text in its
@@ -96,6 +96,12 @@ pub fn open_settings() -> Result<(), String> {
 
 /// Supported cameras nearby, best first.
 pub fn scan(seconds: f64) -> Result<Vec<AdvertInfo>, String> {
+    scan_for(seconds, false)
+}
+
+/// Like [`scan`]; with `include_gopro` also lists GoPros (`camera::gopro`),
+/// which are off unless `experimental_gopro` is set in settings.json.
+pub fn scan_for(seconds: f64, include_gopro: bool) -> Result<Vec<AdvertInfo>, String> {
     match permission() {
         "unavailable" => return Err("Bluetooth needs the packaged Offload.app on macOS; a development build would be stopped by macOS.".into()),
         "denied" => return Err("Offload isn't allowed to use Bluetooth. Switch it on in System Settings → Privacy & Security → Bluetooth.".into()),
@@ -115,7 +121,9 @@ pub fn scan(seconds: f64) -> Result<Vec<AdvertInfo>, String> {
         for p in adapter.peripherals().await.map_err(|e| format!("Bluetooth: {e}"))? {
             let Ok(Some(props)) = p.properties().await else { continue };
             let id = p.id().to_string();
-            if let Some(advert) = classify_dji(&id, props.local_name.as_deref(), props.rssi, &props.manufacturer_data) {
+            let services: Vec<String> = props.services.iter().map(|u| u.to_string()).collect();
+            let gopro = || if include_gopro { super::gopro::classify(&id, props.local_name.as_deref(), props.rssi, &services) } else { None };
+            if let Some(advert) = classify_dji(&id, props.local_name.as_deref(), props.rssi, &props.manufacturer_data).or_else(gopro) {
                 FOUND.lock().unwrap().insert(id, p.clone());
                 cameras.push(advert.info());
             }
