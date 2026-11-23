@@ -1,0 +1,162 @@
+<script>
+  import { toast } from "svelte-sonner";
+  import { api, inTauri, OUTSIDE_APP } from "$lib/native.js";
+  import { Switch } from "$lib/components/ui/switch/index.js";
+  import SaveFolder from "./SaveFolder.svelte";
+  import SecondCopy from "./SecondCopy.svelte";
+  import CloudSettings from "./CloudSettings.svelte";
+  import HistoryPanel from "./HistoryPanel.svelte";
+
+  /** Settings tab: where copies go and how they are filed. `busy` locks both while a copy runs. */
+  let { busy = false } = $props();
+
+  let settings = $state(null);
+  const mode = $derived(settings?.sort_mode ?? (settings?.sort_by_quality === false ? "flat" : "by_date_and_quality"));
+
+  // Two independent switches compose into the engine's four sort modes.
+  const byDay = $derived(mode === "by_date" || mode === "by_date_and_quality");
+  const byQuality = $derived(mode === "by_quality" || mode === "by_date_and_quality");
+  const modeFor = (day, quality) =>
+    day && quality ? "by_date_and_quality" : day ? "by_date" : quality ? "by_quality" : "flat";
+
+  // The day folder is the day the clip was shot, read from its filename, so a
+  // clip shot today lands under today. Shown live so the choice is concrete.
+  const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local
+  const preview = $derived([
+    settings?.display || "~/Movies/Offload",
+    ...(byDay ? [today] : []),
+    ...(byQuality ? ["4K 60fps Landscape"] : []),
+    "DJI_0001.MP4",
+  ]);
+
+  async function load() {
+    if (!inTauri) return;
+    try {
+      settings = await api.settings();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
+  load();
+
+  async function setVerify(on) {
+    if (!settings) return;
+    const before = settings;
+    settings = { ...settings, verify_copies: on };
+    try {
+      settings = await api.setVerifyCopies(on);
+    } catch (e) {
+      settings = before;
+      toast.error(e.message);
+    }
+  }
+
+  async function choose(next) {
+    if (!settings || next === mode) return;
+    const before = settings;
+    settings = { ...settings, sort_mode: next }; // move the switch at once
+    try {
+      settings = await api.setSortMode(next);
+    } catch (e) {
+      settings = before;
+      toast.error(e.message);
+    }
+  }
+</script>
+
+<div class="grid gap-4" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
+  {#if !inTauri}
+    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900" role="alert">{OUTSIDE_APP}</div>
+  {/if}
+
+  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
+    <h2 class="text-[15px] font-semibold tracking-tight">Save folder</h2>
+    <p class="mt-1 text-[13px] text-muted-foreground">Copies land here. A clip with a name already in the folder is never overwritten; the new one gets -1, -2 …</p>
+    <div class="mt-4">
+      <SaveFolder disabled={busy} />
+    </div>
+  </section>
+
+  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
+    <h2 class="text-[15px] font-semibold tracking-tight">Second copy</h2>
+    <p class="mt-1 text-[13px] text-muted-foreground">Also copy each clip to another drive, such as a shuttle SSD or a NAS. It's copied from this computer, not the camera, so it costs no camera battery.</p>
+    <div class="mt-4">
+      <SecondCopy disabled={busy} />
+    </div>
+  </section>
+
+  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
+    <h2 class="text-[15px] font-semibold tracking-tight">How clips are filed</h2>
+    <p class="mt-1 text-[13px] text-muted-foreground">Applies to the next copy; clips already saved stay where they are.</p>
+
+    <div class="mt-4 grid gap-1">
+      <div class="flex items-start justify-between gap-4 rounded-xl px-3 py-2.5">
+        <div class="min-w-0">
+          <div class="text-[14px] font-medium" id="day-label">A folder for each day</div>
+          <div class="text-[12.5px] text-muted-foreground" id="day-help">The day the clip was shot, read from its filename. Clips with no date in the name skip this folder.</div>
+        </div>
+        <Switch
+          class="mt-1"
+          aria-labelledby="day-label"
+          aria-describedby="day-help"
+          checked={byDay}
+          disabled={!settings || busy}
+          onCheckedChange={(on) => choose(modeFor(on, byQuality))}
+        />
+      </div>
+      <div class="flex items-start justify-between gap-4 rounded-xl px-3 py-2.5">
+        <div class="min-w-0">
+          <div class="text-[14px] font-medium" id="quality-label">A folder for each quality</div>
+          <div class="text-[12.5px] text-muted-foreground" id="quality-help">Resolution, frame rate and orientation, like 4K 60fps Landscape. Slow motion gets its own.</div>
+        </div>
+        <Switch
+          class="mt-1"
+          aria-labelledby="quality-label"
+          aria-describedby="quality-help"
+          checked={byQuality}
+          disabled={!settings || busy}
+          onCheckedChange={(on) => choose(modeFor(byDay, on))}
+        />
+      </div>
+    </div>
+
+    <!-- What the two switches add up to, so the choice needs no explaining. -->
+    <div class="mt-3 rounded-xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.05]">
+      <div class="text-[11.5px] font-medium uppercase tracking-wide text-muted-foreground">Where the next clip lands</div>
+      <div class="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 font-mono text-[12px]">
+        {#each preview as part, i (i)}
+          {#if i > 0}<span class="text-muted-foreground" aria-hidden="true">/</span>{/if}
+          <span class={i === preview.length - 1 ? "text-muted-foreground" : "font-medium"}>{part}</span>
+        {/each}
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h2 class="text-[15px] font-semibold tracking-tight" id="verify-label">Check each copy</h2>
+        <p class="mt-1 text-[13px] text-muted-foreground" id="verify-help">
+          Reads every saved clip back and compares it with what the camera sent, so a damaged copy is fetched again. Adds about a second per GB.
+          {#if settings?.verify_copies}Checked clips are marked Verified; a clip that resumed part-way is saved but can't be checked.{/if}
+        </p>
+      </div>
+      <Switch
+        class="mt-1"
+        aria-labelledby="verify-label"
+        aria-describedby="verify-help"
+        checked={settings?.verify_copies !== false}
+        disabled={!settings || busy}
+        onCheckedChange={setVerify}
+      />
+    </div>
+  </section>
+
+  <HistoryPanel />
+
+  <CloudSettings />
+
+  {#if busy}
+    <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder and filing can change once it finishes.</p>
+  {/if}
+</div>

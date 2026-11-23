@@ -36,6 +36,7 @@ reqwest = { version = "0.13", default-features = false, features = ["native-tls"
 [dev-dependencies]
 sha2 = "0.10"
 
-# Read macOS's Bluetooth permission without triggering the prompt (already in the tree via btleplug).
-[target.'cfg(target_os = "macos")'.dependencies]
+# Read Apple's Bluetooth permission without triggering the prompt (already in
+# the tree via btleplug). The same CBManager class property serves iPadOS.
+[target.'cfg(target_vendor = "apple")'.dependencies]
 objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std", "CBManager"] }

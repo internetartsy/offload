@@ -1,4 +1,5 @@
-//! Paid-plan licenses. The checkout Worker (`website/api/checkout`) signs a
+//! Paid-plan licenses. The checkout Worker (`api/checkout` in
+//! internetartsy/offload-site) signs a
 //! token when someone pays; the app keeps it in `<data>/license.json` and
 //! checks it offline: the Ed25519 signature against the public key below, then
 //! the end date. No account, no sign-in, no server call to use a plan.
@@ -179,7 +180,7 @@ pub async fn fetch_token(endpoint: &str, key: &str) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    /// Signed by the Worker's own code (website/api/checkout/scripts/license-fixture.mjs)
+    /// Signed by the Worker's own code (offload-site api/checkout/scripts/license-fixture.mjs)
     /// with a throwaway test key.
     fn fixture() -> serde_json::Value {
         serde_json::from_str(include_str!("../../fixtures/license/tokens.json")).unwrap()

@@ -16,7 +16,9 @@ paired, joined the camera's Wi-Fi, listed 112 files and copied clips at about
 | --- | --- | --- |
 | [`desktop/`](desktop/) | **Offload**, camera → computer | Tauri 2, Rust, Svelte 5, Tailwind, shadcn-svelte |
 | [`phone/`](phone/) | V2 Phone: iPhone/Android apps and the receiver they send to | Swift, Kotlin, Python |
-| [`website/`](website/) | Product site (Vercel) and the download-email service | Svelte 5, Cloudflare Worker |
+
+The product site and the download-email and checkout Workers are in their own
+repo, [`offload-site`](https://github.com/internetartsy/offload-site); they were `website/` here until the split.
 
 The previous Python desktop app (1.x) is on the [`python`](../../tree/python)
 branch and the `v1.1.0-python` tag.
@@ -57,7 +59,7 @@ only to the packaged app.
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How a copy works, from Bluetooth to file, and the decisions behind it |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Signing, publishing and rolling back a release |
 | [`desktop/CLAUDE.md`](desktop/CLAUDE.md) | Code map, commands and live-camera troubleshooting |
-| [`website/api/README.md`](website/api/README.md) | The download-email service API |
+| [`offload-site`](https://github.com/internetartsy/offload-site) | The product site, and `api/README.md` there for the download-email and checkout Workers |
 
 Each folder also has a `CLAUDE.md` and a skill under `.claude/skills/` for
 Claude Code.

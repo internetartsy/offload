@@ -33,6 +33,8 @@ export async function followOffload(onSnapshot) {
 
 const native = {
   capabilities: () => invoke("capabilities"),
+  /** Every camera Offload has an answer for, and how its clips get across. */
+  supportedCameras: () => invoke("supported_cameras"),
   scan: () => invoke("scan", { seconds: 6 }),
   offload: () => invoke("offload_state"),
   start: ({ id, name, model }) => invoke("start", { id, name, model }),
@@ -48,6 +50,7 @@ const native = {
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
+  copyHistory: () => invoke("copy_history"),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
   quit: () => invoke("quit_app"),
   // Cloud backup (paid plans): sends finished copies on to the person's cloud.
@@ -100,6 +103,13 @@ export const api = {
     const target = path || (await engine.settings()).destination;
     const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
     await revealItemInDir(target);
+  },
+
+  /** Open a URL in the system browser. */
+  async openUrl(url) {
+    if (!inTauri) throw new Error(OUTSIDE_APP);
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
   },
 };
 

@@ -14,8 +14,23 @@ fn home() -> PathBuf {
     std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
 }
 
+/// Where a copy lands until the person picks somewhere else: the folder each
+/// system already keeps video in. Only new installs see this — an existing
+/// `destination` in settings.json wins — so it is safe for it to differ by
+/// platform.
 pub fn default_destination() -> PathBuf {
-    home().join("Movies").join("Offload")
+    default_destination_on(std::env::consts::OS)
+}
+
+fn default_destination_on(os: &str) -> PathBuf {
+    match os {
+        // Windows and Ubuntu call it Videos; only macOS has Movies.
+        "windows" | "linux" => home().join("Videos").join("Offload"),
+        // A tablet has no folder outside the app: iPadOS shows Documents in
+        // the Files app, and the Android build exports the same folder.
+        "ios" | "android" => home().join("Documents").join("Offload"),
+        _ => home().join("Movies").join("Offload"),
+    }
 }
 
 pub fn display_path(path: &Path) -> String {
@@ -144,6 +159,23 @@ impl Places {
     }
 
     /// Recently used folders that still exist, newest first; the default is always offered.
+    /// Every folder the copy history reads: the current one, then the saved
+    /// recent list, each with whether it can be read right now. Unlike
+    /// `recent()`, a folder on a drive that is not connected stays in the
+    /// list, so its copies are reported as unavailable rather than silently
+    /// left out of the totals.
+    pub fn history_folders(&self) -> Vec<(String, bool)> {
+        let mut seen = vec![self.destination().to_string_lossy().into_owned()];
+        for p in self.load().get("recent").and_then(Value::as_array).cloned().unwrap_or_default() {
+            if let Some(p) = p.as_str() {
+                if !seen.iter().any(|s| s == p) {
+                    seen.push(p.into());
+                }
+            }
+        }
+        seen.into_iter().map(|p| { let ok = Path::new(&p).is_dir(); (p, ok) }).collect()
+    }
+
     pub fn recent(&self) -> Vec<String> {
         let mut seen = vec![self.destination().to_string_lossy().into_owned()];
         for p in self.load().get("recent").and_then(Value::as_array).cloned().unwrap_or_default() {
@@ -208,15 +240,20 @@ impl Places {
 
     /// How copies are foldered. Newer setting; when it is absent the older
     /// `sort_by_quality` switch still decides, so an existing install keeps
-    /// the behaviour it had.
+    /// the behaviour it had. Only an install with neither key — a fresh one,
+    /// with nothing adopted from the Python app — starts by day then quality.
     pub fn sort_mode(&self) -> SortMode {
-        match self.load().get("sort_mode").and_then(Value::as_str) {
+        let data = self.load();
+        match data.get("sort_mode").and_then(Value::as_str) {
             Some("flat") => SortMode::Flat,
             Some("by_quality") => SortMode::ByQuality,
             Some("by_date") => SortMode::ByDate,
             Some("by_date_and_quality") => SortMode::ByDateAndQuality,
-            _ if self.sort_by_quality() => SortMode::ByQuality,
-            _ => SortMode::Flat,
+            _ => match data.get("sort_by_quality").and_then(Value::as_bool) {
+                Some(true) => SortMode::ByQuality,
+                Some(false) => SortMode::Flat,
+                None => SortMode::ByDateAndQuality,
+            },
         }
     }
 
@@ -250,8 +287,11 @@ impl Places {
             // False while the drive is unplugged: the job skips the second copy then.
             "secondary_connected": sec.as_ref().is_some_and(|p| p.is_dir()),
             "default": self.default.to_string_lossy(),
+            "default_display": display_path(&self.default),
             "recent": self.recent().iter().map(|p| json!({"path": p, "display": display_path(Path::new(p))})).collect::<Vec<_>>(),
-            "can_choose": true,
+            // A tablet has no path outside the app to offer, so the window
+            // hides the folder picker rather than opening one that can't work.
+            "can_choose": super::host::current().save_to == super::host::SaveTo::AnyFolder,
             "sort_by_quality": self.sort_by_quality(),
             "verify_copies": self.verify_copies(),
             "sort_mode": match self.sort_mode() {
@@ -267,6 +307,16 @@ impl Places {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_platform_defaults_to_its_own_video_folder() {
+        assert!(default_destination_on("macos").ends_with("Movies/Offload"));
+        assert!(default_destination_on("windows").ends_with("Videos/Offload"));
+        assert!(default_destination_on("linux").ends_with("Videos/Offload"));
+        for tablet in ["ios", "android"] {
+            assert!(default_destination_on(tablet).ends_with("Documents/Offload"), "{tablet}");
+        }
+    }
 
     fn temp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("offload-places-{name}-{}", std::process::id()));
@@ -306,6 +356,24 @@ mod tests {
     }
 
     #[test]
+    fn history_keeps_a_folder_whose_drive_is_not_connected() {
+        let dir = temp("history");
+        let main = dir.join("Main");
+        let other = dir.join("Other");
+        std::fs::create_dir_all(&main).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        let gone = dir.join("Unplugged drive");
+        let file = dir.join("settings.json");
+        let s = |p: &PathBuf| p.to_string_lossy().into_owned();
+        std::fs::write(&file, json!({"destination": s(&main), "recent": [s(&main), s(&gone), s(&other)]}).to_string()).unwrap();
+        let places = Places { file, default: dir.join("Default") };
+
+        assert_eq!(places.history_folders(), vec![(s(&main), true), (s(&gone), false), (s(&other), true)]);
+        assert!(!places.recent().contains(&s(&gone)), "recent() still hides it, for the save dialog");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn destination_recent_and_sorting_persist() {
         let dir = temp("persist");
         let mut places = Places::new(dir.join("settings.json"));
@@ -319,6 +387,25 @@ mod tests {
         assert!(places.recent().contains(&dir.join("Default").to_string_lossy().into_owned()));
         places.set_sort_by_quality(false).unwrap();
         assert!(!Places { file: dir.join("settings.json"), default: places.default.clone() }.sort_by_quality());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_fresh_install_sorts_by_day_then_quality_an_existing_one_keeps_its_switch() {
+        let dir = temp("sortmode");
+        let file = dir.join("settings.json");
+        let places = Places { file: file.clone(), default: dir.join("Default") };
+        // Nothing stored at all: the new default.
+        assert_eq!(places.sort_mode(), SortMode::ByDateAndQuality);
+        // An install carrying only the old switch keeps what it had.
+        std::fs::write(&file, r#"{"sort_by_quality": true}"#).unwrap();
+        assert_eq!(places.sort_mode(), SortMode::ByQuality);
+        std::fs::write(&file, r#"{"sort_by_quality": false}"#).unwrap();
+        assert_eq!(places.sort_mode(), SortMode::Flat);
+        // An explicit choice always wins, and keeps the old switch in step.
+        places.set_sort_mode("by_date").unwrap();
+        assert_eq!(places.sort_mode(), SortMode::ByDate);
+        assert!(places.sort_by_quality(), "a non-flat mode leaves the old switch on");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

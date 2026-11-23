@@ -1,5 +1,5 @@
 <script>
-  import { fileManager } from "$lib/platform.js";
+  import { fileManager, wifiHint } from "$lib/platform.js";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Camera from "@lucide/svelte/icons/camera";
   import Folder from "@lucide/svelte/icons/folder";
@@ -69,6 +69,17 @@
     totals.eta_seconds ?? (totals.rate > 0 ? (totals.bytes - totals.received) / totals.rate : NaN),
   );
 
+  let pathCopied = $state(false);
+  async function copyPath() {
+    try {
+      await navigator.clipboard.writeText(job.destination);
+      pathCopied = true;
+      setTimeout(() => (pathCopied = false), 1500);
+    } catch {
+      /* ignore */
+    }
+  }
+
   let logOpen = $state(false);
   let logCopied = $state(false);
   async function copyLog() {
@@ -115,7 +126,7 @@
       {#if !finished}
         <Button variant="outline" size="sm" onclick={onCancel} disabled={cancelling}>Cancel</Button>
       {:else}
-        <Button size="sm" onclick={onReset}>{job.phase === "done" ? "Done" : "Start over"}</Button>
+        <Button size="sm" onclick={onReset}>{job.phase === "done" ? "New copy" : "Start over"}</Button>
       {/if}
     </div>
 
@@ -154,8 +165,11 @@
 
     {#if job.phase === "manual_join" && job.wifi.password}
       <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/20 dark:bg-amber-500/5">
+        <!-- The only step a tablet always needs: iPadOS and Android keep
+             joining a network to themselves, so the person taps it in
+             Settings and the copy picks up from there. -->
         <div class="text-sm font-medium text-amber-900 dark:text-amber-200">
-          Join this network from the Wi-Fi menu. Offload carries on by itself once you're connected.
+          {wifiHint ?? "Join this network from the Wi-Fi menu."} Offload carries on by itself once you're connected.
         </div>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <CopyField label="Network" value={job.wifi.ssid} />
@@ -176,7 +190,7 @@
           </div>
           <div class="text-[13px] tabular-nums text-muted-foreground">{bytes(totals.received)} / {bytes(totals.bytes)}</div>
         </div>
-        <Progress value={pct} class={["mt-3 h-1.5", job.phase === "done" && "[&>[data-slot=progress-indicator]]:bg-ok"]} />
+        <Progress value={pct} class={["mt-3 h-1.5", job.phase === "done" && "[&>[data-slot=progress-indicator]]:bg-ok", job.paused && "[&>[data-slot=progress-indicator]]:bg-muted-foreground"]} />
         <div class="mt-2 flex justify-between text-[12px] tabular-nums text-muted-foreground">
           <span>{copying ? (job.paused ? "Paused · resume any time" : rate(totals.rate)) : `Took ${duration(elapsed)}`}</span>
           <span>{copying && !job.paused && eta > 0 ? `${duration(eta)} left` : totals.failed ? `${totals.failed} failed` : ""}</span>
@@ -188,6 +202,7 @@
       <div class="mt-4 flex items-center gap-3 rounded-lg border py-1.5 pl-3 pr-1.5">
         <Folder class="size-4 shrink-0 text-muted-foreground" />
         <code class="min-w-0 flex-1 truncate font-mono text-[12.5px]" title={job.destination}>{job.destination}</code>
+        <Button variant="ghost" size="sm" onclick={copyPath}>{pathCopied ? "Copied" : "Copy"}</Button>
         <Button variant="outline" size="sm" onclick={() => api.reveal(job.destination).catch((e) => toast.error(e.message))}>
           Show in {fileManager}
         </Button>
@@ -206,7 +221,10 @@
 
   {#if job.phase === "done"}<CloudPanel {job} />{/if}
 
-  {#if job.files.length}<FileList files={job.files} phase={job.phase} destination={job.destination} />{/if}
+  <!-- Keyed on the job so a new copy gets fresh filters and scroll, not the last one's. -->
+  {#if job.files.length}
+    {#key job.started_at}<FileList files={job.files} phase={job.phase} destination={job.destination} />{/key}
+  {/if}
 
   {#if job.log?.length}
     <div>
