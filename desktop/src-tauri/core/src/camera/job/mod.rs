@@ -282,6 +282,46 @@ fn now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
+/// Where a copy's time goes, for the connection log (#14 in docs/PLAN.md).
+/// `files` is time inside each file's download; `ledger` is time writing the
+/// save folder's ledger; whatever is left of the copy's wall time is the gap
+/// between files (connection setup, naming, folders, queue bookkeeping).
+#[derive(Default)]
+struct Timing {
+    copy_started: Option<Instant>,
+    files: u32,
+    bytes: u64,
+    file_secs: f64,
+    ledger_secs: f64,
+    ledger_writes: u32,
+}
+
+/// The save folder's ledger, read once per job and written back in batches.
+/// Before, every finished file re-read, re-parsed, pretty-printed and
+/// rewrote the whole ledger, which grows for the life of the folder: at
+/// 20,000 entries that was ~25 ms per file (tests/job.rs
+/// `ledger_cost_in_a_long_lived_folder`).
+///
+/// Batching is safe: a copy that finished but whose entry was not yet
+/// written is still recognised by `mark_existing`, by name and size in its
+/// folder. The one thing a crash between writes can lose is the entry for a
+/// file saved under a clash-avoiding name (`-1`, `-2` …), which would then be
+/// copied again rather than skipped. Writes are frequent enough to keep that
+/// window to a couple of seconds.
+#[derive(Default)]
+struct LedgerCache {
+    map: Option<serde_json::Map<String, Value>>,
+    unsaved: usize,
+    saved_at: Option<Instant>,
+}
+
+const LEDGER_EVERY_FILES: usize = 8;
+const LEDGER_EVERY: Duration = Duration::from_secs(2);
+
+fn mb(bytes: u64) -> f64 {
+    bytes as f64 / 1_000_000.0
+}
+
 struct Inner {
     camera_id: String,
     camera_name: String,
@@ -290,6 +330,8 @@ struct Inner {
     started_at: f64,
     state: Mutex<State>,
     cancel: AtomicBool,
+    timing: Mutex<Timing>,
+    ledger: Mutex<LedgerCache>,
     /// Called after every change to `state` (see [`Offload::on_change`]).
     watcher: Mutex<Option<ChangeFn>>,
 }
@@ -366,6 +408,8 @@ impl Offload {
                 }),
                 cancel: AtomicBool::new(false),
                 watcher: Mutex::new(None),
+                timing: Mutex::new(Timing::default()),
+                ledger: Mutex::new(LedgerCache::default()),
             }),
             thread: Arc::new(Mutex::new(None)),
         }
@@ -610,6 +654,8 @@ impl Offload {
             st.rate = 0.0;
             st.paused = false;
         }
+        self.flush_ledger();
+        self.log_timing();
         match result {
             Ok(()) => {
                 self.set_phase("done");
@@ -693,7 +739,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let a = dir.join("clip.MP4");
         fs::write(&a, b"x").unwrap();
-        assert_eq!(unique(&a), dir.join("clip-1.MP4"));
+        assert_eq!(unique(&a).unwrap(), dir.join("clip-1.MP4"));
         fs::remove_dir_all(&dir).unwrap();
     }
 }

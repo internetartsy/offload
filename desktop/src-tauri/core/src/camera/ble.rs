@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use super::datalink::Log;
 use super::job::{EventFn, Pairing};
-use super::models::{classify_dji, AdvertInfo};
+use super::models::{classify, AdvertInfo};
 use super::pairing::{describe, wifi_mode_label, Event, PairingProtocol, WifiCredentials, CHAR_NOTIFY, CHAR_WRITE, SERVICE};
 
 const WRITE_SPACING: Duration = Duration::from_millis(120); // fff5 drops back-to-back frames (Osmosis: 100–500 ms)
@@ -49,6 +49,8 @@ pub(crate) static FOUND: LazyLock<Mutex<HashMap<String, Peripheral>>> = LazyLock
 /// Whether macOS lets this process use Bluetooth. Its privacy guard kills a
 /// process that touches CoreBluetooth without the Bluetooth usage text in its
 /// Info.plist, which only the packaged Offload.app has (not `tauri dev`).
+/// iPadOS has the same guard, but there every build is a signed bundle with
+/// the key, so there is nothing to refuse.
 pub fn bluetooth_allowed() -> bool {
     if !cfg!(target_os = "macos") {
         return true;
@@ -65,7 +67,7 @@ pub fn permission() -> &'static str {
     if !bluetooth_allowed() {
         return "unavailable";
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         use objc2_core_bluetooth::{CBManager, CBManagerAuthorization};
         // SAFETY: a class property read; it allocates no manager and shows no prompt.
@@ -77,7 +79,7 @@ pub fn permission() -> &'static str {
             _ => "not_determined",
         };
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     "granted"
 }
 
@@ -123,7 +125,7 @@ pub fn scan_for(seconds: f64, include_gopro: bool) -> Result<Vec<AdvertInfo>, St
             let id = p.id().to_string();
             let services: Vec<String> = props.services.iter().map(|u| u.to_string()).collect();
             let gopro = || if include_gopro { super::gopro::classify(&id, props.local_name.as_deref(), props.rssi, &services) } else { None };
-            if let Some(advert) = classify_dji(&id, props.local_name.as_deref(), props.rssi, &props.manufacturer_data).or_else(gopro) {
+            if let Some(advert) = classify(&id, props.local_name.as_deref(), props.rssi, &props.manufacturer_data).or_else(gopro) {
                 FOUND.lock().unwrap().insert(id, p.clone());
                 cameras.push(advert.info());
             }

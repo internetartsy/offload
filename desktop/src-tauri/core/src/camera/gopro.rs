@@ -31,6 +31,7 @@ use super::http;
 use super::job::{MediaSource, Stop};
 use super::manifest::MediaFile;
 use super::models::{Advert, CameraModel};
+use super::support::Route;
 
 /// Where a GoPro answers HTTP once you are on its Wi-Fi.
 pub const HOST: &str = "10.5.5.9";
@@ -101,7 +102,7 @@ pub fn classify(address: &str, name: Option<&str>, rssi: Option<i16>, services: 
     }
     let label = name.filter(|n| !n.trim().is_empty()).unwrap_or("GoPro").to_string();
     let label = if label.to_lowercase().starts_with("gopro") { label } else { format!("GoPro ({label})") };
-    Some(Advert { address: address.into(), name: label.clone(), rssi, model: Some(CameraModel::gopro(&label)), unsupported: None })
+    Some(Advert { address: address.into(), name: label.clone(), rssi, model: Some(CameraModel::gopro(&label)), unsupported: None, route: Route::Direct, reason: None })
 }
 
 /// Everything a real GoPro offload uses: Open GoPro pairing over Bluetooth,

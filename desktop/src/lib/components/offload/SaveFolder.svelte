@@ -31,7 +31,7 @@
 </script>
 
 {#if places}
-  <div class="flex items-center gap-3 rounded-xl bg-card p-3 sm:p-4">
+  <div class="tap-row flex items-center gap-3 rounded-xl bg-card p-3 sm:p-4">
     <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background">
       <Folder class="size-[18px]" />
     </span>
@@ -56,19 +56,25 @@
             <span class="truncate font-mono">{r.display}</span>
           </button>
         {/each}
-        <div class="my-1 border-t"></div>
-        <button
-          class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-muted"
-          onclick={() => run(() => api.chooseDestination())}
-        >
-          <span class="w-4 shrink-0"></span>Choose another folder…
-        </button>
+        {#if places.can_choose || places.destination !== places.default}
+          <div class="my-1 border-t"></div>
+        {/if}
+        <!-- `can_choose` is false on a tablet, where there is no path outside
+             the app to pick; the recent list and the default still work. -->
+        {#if places.can_choose}
+          <button
+            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-muted"
+            onclick={() => run(() => api.chooseDestination())}
+          >
+            <span class="w-4 shrink-0"></span>Choose another folder…
+          </button>
+        {/if}
         {#if places.destination !== places.default}
           <button
             class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] text-muted-foreground hover:bg-muted"
             onclick={() => run(() => api.setDestination(places.default))}
           >
-            <span class="w-4 shrink-0"></span>Back to ~/Movies/Offload
+            <span class="w-4 shrink-0"></span>Back to {places.default_display}
           </button>
         {/if}
       </Popover.Content>

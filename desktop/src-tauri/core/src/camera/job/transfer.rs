@@ -5,6 +5,7 @@ use super::*;
 impl Offload {
     pub(super) fn copy(&self) -> Result<(), Stop> {
         self.set_phase("copying");
+        self.inner.timing.lock().unwrap().copy_started = Some(Instant::now());
         if !self.state().files.iter().any(|f| f.status == Status::Queued) {
             self.step("copy", "done", if self.inner.env.choose { "Nothing chosen" } else { "Nothing new to copy" });
             return Ok(());
@@ -217,7 +218,11 @@ impl Offload {
                 }
                 Ok(Some(received)) => {
                     if final_path.exists() {
-                        final_path = unique(&final_path); // same name, different file: never overwrite
+                        // same name, different file: never overwrite — fail loudly if we run out of slots
+                        final_path = match unique(&final_path) {
+                            Ok(p) => p,
+                            Err(e) => return Err(Stop::Failed(e)),
+                        };
                     }
                     if let Err(e) = fs::rename(&part, &final_path) {
                         return Err(Stop::Failed(format!("Could not save {}: {e}", media.name())));
@@ -232,7 +237,18 @@ impl Offload {
                             f.media.size = received;
                         }
                     }
-                    self.log(&format!("copied {} ({received} bytes) in {:.1}s", media.name(), started.elapsed().as_secs_f64()));
+                    let secs = started.elapsed().as_secs_f64();
+                    {
+                        let mut t = self.inner.timing.lock().unwrap();
+                        t.files += 1;
+                        t.bytes += received;
+                        t.file_secs += secs;
+                    }
+                    self.log(&format!(
+                        "copied {} ({received} bytes) in {secs:.2}s · {:.1} MB/s",
+                        media.name(),
+                        if secs > 0.0 { mb(received) / secs } else { 0.0 }
+                    ));
                     // `whole_file_digest` is set only when the bytes received were
                     // hashed end to end and matched the file on disk, so it is proof
                     // rather than a label. A resumed copy cannot produce one; it is

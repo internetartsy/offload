@@ -4,6 +4,8 @@
 //! Engine (step 4): `ble` (scan + pairing over btleplug), `wifi` (join the
 //! camera's network), `datalink` (UDP session + media list), `http`
 //! (resumable downloads), `job` (the transfer), `places` (save folder).
+//! `support` is the product-facing camera table (which body, which route) and
+//! `host` what the running platform can do (desktop, tablet or phone).
 //! The stand-in camera the tests use lives in `tests/support/`, not here.
 
 pub mod ble;
@@ -11,10 +13,13 @@ pub mod datalink;
 pub mod duml;
 pub mod gopro;
 pub mod gopro_ble;
+pub mod history;
+pub mod host;
 pub mod http;
 pub mod job;
 pub mod manifest;
 pub mod models;
 pub mod pairing;
 pub mod places;
+pub mod support;
 pub mod wifi;

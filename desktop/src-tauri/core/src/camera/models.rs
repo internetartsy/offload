@@ -14,6 +14,8 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
+use super::support::{self, Route};
+
 pub const DJI_COMPANY_IDS: [u16; 3] = [0x08AA, 0xF7AA, 0xE5C0];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -101,10 +103,11 @@ pub fn find_model(name: &str) -> Option<CameraModel> {
     models().into_iter().find(|m| m.name == name)
 }
 
-/// The Osmo 360 pairs and hands over credentials, but its access point never
-/// comes up for a third-party client, so it is listed as unsupported.
+/// A DJI body that pairs and hands over credentials but whose access point
+/// never comes up for a third-party client (the Osmo 360). The table lives in
+/// [`support`](super::support) with the rest of the product's answers.
 pub fn unsupported(model_id: u16) -> Option<&'static str> {
-    (model_id == 0x0017).then_some("Osmo 360")
+    support::dji_closed(model_id)
 }
 
 fn product_type_to_model(product: u16) -> Option<u16> {
@@ -179,9 +182,26 @@ pub struct Advert {
     pub rssi: Option<i16>,
     pub model: Option<CameraModel>,
     pub unsupported: Option<String>,
+    /// How this body's clips get across, for the picker's one-line reason.
+    pub route: Route,
+    pub reason: Option<&'static str>,
 }
 
-/// What the camera list shows: the same keys as Python's `Advert.to_dict()`.
+impl Advert {
+    /// A body the engine in this folder can read straight from.
+    fn direct(address: &str, name: String, rssi: Option<i16>, model: CameraModel) -> Self {
+        Self { address: address.into(), name, rssi, model: Some(model), unsupported: None, route: Route::Direct, reason: None }
+    }
+
+    /// A body that shows up in the scan but is read some other way (or not
+    /// yet at all); `label` is what to call it and `reason` why.
+    fn indirect(address: &str, name: String, rssi: Option<i16>, label: String, route: Route, reason: Option<&'static str>) -> Self {
+        Self { address: address.into(), name, rssi, model: None, unsupported: Some(label), route, reason }
+    }
+}
+
+/// What the camera list shows: the same keys as Python's `Advert.to_dict()`,
+/// plus the route and its reason.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AdvertInfo {
     pub id: String,
@@ -191,6 +211,8 @@ pub struct AdvertInfo {
     pub supported: bool,
     pub verified: bool,
     pub brand: Option<&'static str>,
+    pub route: Route,
+    pub reason: Option<&'static str>,
 }
 
 impl Advert {
@@ -203,9 +225,15 @@ impl Advert {
             supported: self.model.is_some(),
             verified: self.model.as_ref().is_some_and(|m| m.verified),
             brand: self.model.as_ref().map(|m| m.brand),
+            route: self.route,
+            reason: self.reason,
         }
     }
 }
+
+/// Offload doesn't know this body: it advertises as a DJI camera but neither
+/// its model id nor its name matches anything in [`models`].
+pub const UNKNOWN_DJI: &str = "Offload doesn't know this camera yet. Copy it with your phone for now.";
 
 /// Turn a raw advertisement into an Advert, or None if it is not a DJI camera.
 pub fn classify_dji(address: &str, name: Option<&str>, rssi: Option<i16>, manufacturer_data: &HashMap<u16, Vec<u8>>) -> Option<Advert> {
@@ -217,18 +245,28 @@ pub fn classify_dji(address: &str, name: Option<&str>, rssi: Option<i16>, manufa
     }
     let model_id = payload.and_then(model_id_from_payload);
     if let Some(label) = model_id.and_then(unsupported) {
-        return Some(Advert {
-            address: address.into(),
-            name: name.map_or_else(|| label.to_string(), str::to_string),
-            rssi,
-            model: None,
-            unsupported: Some(label.into()),
-        });
+        let shown = name.map_or_else(|| label.to_string(), str::to_string);
+        return Some(Advert::indirect(address, shown, rssi, label.into(), Route::Phone, Some(support::CLOSED_WIFI)));
     }
     let model = resolve(model_id, name);
     let label = name.map(str::to_string).or_else(|| model.as_ref().map(|m| m.name.clone())).unwrap_or_else(|| "DJI device".into());
-    let unsupported = model.is_none().then(|| "Unknown DJI device".to_string());
-    Some(Advert { address: address.into(), name: label, rssi, model, unsupported })
+    Some(match model {
+        Some(model) => Advert::direct(address, label, rssi, model),
+        None => Advert::indirect(address, label, rssi, "Unknown DJI device".into(), Route::Phone, Some(UNKNOWN_DJI)),
+    })
+}
+
+/// Turn a raw advertisement into an Advert whoever made the camera, so the
+/// picker can name an Insta360 body and say how its clips get across instead
+/// of leaving it out of the list. DJI is tried first: it is the only brand
+/// with manufacturer data Offload can decode.
+pub fn classify(address: &str, name: Option<&str>, rssi: Option<i16>, manufacturer_data: &HashMap<u16, Vec<u8>>) -> Option<Advert> {
+    if let Some(advert) = classify_dji(address, name, rssi, manufacturer_data) {
+        return Some(advert);
+    }
+    let label = support::insta360_from_name(name.unwrap_or(""))?;
+    let shown = name.map_or_else(|| label.to_string(), str::to_string);
+    Some(Advert::indirect(address, shown, rssi, label.into(), Route::Phone, Some(support::INSTA360_SDK)))
 }
 
 #[cfg(test)]
@@ -270,6 +308,31 @@ mod tests {
         assert_eq!(by_name.name, "Osmo Pocket 3");
         let xtra = resolve(Some(0x0015), Some("Xtra Muse")).unwrap();
         assert_eq!((xtra.name.as_str(), xtra.datalink_port, xtra.tcp_poke, xtra.verified), ("Xtra (Osmo Action 5 Pro)", 10004, false, true));
+    }
+
+    #[test]
+    fn insta360_is_named_and_routed_through_the_phone() {
+        // No manufacturer data: Insta360's advert payload has never been captured.
+        let x5 = classify("u", Some("Insta360 X5 9931"), Some(-55), &HashMap::new()).unwrap();
+        assert_eq!(x5.info().model.as_deref(), Some("Insta360 X5"));
+        assert!(!x5.info().supported);
+        assert_eq!(x5.info().route, Route::Phone);
+        assert_eq!(x5.info().reason, Some(super::support::INSTA360_SDK));
+        // A DJI body still goes down the direct route through the same entry point.
+        let pocket = classify("u", Some("OsmoAction4-1"), Some(-60), &mfr(0x08AA, &[0x14, 0x00])).unwrap();
+        assert_eq!(pocket.info().route, Route::Direct);
+        assert!(pocket.info().supported);
+        // Anything else is still left out of the list.
+        assert!(classify("u", Some("Headphones"), Some(-40), &mfr(0x004C, &[1])).is_none());
+    }
+
+    #[test]
+    fn every_listed_body_says_how_its_clips_get_across() {
+        let o360 = classify("u", Some("Osmo360-1"), Some(-60), &mfr(0x08AA, &[0x17, 0x00])).unwrap().info();
+        assert_eq!((o360.route, o360.reason), (Route::Phone, Some(super::support::CLOSED_WIFI)));
+        let unknown = classify("u", Some("OsmoSomethingNew"), Some(-60), &mfr(0x08AA, &[0xEE, 0x00])).unwrap().info();
+        assert_eq!((unknown.route, unknown.reason), (Route::Phone, Some(UNKNOWN_DJI)));
+        assert_eq!(unknown.model.as_deref(), Some("Unknown DJI device"));
     }
 
     #[test]

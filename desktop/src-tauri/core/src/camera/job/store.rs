@@ -29,10 +29,13 @@ pub fn safe_name(name: &str) -> String {
     if stripped.is_empty() { cleaned } else { stripped.to_string() }
 }
 
-pub(super) fn unique(path: &Path) -> PathBuf {
+pub(super) fn unique(path: &Path) -> Result<PathBuf, String> {
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let suffix = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
-    (1..10_000).map(|n| path.with_file_name(format!("{stem}-{n}{suffix}"))).find(|p| !p.exists()).unwrap_or_else(|| path.to_path_buf())
+    (1..10_000)
+        .map(|n| path.with_file_name(format!("{stem}-{n}{suffix}")))
+        .find(|p| !p.exists())
+        .ok_or_else(|| format!("Could not find a free name for {} after 9 999 attempts — clear old files and try again", path.display()))
 }
 
 pub(super) fn part_path(final_path: &Path) -> PathBuf {
@@ -46,12 +49,68 @@ impl Offload {
         format!("{}|{}", self.inner.model.name, media.remote_path())
     }
 
-    pub(super) fn read_ledger(&self) -> serde_json::Map<String, Value> {
+    /// One line for the connection log saying where the copy's time went.
+    /// Logged whether the copy finished, failed or was cancelled.
+    pub(super) fn log_timing(&self) {
+        let t = self.inner.timing.lock().unwrap();
+        let Some(started) = t.copy_started else { return };
+        let wall = started.elapsed().as_secs_f64();
+        let between = (wall - t.file_secs - t.ledger_secs).max(0.0);
+        let line = format!(
+            "timing: {} files, {:.1} MB in {wall:.2}s · copying {:.2}s ({:.1} MB/s) · ledger {:.3}s in {} writes · between files {between:.2}s",
+            t.files,
+            mb(t.bytes),
+            t.file_secs,
+            if t.file_secs > 0.0 { mb(t.bytes) / t.file_secs } else { 0.0 },
+            t.ledger_secs,
+            t.ledger_writes,
+        );
+        drop(t);
+        self.log(&line);
+    }
+
+    fn load_ledger(&self) -> serde_json::Map<String, Value> {
         fs::read_to_string(self.inner.env.destination.join(LEDGER))
             .ok()
             .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-            .and_then(|v| v.as_object().cloned())
+            .and_then(|v| match v {
+                Value::Object(map) => Some(map),
+                _ => None,
+            })
             .unwrap_or_default()
+    }
+
+    /// The ledger as this job knows it: read from disk the first time, then
+    /// kept in memory with this job's own entries added.
+    pub(super) fn read_ledger(&self) -> serde_json::Map<String, Value> {
+        let mut cache = self.inner.ledger.lock().unwrap();
+        cache.map.get_or_insert_with(|| self.load_ledger()).clone()
+    }
+
+    /// Write the in-memory ledger to disk, replacing the file atomically.
+    fn save_ledger(&self, cache: &mut LedgerCache) {
+        let Some(map) = cache.map.as_ref() else { return };
+        let started = Instant::now();
+        let path = self.inner.env.destination.join(LEDGER);
+        let tmp = path.with_extension("tmp");
+        // Compact: the ledger is read by programs, and pretty-printing a big
+        // one roughly doubles its size for no reader's benefit.
+        if fs::write(&tmp, serde_json::to_string(map).unwrap_or_default()).is_ok() && fs::rename(&tmp, &path).is_ok() {
+            cache.unsaved = 0;
+        }
+        cache.saved_at = Some(Instant::now());
+        let mut t = self.inner.timing.lock().unwrap();
+        t.ledger_writes += 1;
+        t.ledger_secs += started.elapsed().as_secs_f64();
+    }
+
+    /// Write anything not yet on disk. Called once when the job ends, on
+    /// every path: finished, cancelled or failed.
+    pub(super) fn flush_ledger(&self) {
+        let mut cache = self.inner.ledger.lock().unwrap();
+        if cache.unsaved > 0 {
+            self.save_ledger(&mut cache);
+        }
     }
 
     /// SHA-256 of a file on disk, streamed so a 4 GB clip costs one buffer.
@@ -86,16 +145,17 @@ impl Offload {
     }
 
     pub(super) fn remember(&self, media: &MediaFile, local: &Path, size: u64, checksum: Option<&str>) {
-        let mut ledger = self.read_ledger();
         let mut entry = json!({"local": local.to_string_lossy(), "bytes": size});
         if let Some(sum) = checksum {
             entry["sha256"] = json!(sum);
         }
-        ledger.insert(self.ledger_key(media), entry);
-        let path = self.inner.env.destination.join(LEDGER);
-        let tmp = path.with_extension("tmp");
-        if fs::write(&tmp, serde_json::to_string_pretty(&Value::Object(ledger)).unwrap_or_default()).is_ok() {
-            let _ = fs::rename(&tmp, &path);
+        let key = self.ledger_key(media);
+        let mut cache = self.inner.ledger.lock().unwrap();
+        cache.map.get_or_insert_with(|| self.load_ledger()).insert(key, entry);
+        cache.unsaved += 1;
+        let due = cache.unsaved >= LEDGER_EVERY_FILES || cache.saved_at.is_none_or(|t| t.elapsed() >= LEDGER_EVERY);
+        if due {
+            self.save_ledger(&mut cache);
         }
     }
 
@@ -140,7 +200,7 @@ impl Offload {
                 fs::create_dir_all(parent)?;
             }
             if target.exists() {
-                target = unique(&target); // never overwrite what is already on the drive
+                target = unique(&target).map_err(std::io::Error::other)?; // never overwrite what is already on the drive
             }
             let part = part_path(&target);
             fs::copy(saved, &part)?;

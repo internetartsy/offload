@@ -50,14 +50,25 @@ fn free_space(path: String) -> Result<u64, String> {
 fn capabilities(state: Shared) -> Value {
     let st = state.lock().unwrap();
     let permission = camera::ble::permission();
+    let host = camera::host::current();
     json!({
         "bluetooth": permission != "unavailable",
         "bluetooth_permission": permission,
         "bluetooth_reason": if permission == "unavailable" { json!("This is a development build: macOS only lets the packaged Offload.app use Bluetooth.") } else { Value::Null },
         "platform": std::env::consts::OS,
+        // What this platform can do, so the window never has to guess from
+        // the user agent what the engine already knows (`src/lib/platform.js`).
+        "host": host,
         "destination": st.places.destination().to_string_lossy(),
         "models": models::models().iter().map(|m| json!({"name": m.name, "verified": m.verified})).collect::<Vec<_>>(),
     })
+}
+
+/// Every camera Offload has an answer for, and how its clips get across.
+/// One table serves the window, the docs and the site.
+#[tauri::command]
+fn supported_cameras() -> Value {
+    json!({"cameras": camera::support::catalogue()})
 }
 
 /// Cameras nearby (a blocking Bluetooth scan, so it runs off the main thread).
@@ -256,6 +267,17 @@ fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_sort_mode(&mode)?;
     Ok(st.places.view())
+}
+
+// ---- copy history -----------------------------------------------------------
+
+/// How much Offload has copied, per camera, per save folder and per shoot
+/// month, from the ledger in the current and recent save folders. A folder
+/// on a drive that is not connected is reported, not skipped.
+#[tauri::command]
+fn copy_history(state: Shared) -> Value {
+    let folders = state.lock().unwrap().places.history_folders();
+    camera::history::summarise(&folders)
 }
 
 // ---- paid plan (license) ----------------------------------------------------
@@ -473,6 +495,7 @@ pub fn run() {
             app_version,
             free_space,
             capabilities,
+            supported_cameras,
             scan,
             open_bluetooth_settings,
             quit_app,
@@ -490,6 +513,7 @@ pub fn run() {
             set_sorting,
             set_sort_mode,
             set_verify_copies,
+            copy_history,
             cloud_state,
             cloud_save_destination,
             cloud_remove_destination,
