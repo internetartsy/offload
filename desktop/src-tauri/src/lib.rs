@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 
 use camera::job::{real_environment, Offload};
 use camera::models::{self, find_model, resolve};
@@ -52,14 +52,25 @@ fn free_space(path: String) -> Result<u64, String> {
 fn capabilities(state: Shared) -> Value {
     let st = state.lock().unwrap();
     let permission = camera::ble::permission();
+    let host = camera::host::current();
     json!({
         "bluetooth": permission != "unavailable",
         "bluetooth_permission": permission,
         "bluetooth_reason": if permission == "unavailable" { json!("This is a development build: macOS only lets the packaged Offload.app use Bluetooth.") } else { Value::Null },
         "platform": std::env::consts::OS,
+        // What this platform can do, so the window never has to guess from
+        // the user agent what the engine already knows (`src/lib/platform.js`).
+        "host": host,
         "destination": st.places.destination().to_string_lossy(),
         "models": models::models().iter().map(|m| json!({"name": m.name, "verified": m.verified})).collect::<Vec<_>>(),
     })
+}
+
+/// Every camera Offload has an answer for, and how its clips get across.
+/// One table serves the window, the docs and the site.
+#[tauri::command]
+fn supported_cameras() -> Value {
+    json!({"cameras": camera::support::catalogue()})
 }
 
 /// Cameras nearby (a blocking Bluetooth scan, so it runs off the main thread).
@@ -96,7 +107,7 @@ fn offload_state(state: Shared) -> Value {
 
 /// Start pulling from one camera. One offload at a time.
 #[tauri::command]
-fn start(state: Shared, id: String, name: Option<String>, model: Option<String>) -> Result<Value, String> {
+fn start(app: tauri::AppHandle, state: Shared, id: String, name: Option<String>, model: Option<String>) -> Result<Value, String> {
     let mut st = state.lock().unwrap();
     if st.job.as_ref().is_some_and(|j| !j.finished()) {
         return Err("an offload is already running".into());
@@ -109,6 +120,11 @@ fn start(state: Shared, id: String, name: Option<String>, model: Option<String>)
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     env.mirror = st.places.secondary_destination();
     let job = Offload::new(&id, &label, camera_model, env);
+    // Tell the window when a step or the phase changes, so it fetches the
+    // new state at once rather than on its next 400 ms poll.
+    job.on_change(move || {
+        let _ = app.emit("offload-changed", ());
+    });
     job.start();
     let snap = job.snapshot();
     st.job = Some(job);
@@ -203,6 +219,17 @@ fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_sort_mode(&mode)?;
     Ok(st.places.view())
+}
+
+// ---- copy history -----------------------------------------------------------
+
+/// How much Offload has copied, per camera, per save folder and per shoot
+/// month, from the ledger in the current and recent save folders. A folder
+/// on a drive that is not connected is reported, not skipped.
+#[tauri::command]
+fn copy_history(state: Shared) -> Value {
+    let folders = state.lock().unwrap().places.history_folders();
+    camera::history::summarise(&folders)
 }
 
 // ---- paid plan (license) ----------------------------------------------------
@@ -420,6 +447,7 @@ pub fn run() {
             app_version,
             free_space,
             capabilities,
+            supported_cameras,
             scan,
             open_bluetooth_settings,
             quit_app,
@@ -436,6 +464,7 @@ pub fn run() {
             set_secondary_destination,
             set_sorting,
             set_sort_mode,
+            copy_history,
             cloud_state,
             cloud_save_destination,
             cloud_remove_destination,

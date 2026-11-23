@@ -21,27 +21,49 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Interface only, no engine (calls fail outside the app) | `npm run dev` → http://localhost:1420 |
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
+| Layout tests | `npm run test:ui` (`node --test`, nothing to install) |
 | Check the screens (undefined names, missing engine calls; also in CI) | `npm run check` |
 | Update the installed app on this Mac (keeps all settings) | `npm run update:local` |
 | Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |
+| Installers on the system itself | `npm run build:windows` (nsis + msi), `npm run build:linux` (deb + AppImage) |
+| iPad / Android tablet | `npm run ios:init` then `ios:dev` / `ios:build`; `android:init` then `android:dev` / `android:build` |
 | Package (.app + .dmg) | `npm run package` (Tauri builds the .app; `scripts/make-dmg.sh` wraps it with hdiutil) |
 
 ## Where things are
 
-- `src/app.css` — Offload tokens (same palette as `../website/src/app.css`),
+- `src/app.css` — Offload tokens (the same palette as `src/app.css` in the
+  `offload-site` repo; change one, change the other),
   mapped onto the shadcn-svelte slots, plus the Bits UI state variants
   (`data-open`, `data-checked`, `data-horizontal` …) the components use.
 - `src/lib/components/ui/` — shadcn-svelte components, copied in and owned
   here. Restyle them for Offload (the button is already a pill with the red
   glow); add more with `npx shadcn-svelte@1.7.0 add <name> --no-deps`.
+- `src/lib/platform.js` — the words that differ between the five platforms
+  (macOS, Windows, Ubuntu, iPadOS, Android) and the user-agent guess the first
+  paint uses; the engine's own answer arrives in `capabilities.host`.
+  `src/lib/tablets.js` holds the tablet sizes and the three layouts
+  (`compact` / `regular` / `wide`, chosen on the window's shorter side), and
+  `src/lib/layout.svelte.js` keeps the current one on `<html data-layout>`
+  with `--tap` for the platform's tap-target floor. The `safe-*` classes in
+  `app.css` keep the layout clear of a tablet's status bar and home indicator.
 - `src/lib/native.js` — the only file the screens use to reach the engine.
   Same calls as the Python app's `api.js`, plus `pause`/`resume` and
   `freeSpace`, `openBluetoothSettings`. Every call is a Tauri command on real
   cameras and folders; outside the app (a plain browser) calls fail with a
   message saying so. There is no stand-in data in the app.
-- `src/lib/components/offload/` — the screens: AppHeader (appearance, quit),
-  CameraPicker + SaveFolder, SaveDialog, OffloadView + Stepper, FileList +
-  StorageSummary, CloudPanel (paid cloud backup under a finished copy).
+- `src/lib/components/offload/` — the screens: AppHeader (Transfer / Settings
+  tabs, appearance, quit), CameraPicker + SaveFolder, SaveDialog, OffloadView
+  + Stepper, FileList + StorageSummary, CloudPanel (paid cloud backup under a
+  finished copy), SettingsPanel (save folder, how clips are filed, cloud) +
+  CloudSettings. CloudDestinations holds the destination list and add form
+  that CloudPanel and CloudSettings share, so the two can't drift apart.
+  The two tabs live in `App.svelte`; the Transfer panel is hidden rather than
+  removed, so a running copy keeps its place while Settings is open.
+- `src-tauri/src/camera/support.rs` — the one camera table (which body, which
+  route: direct, phone or planned), behind the `supported_cameras` command;
+  `host.rs` — what the running platform can do (how the Wi-Fi is joined, where
+  a copy may land, whether Bluetooth is asked for), behind `capabilities.host`.
+  `docs/PLATFORMS.md` reads from both.
 - `src-tauri/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
   (media-list decoder, quality folders), `models` (DJI bodies, adverts),
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
@@ -105,15 +127,28 @@ SmartDelete ignores (tested 2026-10-17). Setup: `docs/RELEASE.md`.
 
 - New: job-wide Pause / Resume (`paused` in the snapshot).
 - Not here: receiving from a phone (the Python app's beta) and the GoPro
-  driver (Python `dev` branch). There is no Settings menu: appearance follows
-  the clock (light 07:00–19:00, dark otherwise; `src/lib/daynight.js`); the
-  sun/moon button flips it by hand until the next change-over; the power
-  button quits.
+  driver (Python `dev` branch).
+- Appearance is not a setting: it follows the clock (light 07:00–19:00, dark
+  otherwise; `src/lib/daynight.js`); the sun/moon button flips it by hand
+  until the next change-over; the power button quits. The Settings tab holds
+  the save folder, how clips are filed, and cloud backup.
+- How clips are filed is two switches (a folder per shoot day, a folder per
+  quality) over the engine's four `SortMode`s. A fresh install starts on day
+  + quality; an install carrying the older `sort_by_quality` switch keeps the
+  behaviour it had (`places::sort_mode`).
 - Windows 10/11 and Ubuntu 22.04+: same window, features and layout; they
   keep their own title bar (the toolbar's room for window buttons is
   macOS-only) and use their own words (`src/lib/platform.js`: Show in
-  File Explorer / Files, where to turn Bluetooth on). Ubuntu builds run on
+  File Explorer / Files, where to turn Bluetooth on). A new install saves to
+  `Videos/Offload` there, since only macOS has `Movies`. Ubuntu builds run on
   22.04 so they also work there (an app built on 24.04 needs 24.04's glibc).
+- iPadOS 16+ and Android 8+ are Tauri 2 targets of this same app: btleplug has
+  both backends, so pairing, the datalink and the copy need no change. One
+  piece of native work is left — joining the camera's Wi-Fi, which only
+  `NEHotspotConfiguration` / `WifiNetworkSpecifier` can do. Until that plugin
+  exists the job falls through to the manual join it already has
+  (`host::Join::Native`), so the person taps the camera's network in Settings
+  and the copy carries on. `docs/PLATFORMS.md` has the rest of the list.
 - Bluetooth refuses to start outside a packaged `.app` on macOS (a dev build
   would be killed by macOS); test cameras with the packaged app.
 
