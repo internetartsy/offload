@@ -135,8 +135,8 @@ SmartDelete ignores (tested 2026-10-17). Setup: `docs/RELEASE.md`.
 ## Differences from the Python app
 
 - New: job-wide Pause / Resume (`paused` in the snapshot).
-- Not here: receiving from a phone (the Python app's beta) and the GoPro
-  driver (Python `dev` branch).
+- Not here: receiving from a phone (the Python app's beta). GoPro is built
+  but off (see "GoPro (untested)" below).
 - Appearance is not a setting: it follows the clock (light 07:00–19:00, dark
   otherwise; `src/lib/daynight.js`); the sun/moon button flips it by hand
   until the next change-over; the power button quits. The Settings tab holds
@@ -189,6 +189,39 @@ join → datalink up (3 s) → 112 files listed → 3 clips copied (~37 MB/s).
   from Terminal while Offload holds the camera's Wi-Fi: it tells a camera
   problem from a macOS permission problem.
 - The connection log is `~/Library/Application Support/app.offload.desktop/logs/last-connection.log`.
+
+### Recording a new DJI body (Action 5 Pro, Action 6 …)
+
+The protocol tests run on captures in `src-tauri/fixtures/osmosis/`; the
+Action 5 Pro and Action 6 have none yet.
+
+1. Copy a few clips from that camera with Offload, so you know what's on it.
+2. With Offload still holding the camera's Wi-Fi, run
+   `cargo run -p offload-core --example probe_camera -- --save action5pro`.
+   It writes `action5pro.bin` (the raw first page) and `action5pro.bin.draft.txt`
+   (what the decoder read). It never overwrites a capture.
+3. Check the draft's names and sizes against the copied files (they are the
+   authority, not the decoder), then rename it to `.golden.txt` and add the
+   name to `CAPTURES` in `core/tests/golden.rs`.
+
+## GoPro (untested, off by default)
+
+`camera/gopro.rs` (Open GoPro 2.0: media list, bursts, media info, downloads,
+HTTP keep-alive, BLE framing) and `camera/gopro_ble.rs` (pair, readiness,
+Wi-Fi name and password, access point on, heartbeat) plug into the same job.
+`core/tests/gopro.rs` runs whole copies against `tests/support/gopro_sim.rs`.
+**No GoPro has been connected yet**, so it is hidden: a scan only lists GoPros
+(by their `0xFEA6` advert) when settings.json has `"experimental_gopro": true`,
+and there is deliberately no switch for it in the app. The website stays
+"coming soon" until a live copy works.
+
+To try one (HERO9 Black or newer): quit Offload, add
+`"experimental_gopro": true` to
+`~/Library/Application Support/app.offload.desktop/settings.json`, open
+Offload, put the GoPro in pairing mode (Preferences → Wireless Connections →
+Connect Device → GoPro Quik), Find my camera → Connect, allow pairing when
+macOS asks. Send `logs/last-connection.log` either way: lines start
+`gopro ble:` / `gopro:`.
 
 ## Rules
 

@@ -73,14 +73,15 @@ fn supported_cameras() -> Value {
 
 /// Cameras nearby (a blocking Bluetooth scan, so it runs off the main thread).
 #[tauri::command]
-async fn scan(seconds: Option<f64>) -> Value {
-    let found = tauri::async_runtime::spawn_blocking(move || camera::ble::scan(seconds.unwrap_or(6.0))).await;
+async fn scan(state: Shared<'_>, seconds: Option<f64>) -> Result<Value, String> {
+    let gopro = state.lock().unwrap().places.experimental_gopro();
+    let found = tauri::async_runtime::spawn_blocking(move || camera::ble::scan_for(seconds.unwrap_or(6.0), gopro)).await;
     let (cameras, error) = match found {
         Ok(Ok(list)) => (list.into_iter().map(|c| serde_json::to_value(c).unwrap()).collect::<Vec<_>>(), Value::Null),
         Ok(Err(e)) => (Vec::new(), json!(e)),
         Err(e) => (Vec::new(), json!(e.to_string())),
     };
-    json!({"cameras": cameras, "error": error})
+    Ok(json!({"cameras": cameras, "error": error}))
 }
 
 /// The header's power button. A copy cut off here resumes on the next connect
@@ -111,10 +112,15 @@ fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model:
         return Err("an offload is already running".into());
     }
     let label: String = name.unwrap_or_else(|| "DJI camera".into()).chars().take(80).collect();
-    let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
     let dest = st.places.ensure()?;
-    let identity = install_identity(&st.data_dir);
-    let mut env = real_environment(dest, st.places.sort_mode(), identity);
+    // GoPro: only while `experimental_gopro` is set (untested on hardware).
+    let gopro = st.places.experimental_gopro() && model.as_deref().unwrap_or(&label).to_lowercase().starts_with("gopro");
+    let (camera_model, mut env) = if gopro {
+        (camera::models::CameraModel::gopro(&label), camera::gopro::environment(dest, st.places.sort_mode()))
+    } else {
+        let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
+        (camera_model, real_environment(dest, st.places.sort_mode(), install_identity(&st.data_dir)))
+    };
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     env.mirror = st.places.secondary_destination();
     env.verify_checksum = st.places.verify_copies();

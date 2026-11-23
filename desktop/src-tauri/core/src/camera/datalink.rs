@@ -449,6 +449,13 @@ impl CameraLink {
         blob
     }
 
+    /// The raw bytes of the first media-list page, exactly as the camera sent
+    /// them: what a capture in `fixtures/osmosis/` holds. For recording a new
+    /// body's capture (`probe_camera --save`); the app itself uses `list_media`.
+    pub fn capture_first_page(&self) -> Vec<u8> {
+        self.collect_page(NEWEST_SD, NEWEST_INTERNAL, 15, false)
+    }
+
     /// Every file on the camera, newest first, walking older pages per store.
     pub fn list_media(&self, on_progress: &dyn Fn(usize)) -> Vec<MediaFile> {
         let (mut files, mut slices) = manifest::collect(&self.collect_page(NEWEST_SD, NEWEST_INTERNAL, 15, false));

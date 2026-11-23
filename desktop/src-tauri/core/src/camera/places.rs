@@ -232,6 +232,13 @@ impl Places {
         self.load().get("verify_copies").and_then(Value::as_bool).unwrap_or(true)
     }
 
+    /// GoPro support, while it is untested on hardware: only when
+    /// `"experimental_gopro": true` is put in settings.json by hand. There is
+    /// deliberately no switch for it in the app.
+    pub fn experimental_gopro(&self) -> bool {
+        self.load().get("experimental_gopro").and_then(Value::as_bool).unwrap_or(false)
+    }
+
     pub fn set_verify_copies(&self, enabled: bool) -> Result<(), String> {
         let mut data = self.load();
         data.insert("verify_copies".into(), json!(enabled));
@@ -339,6 +346,16 @@ mod tests {
         places.set_secondary_destination(None).unwrap();
         assert_eq!(places.secondary_destination(), None);
         assert_eq!(places.view()["secondary_connected"], false);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn gopro_stays_off_unless_settings_json_turns_it_on() {
+        let dir = temp("gopro");
+        let places = Places::new(dir.join("settings.json"));
+        assert!(!places.experimental_gopro(), "off for everyone by default");
+        std::fs::write(dir.join("settings.json"), r#"{"experimental_gopro": true}"#).unwrap();
+        assert!(Places::new(dir.join("settings.json")).experimental_gopro());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

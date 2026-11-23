@@ -11,6 +11,8 @@
 pub mod ble;
 pub mod datalink;
 pub mod duml;
+pub mod gopro;
+pub mod gopro_ble;
 pub mod history;
 pub mod host;
 pub mod http;

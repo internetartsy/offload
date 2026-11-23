@@ -84,6 +84,11 @@ pub trait MediaSource: Send {
     fn delete(&mut self, _media: &MediaFile) -> bool {
         false
     }
+    /// Where this brand serves its files, when it isn't the environment's
+    /// `http_host` / `http_port` (DJI's 192.168.2.1:80). GoPro: 10.5.5.9:8080.
+    fn address(&self) -> Option<(String, u16)> {
+        None
+    }
     fn close(&mut self);
 }
 
