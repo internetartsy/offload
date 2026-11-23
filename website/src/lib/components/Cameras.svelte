@@ -27,7 +27,7 @@
 </script>
 
 <section class="section" id="cameras" bind:this={section}>
-  <div class="brand-bar" aria-label="Supported camera brands">
+  <div class="brand-bar" aria-label="Camera brands">
     <div class="brand-track">
       {#each brands as b}<span class="brand-chip">{b}</span>{/each}
     </div>
@@ -43,7 +43,7 @@
     <SectionHead
       eyebrow="Cameras"
       title="Works with your action camera"
-      lead="DJI Osmo cameras connect straight to Offload. GoPro is on the way, and every other camera comes in through your phone."
+      lead="DJI Osmo cameras connect straight to Offload today. GoPro is on the way, and a phone route for every other camera is coming."
     />
     <div class="groups" use:reveal={{ stagger: 0.12 }}>
       {#each cameras.groups as group}

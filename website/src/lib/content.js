@@ -14,7 +14,7 @@ export const hero = {
   tag: "For action cameras · Mac · iPad · Android tablets · Windows and Ubuntu soon",
   lead: "Your clips, off any action camera and onto your computer.",
   leadEnd: "No cable, no phone, no cloud.",
-  sub: "Pairs over Bluetooth, copies over Wi-Fi at full quality, sorts by resolution as it lands. Mac, iPad and Android tablets today. DJI today, GoPro next, every other camera through your phone.",
+  sub: "Pairs over Bluetooth, copies over Wi-Fi at full quality, sorts by resolution as it lands. Mac, iPad and Android tablets today. DJI today; GoPro next, then other cameras through your phone.",
 };
 
 // Measured on a live Osmo Pocket 4 Pro → MacBook (2026-10-13).
@@ -307,13 +307,13 @@ export const cameras = {
     },
     {
       title: "Through your phone",
-      tag: "Any camera",
-      tone: "phone",
-      how: "Save clips to your phone with the camera's own app, then send them to your computer with Offload's phone route.",
+      tag: "Coming soon",
+      tone: "soon",
+      how: "Save clips to your phone with the camera's own app; Offload's phone route will send them on to your computer. It isn't in the Offload app yet; for now it runs as a separate receiver (see Connect).",
       models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "HoverAir X1", "HoverAir Versa", "Feiyu Pocket 3", "AgfaPhoto Realishot", "Osmo 360", "Akaso", "SJCAM", "Sony"],
     },
   ],
-  note: "Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they go through the phone.",
+  note: "Insta360 and Osmo 360 don't open their Wi-Fi to other apps, so they'll go through the phone route once it's in Offload.",
 };
 
 export const finalCta = {
@@ -379,7 +379,7 @@ export const downloads = {
     { label: "DJI Osmo Pocket", models: ["Osmo Pocket 4 Pro", "Osmo Pocket 4", "Osmo Pocket 3"] },
     { label: "DJI Osmo Action", models: ["Osmo Action 6", "Osmo Action 5 Pro", "Osmo Action 4", "Osmo Action 3", "Osmo Action 2", "Osmo Action", "Osmo Nano"] },
     { label: "GoPro", models: ["GoPro HERO13 Black", "GoPro HERO12 Black", "GoPro HERO11 Black", "GoPro HERO10 Black", "GoPro HERO9 Black", "GoPro HERO", "GoPro MAX"] },
-    { label: "Insta360 (Phone Relay)", models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "Osmo 360"] },
+    { label: "Insta360 (coming soon)", models: ["Insta360 X5", "Insta360 X4", "Insta360 X3", "Insta360 Ace Pro 2", "Insta360 Ace Pro", "Insta360 GO 3S", "Insta360 GO 3", "Osmo 360"] },
   ],
   systems: [
     {
