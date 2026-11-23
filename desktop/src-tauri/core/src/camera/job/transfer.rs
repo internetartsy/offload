@@ -91,7 +91,7 @@ impl Offload {
 
     pub(super) fn download(&self, index: usize) -> Result<(), Stop> {
         let mut media = self.state().files[index].media.clone();
-        let (host, port) = (self.inner.env.http_host.clone(), self.inner.env.http_port);
+        let (host, port) = self.with_source(|s| s.address()).flatten().unwrap_or_else(|| (self.inner.env.http_host.clone(), self.inner.env.http_port));
         self.with_source(|s| s.prepare(&mut media, &host, port));
         let folder = self.folder_for(&media);
         let _ = fs::create_dir_all(&folder); // created on first use, reused after

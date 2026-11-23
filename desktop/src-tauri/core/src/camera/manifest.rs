@@ -68,6 +68,9 @@ pub struct MediaFile {
     /// `"3840x2160"`; videos only.
     pub resolution: Option<String>,
     pub fps: Option<u32>,
+    /// When the camera says it was recorded, in seconds since 1970, if the list
+    /// carries it (GoPro does; DJI dates come from the file name instead).
+    pub created: Option<i64>,
 }
 
 fn dims(resolution: &str) -> Option<(u32, u32)> {
@@ -168,7 +171,12 @@ impl MediaFile {
             }
         });
         // Only the leading YYYYMMDD matters; DJI appends HHMMSS to the same block.
-        let seg = &digits?[..8];
+        let Some(digits) = digits else {
+            // No date in the name (GoPro's GX010042.MP4): the list's own
+            // recording time, as the camera's clock has it.
+            return self.created.filter(|t| *t > 0).map(civil_date);
+        };
+        let seg = &digits[..8];
         let (y, md) = seg.split_at(4);
         let (m, d) = md.split_at(2);
         // Basic validity: month 01-12, day 01-31
@@ -464,7 +472,7 @@ pub fn decode(manifest: &[u8]) -> Vec<MediaFile> {
             }
             fps = fps_between(manifest, h, next_head(manifest, h, hi));
         }
-        files.push(MediaFile { path: path.clone(), ext, handle, size, storage: None, proxy_ext: proxy, resolution, fps });
+        files.push(MediaFile { path: path.clone(), ext, handle, size, storage: None, proxy_ext: proxy, resolution, fps, created: None });
     }
     files
 }
@@ -525,9 +533,39 @@ pub fn draft_listing(files: &[MediaFile]) -> String {
         .collect()
 }
 
+
+/// `YYYY-MM-DD` for seconds since 1970 (UTC; a GoPro writes its local clock
+/// into this field, so that is the day shown on the camera). Howard Hinnant's
+/// days-to-civil algorithm, so no date library is needed.
+fn civil_date(secs: i64) -> String {
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_without_a_date_in_its_name_uses_the_recorded_time() {
+        let mut gopro = MediaFile { path: "100GOPRO/GX010042.MP4".into(), ext: "MP4".into(), ..Default::default() };
+        assert_eq!(gopro.shoot_date(), None);
+        gopro.created = Some(1_700_000_000); // 2023-11-14 22:13:20 UTC
+        assert_eq!(gopro.shoot_date().as_deref(), Some("2023-11-14"));
+        assert_eq!(civil_date(0), "1970-01-01");
+        assert_eq!(civil_date(951_782_400), "2000-02-29", "a leap day");
+        // A date in the name still wins.
+        let dji = MediaFile { path: "DCIM/DJI_001/DJI_20260714225011_0078_D".into(), ext: "MP4".into(), created: Some(1_700_000_000), ..Default::default() };
+        assert_eq!(dji.shoot_date().as_deref(), Some("2026-07-14"));
+    }
 
     fn file(resolution: Option<&str>, fps: Option<u32>, ext: &str) -> MediaFile {
         MediaFile { path: "DCIM/DJI_001/DJI_X".into(), ext: ext.into(), resolution: resolution.map(Into::into), fps, ..Default::default() }

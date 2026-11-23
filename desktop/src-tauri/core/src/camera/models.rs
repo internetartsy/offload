@@ -45,6 +45,21 @@ impl CameraModel {
     }
 
 
+    /// A GoPro body (`camera::gopro`). Not in [`models`] and never offered by a
+    /// scan: it hasn't copied from a real GoPro yet.
+    pub fn gopro(name: &str) -> Self {
+        Self {
+            name: name.into(),
+            model_id: None,
+            datalink_port: 0,
+            tcp_poke: false,
+            verified: false,
+            single_sd: true,
+            pairing_token: "",
+            brand: "gopro",
+        }
+    }
+
     /// The other datalink profile, for a body whose port is not known.
     pub fn alternate(&self) -> Self {
         let mut other = self.clone();
