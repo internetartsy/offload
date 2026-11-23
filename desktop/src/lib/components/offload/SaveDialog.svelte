@@ -17,14 +17,23 @@
   let busy = $state(false);
   let error = $state(null);
 
-  api.settings().then((p) => {
-    places = p;
-    selected = p.destination;
-  });
+  // A failed read must not leave an empty dialog with a disabled button and
+  // no reason: say what went wrong and offer to try again.
+  async function load() {
+    error = null;
+    try {
+      const p = await api.settings();
+      places = p;
+      selected = p.destination;
+    } catch (e) {
+      error = `Couldn't read your save folders: ${e?.message ?? e}`;
+    }
+  }
+  load();
 
   function label(o, i) {
     if (i === 0) return "Last used";
-    return o.path === places.default ? "Default" : "Recent";
+    return o.path === places?.default ? "Default" : "Recent";
   }
 
   async function chooseOther() {
@@ -102,15 +111,19 @@
           </label>
         {/each}
       </RadioGroup.Root>
-      <div class="px-2">
-        <button
-          class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50"
-          onclick={chooseOther}
-          disabled={busy}
-        >
-          <Plus class="size-4 shrink-0" /> Choose another folder…
-        </button>
-      </div>
+      <!-- `can_choose` is false on a tablet, where there is no path outside the
+           app to pick; the recent folders and the default still work. -->
+      {#if places.can_choose}
+        <div class="px-2">
+          <button
+            class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50"
+            onclick={chooseOther}
+            disabled={busy}
+          >
+            <Plus class="size-4 shrink-0" /> Choose another folder…
+          </button>
+        </div>
+      {/if}
 
       <div class="mx-5 mt-3 rounded-lg border p-3">
         <span class="block text-[13px] font-medium">Folders inside the save folder</span>
@@ -138,7 +151,12 @@
       </div>
     {/if}
 
-    {#if error}<p class="px-5 pt-2 text-[12px] text-rec" role="alert">{error}</p>{/if}
+    {#if error}
+      <p class="flex items-center gap-2 px-5 pt-2 text-[12px] text-rec" role="alert">
+        <span class="flex-1">{error}</span>
+        {#if !places}<Button size="sm" variant="outline" onclick={load}>Try again</Button>{/if}
+      </p>
+    {/if}
 
     <Dialog.Footer class="mt-3 flex-row justify-end gap-2 border-t bg-card px-5 py-3">
       <Button variant="ghost" onclick={onCancel} disabled={busy}>Cancel</Button>

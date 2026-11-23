@@ -2,7 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover is what makes env(safe-area-inset-*) report
+         anything on a tablet, so the layout can keep clear of the rounded
+         corners and the home indicator. Pinch zoom is left alone (someone may
+         need it); the double-tap zoom that would fire on a file row is turned
+         off with touch-action in app.css. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Offload</title>
   </head>
   <body>

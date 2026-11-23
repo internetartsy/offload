@@ -47,7 +47,10 @@ pub fn request(method: &str, host: &str, port: u16, path: &str, offset: u64) -> 
         .and_then(|s| s.parse::<u16>().ok())
         .ok_or_else(|| std::io::Error::other(format!("bad status line: {}", line.trim())))?;
     let mut content_length = None;
-    loop {
+    // A real camera sends a handful of headers; cap at 128 so a misbehaving
+    // or malicious HTTP server cannot loop forever consuming memory.
+    const MAX_HEADERS: usize = 128;
+    for _ in 0..MAX_HEADERS {
         line.clear();
         if reader.read_line(&mut line)? == 0 {
             break;

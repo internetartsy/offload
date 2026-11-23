@@ -1,12 +1,8 @@
 <script>
   import Cloud from "@lucide/svelte/icons/cloud";
   import CloudUpload from "@lucide/svelte/icons/cloud-upload";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import Lock from "@lucide/svelte/icons/lock";
-  import Plus from "@lucide/svelte/icons/plus";
-  import Folder from "@lucide/svelte/icons/folder";
-  import Trash from "@lucide/svelte/icons/trash";
-  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-  import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -16,6 +12,8 @@
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
   import { api } from "$lib/native.js";
   import { bytes, duration, rate } from "$lib/format.js";
+  import { PRICING_URL } from "$lib/plans.js";
+  import CloudDestinations from "./CloudDestinations.svelte";
 
   /**
    * Cloud backup, shown once a copy is done (paid plans): pick a destination,
@@ -36,14 +34,21 @@
   let destinationId = $state("");
   let autoSync = $state(false);
 
-  // Adding a destination
-  let adding = $state(false);
-  let kind = $state("webdav");
-  let form = $state({ name: "", endpoint: "", username: "", root: "Offload", region: "auto", bucket: "", access_key_id: "", path: "" });
-  let secret = $state("");
-
   // Paid plan
   let licenseCode = $state("");
+  let buyBusy = $state(false);
+
+  async function openCheckout() {
+    buyBusy = true;
+    try {
+      await api.openUrl(PRICING_URL);
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      buyBusy = false;
+    }
+  }
+
   async function activate() {
     const r = await act(() => api.licenseActivate(licenseCode));
     if (r?.active) {
@@ -96,6 +101,14 @@
     }
   });
 
+  // Idle license check: re-read cloud state every 60 s when no upload is
+  // running so the panel locks automatically when a plan expires mid-session.
+  $effect(() => {
+    if (uploading) return; // the 1 s upload poll already covers this
+    const t = setInterval(refresh, 60_000);
+    return () => clearInterval(t);
+  });
+
   async function act(fn, done) {
     busy = true;
     try {
@@ -120,56 +133,6 @@
 
   function toggle(list, value) {
     return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-  }
-
-  async function chooseFolder() {
-    const path = await api.chooseCloudFolder().catch((e) => toast.error(e.message));
-    if (path) {
-      form.path = path;
-      if (!form.name) form.name = path.split(/[\\/]/).filter(Boolean).pop();
-    }
-  }
-
-  async function saveDestination() {
-    const destination =
-      kind === "webdav"
-        ? { id: "", name: form.name, kind, endpoint: form.endpoint.trim(), username: form.username.trim(), root: form.root }
-        : kind === "s3"
-          ? { id: "", name: form.name, kind, endpoint: form.endpoint.trim(), region: form.region.trim(), bucket: form.bucket.trim(), access_key_id: form.access_key_id.trim(), root: form.root }
-          : { id: "", name: form.name, kind, path: form.path };
-    const saved = await act(() => api.cloudSaveDestination(destination, kind === "folder" ? null : secret));
-    if (!saved) return;
-    secret = "";
-    adding = false;
-    destinationId = saved.id;
-    await act(() => api.cloudTestDestination(saved.id), (r) => `Connected to ${r.destination}`);
-  }
-
-  const s3Presets = [
-    { label: "AWS S3", endpoint: "", region: "us-east-1", tip: "Standard AWS S3. Endpoint left blank." },
-    { label: "Cloudflare R2", endpoint: "https://<account-id>.r2.cloudflarestorage.com", region: "auto", tip: "Replace <account-id> with your Cloudflare R2 Account ID." },
-    { label: "Backblaze B2", endpoint: "https://s3.us-west-004.backblazeb2.com", region: "us-west-004", tip: "S3-compatible Backblaze B2 storage." },
-    { label: "Wasabi", endpoint: "https://s3.wasabisys.com", region: "us-east-1", tip: "Wasabi S3 cloud storage." },
-    { label: "MinIO / NAS", endpoint: "http://127.0.0.1:9000", region: "us-east-1", tip: "Local MinIO server or self-hosted S3 on NAS." },
-  ];
-
-  function applyPreset(p) {
-    form.endpoint = p.endpoint;
-    form.region = p.region;
-    if (!form.name) form.name = p.label;
-    toast.info(p.tip);
-  }
-
-  async function removeDestination(id, name) {
-    if (!confirm(`Remove destination "${name}"? Any saved password in the keychain will be deleted.`)) return;
-    await act(() => api.cloudRemoveDestination(id), () => `Removed ${name}`);
-    if (destinationId === id) {
-      destinationId = cloud?.destinations?.[0]?.id || "";
-    }
-  }
-
-  async function testDestination(id) {
-    await act(() => api.cloudTestDestination(id), (r) => `Connected to ${r.destination}`);
   }
 
   const statusText = {
@@ -207,7 +170,12 @@
 
   {#if cloud && !cloud.plan.cloud_backup}
     <div class="mt-4 grid gap-3 rounded-lg bg-background p-3">
-      <p class="text-[13px]">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-[13px]">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
+        <Button size="sm" disabled={buyBusy} onclick={openCheckout}>
+          <ExternalLink class="mr-1.5 size-3.5" />Get a plan
+        </Button>
+      </div>
       <form class="flex flex-wrap gap-2" onsubmit={(e) => { e.preventDefault(); if (licenseCode.trim()) activate(); }}>
         <label class="sr-only" for="license-code">License key</label>
         <input id="license-code" class="cloud-input min-w-0 flex-1 font-mono" bind:value={licenseCode} placeholder="OFFL-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
@@ -265,106 +233,7 @@
       <!-- 1. Where -->
       <div>
         <div class="mb-2 text-[13px] font-medium">Send to</div>
-        {#if destinations.length}
-          <div class="grid gap-1">
-            {#each destinations as d (d.id)}
-              <div class={["flex items-center gap-2 rounded-lg px-3 py-2 transition", d.id === destinationId ? "bg-muted" : "hover:bg-muted/60"]}>
-                <button
-                  type="button"
-                  class="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  onclick={() => (destinationId = d.id)}
-                >
-                  <span class="min-w-0 flex-1">
-                    <span class="block truncate text-[14px] font-medium">{d.name}</span>
-                    <span class="block truncate text-[12px] text-muted-foreground">{d.label}{d.has_secret ? "" : " · password missing"}</span>
-                  </span>
-                  <span class={["size-4 rounded-full border grid place-items-center shrink-0", d.id === destinationId ? "border-foreground" : "border-muted-foreground/40"]}>
-                    {#if d.id === destinationId}
-                      <span class="size-2 rounded-full bg-foreground"></span>
-                    {/if}
-                  </span>
-                </button>
-                <div class="flex items-center gap-1 shrink-0 ml-1">
-                  <button
-                    type="button"
-                    class="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground transition"
-                    title="Test connection"
-                    disabled={busy}
-                    onclick={(e) => { e.stopPropagation(); testDestination(d.id); }}
-                  >
-                    <RefreshCw class="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    class="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive transition"
-                    title="Remove destination"
-                    disabled={busy}
-                    onclick={(e) => { e.stopPropagation(); removeDestination(d.id, d.name); }}
-                  >
-                    <Trash class="size-3.5" />
-                  </button>
-                </div>
-              </div>
-            {/each}
-          </div>
-        {/if}
-        {#if adding}
-          <div class="mt-2 grid gap-3 rounded-lg border p-3">
-            <div class="flex flex-wrap gap-1" role="tablist" aria-label="Kind of destination">
-              {#each [["webdav", "WebDAV / Nextcloud"], ["s3", "S3 / R2 / MinIO"], ["folder", "Folder / NAS"]] as [k, label]}
-                <button role="tab" aria-selected={kind === k} class={["rounded-full px-3 py-1 text-[12.5px]", kind === k ? "bg-foreground text-background" : "bg-muted hover:bg-muted/70"]} onclick={() => (kind = k)}>{label}</button>
-              {/each}
-            </div>
-            <label class="grid gap-1 text-[12.5px]">Name<input id="cloud-name" class="cloud-input" bind:value={form.name} placeholder="Studio NAS" /></label>
-            {#if kind === "webdav"}
-              <label class="grid gap-1 text-[12.5px]">Server address<input id="cloud-endpoint" class="cloud-input" bind:value={form.endpoint} placeholder="https://cloud.example.com/remote.php/dav/files/you" /></label>
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label class="grid gap-1 text-[12.5px]">User name<input id="cloud-user" class="cloud-input" bind:value={form.username} autocomplete="username" /></label>
-                <label class="grid gap-1 text-[12.5px]">Password or app password<input id="cloud-secret" class="cloud-input" type="password" bind:value={secret} autocomplete="current-password" /></label>
-              </div>
-            {:else if kind === "s3"}
-              <div class="grid gap-1.5">
-                <span class="text-[11.5px] font-medium text-muted-foreground">Provider Presets</span>
-                <div class="flex flex-wrap gap-1">
-                  {#each s3Presets as preset}
-                    <button
-                      type="button"
-                      class="rounded-md border bg-muted/50 px-2 py-0.5 text-[11.5px] font-medium transition hover:bg-muted hover:text-foreground"
-                      onclick={() => applyPreset(preset)}
-                    >
-                      {preset.label}
-                    </button>
-                  {/each}
-                </div>
-              </div>
-              <label class="grid gap-1 text-[12.5px]">Endpoint (empty for AWS S3)<input id="cloud-endpoint" class="cloud-input font-mono text-[12px]" bind:value={form.endpoint} placeholder="https://<account>.r2.cloudflarestorage.com" /></label>
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label class="grid gap-1 text-[12.5px]">Bucket<input id="cloud-bucket" class="cloud-input font-mono text-[12px]" bind:value={form.bucket} placeholder="my-footage-bucket" /></label>
-                <label class="grid gap-1 text-[12.5px]">Region<input id="cloud-region" class="cloud-input font-mono text-[12px]" bind:value={form.region} placeholder="us-east-1" /></label>
-                <label class="grid gap-1 text-[12.5px]">Access key ID<input id="cloud-key" class="cloud-input font-mono text-[12px]" bind:value={form.access_key_id} autocomplete="off" /></label>
-                <label class="grid gap-1 text-[12.5px]">Secret access key<input id="cloud-secret" class="cloud-input font-mono text-[12px]" type="password" bind:value={secret} autocomplete="off" /></label>
-              </div>
-            {:else}
-              <div class="flex items-center gap-2">
-                <code class="min-w-0 flex-1 truncate rounded-md border px-2 py-1.5 font-mono text-[12px]">{form.path || "No folder chosen"}</code>
-                <Button size="sm" variant="outline" onclick={chooseFolder}><Folder class="mr-1.5 size-4" />Choose…</Button>
-              </div>
-            {/if}
-            {#if kind !== "folder"}
-              <label class="grid gap-1 text-[12.5px]">Folder on server<input id="cloud-root" class="cloud-input font-mono text-[12px]" bind:value={form.root} placeholder="Offload" /></label>
-              <div class="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                <ShieldCheck class="size-3.5 text-ok shrink-0" />
-                <span>Saved securely in your OS keychain (Apple Keychain / Windows Credential Manager).</span>
-              </div>
-            {/if}
-            <div class="flex gap-2">
-              <Button size="sm" disabled={busy} onclick={saveDestination}>Save and test</Button>
-              <Button size="sm" variant="ghost" onclick={() => (adding = false)}>Cancel</Button>
-            </div>
-          </div>
-        {:else}
-          <Button size="sm" variant="outline" class="mt-2" onclick={() => (adding = true)}><Plus class="mr-1.5 size-4" />Add destination</Button>
-        {/if}
+        <CloudDestinations {destinations} mode="pick" bind:selected={destinationId} disabled={busy} onchange={refresh} />
       </div>
 
       <!-- 2. What -->

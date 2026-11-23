@@ -27,9 +27,24 @@
   let cameras = $state(null);
   let error = $state(null);
 
+  // Which bodies Offload reads straight from, for the "nothing found" case.
+  // The engine owns the list (camera/support.rs), so this never goes stale.
+  let direct = $state(null);
+  async function loadCatalogue() {
+    if (direct) return;
+    try {
+      const res = await api.supportedCameras();
+      direct = res.cameras.filter((c) => c.route === "direct").map((c) => c.name);
+    } catch {
+      direct = [];
+    }
+  }
+
   async function scan() {
+    if (scanning) return; // a held Return or a repeat must not start a second 6 s scan
     scanning = true;
     error = null;
+    loadCatalogue();
     try {
       const res = await api.scan();
       cameras = res.cameras;
@@ -96,7 +111,7 @@
     </p>
   {:else if permission === "unavailable" && capabilities?.bluetooth_reason}
     <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200">
-      <strong class="font-semibold">Bluetooth is off.</strong> {capabilities.bluetooth_reason}
+      <strong class="font-semibold">{capabilities.bluetooth_unknown ? "Bluetooth status unknown." : "Bluetooth is off."}</strong> {capabilities.bluetooth_reason}
     </div>
   {/if}
 
@@ -118,21 +133,29 @@
       {#if cameras.length === 0}
         <div class="px-4 py-6 text-center text-[13px] text-muted-foreground">
           No camera yet. Turn it on, wake the screen, and search again.
+          {#if direct?.length}
+            <div class="tall-only mx-auto mt-3 max-w-md text-pretty text-[12px] leading-relaxed">
+              Offload copies straight from {direct.join(", ")}. Any other camera comes in from your phone.
+            </div>
+          {/if}
         </div>
       {/if}
       {#each cameras as cam (cam.id)}
-        <div class="flex items-center gap-3 px-4 py-3">
+        <div class="tap-row flex items-center gap-3 px-4 py-3">
           <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background">
             <Camera class="size-[18px]" />
           </span>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <span class="truncate text-sm font-medium">{cam.model || cam.name}</span>
-              {#if !cam.supported}<Badge variant="destructive">Not supported</Badge>
-              {:else if cam.verified}<Badge variant="success">Tested</Badge>
-              {:else}<Badge variant="warning">Untested</Badge>{/if}
+              {#if cam.supported}
+                {#if cam.verified}<Badge variant="success">Tested</Badge>{:else}<Badge variant="warning">Untested</Badge>{/if}
+              {:else if cam.route === "phone"}<Badge variant="warning">Use your phone</Badge>
+              {:else}<Badge variant="destructive">Not supported</Badge>{/if}
             </div>
-            <div class="mt-0.5 truncate text-[12px] text-muted-foreground">{cam.name}</div>
+            <!-- A camera Offload can't read straight from says why, rather than
+                 leaving the person to guess what "not supported" means. -->
+            <div class="mt-0.5 truncate text-[12px] text-muted-foreground" title={cam.reason || cam.name}>{cam.reason || cam.name}</div>
           </div>
           <SignalBars level={signal(cam.rssi)} />
           <Button size="sm" variant={cam.supported ? "default" : "outline"} onclick={() => onConnect(cam)} disabled={busy || !cam.supported}>
