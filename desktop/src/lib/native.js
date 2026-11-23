@@ -17,6 +17,20 @@ async function invoke(command, args) {
   }
 }
 
+/**
+ * Follow the running offload: `onSnapshot` gets the same snapshot as
+ * `api.offload()` each time the engine reports a change (event
+ * `offload://state`, src-tauri/src/lib.rs `follow`). Returns a function that
+ * stops listening. Outside the app it does nothing.
+ * @param {(snapshot: any) => void} onSnapshot
+ * @returns {Promise<() => void>}
+ */
+export async function followOffload(onSnapshot) {
+  if (!inTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://state", (event) => onSnapshot(event.payload));
+}
+
 const native = {
   capabilities: () => invoke("capabilities"),
   /** Every camera Offload has an answer for, and how its clips get across. */
@@ -35,6 +49,7 @@ const native = {
   setSecondaryDestination: (path) => invoke("set_secondary_destination", { path }),
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
+  setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
   copyHistory: () => invoke("copy_history"),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
   quit: () => invoke("quit_app"),

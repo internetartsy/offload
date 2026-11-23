@@ -3,7 +3,7 @@
   import { ModeWatcher } from "mode-watcher";
   import { toast } from "svelte-sonner";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
-  import { api, appVersion, inTauri, OUTSIDE_APP } from "$lib/native.js";
+  import { api, appVersion, followOffload, inTauri, OUTSIDE_APP } from "$lib/native.js";
   import AppHeader from "$lib/components/offload/AppHeader.svelte";
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
@@ -87,19 +87,19 @@
   }
   poll();
 
-  // The engine says when a step or the phase changes, so pair → join → list
-  // shows at once instead of on the next 400 ms poll. The timer below still
-  // runs while a copy is going, for the progress bar.
-  if (inTauri) {
-    import("@tauri-apps/api/event").then(({ listen }) => listen("offload-changed", () => poll()));
-  }
-
-  // Poll while a job runs; stop once it reaches done / error / cancelled.
+  // The engine sends each change of a running job (no polling); `poll` is
+  // only for the first read and right after our own commands.
   $effect(() => {
-    const running = offload.phase !== "idle" && !TERMINAL.has(offload.phase);
-    if (!running) return;
-    const t = setTimeout(poll, 400);
-    return () => clearTimeout(t);
+    let stop = () => {};
+    let gone = false;
+    followOffload((snapshot) => (offload = snapshot)).then((unlisten) => {
+      if (gone) unlisten();
+      else stop = unlisten;
+    });
+    return () => {
+      gone = true;
+      stop();
+    };
   });
 
   const busy = $derived(offload.phase !== "idle" && !TERMINAL.has(offload.phase));

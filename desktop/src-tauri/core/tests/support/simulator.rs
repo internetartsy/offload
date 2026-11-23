@@ -18,12 +18,12 @@ use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 
-use offload_lib::camera::datalink::udp_header;
-use offload_lib::camera::duml::{self, Frame};
-use offload_lib::camera::manifest::{self, INTERNAL_QUERY_CTR};
-use offload_lib::camera::pairing::WifiCredentials;
+use offload_core::camera::datalink::udp_header;
+use offload_core::camera::duml::{self, Frame};
+use offload_core::camera::manifest::{self, INTERNAL_QUERY_CTR};
+use offload_core::camera::pairing::WifiCredentials;
 
-pub const DEMO_MANIFEST: &[u8] = include_bytes!("../../fixtures/osmosis/op4_45.bin");
+pub const DEMO_MANIFEST: &[u8] = include_bytes!("../../../fixtures/osmosis/op4_45.bin");
 const CHUNK: usize = 400;
 
 /// The 0x00/0x27 frames answering one list query: start, data…, end.
@@ -302,7 +302,7 @@ impl FakePairing {
     }
 }
 
-impl offload_lib::camera::job::Pairing for FakePairing {
+impl offload_core::camera::job::Pairing for FakePairing {
     fn start(&mut self) {
         let (on_event, after, creds, closed) = (self.on_event.clone(), self.approve_after, self.credentials.clone(), self.closed.clone());
         std::thread::spawn(move || {
@@ -345,10 +345,10 @@ impl offload_lib::camera::job::Pairing for FakePairing {
 
 /// A complete offload environment backed by a [`FakeCamera`]: what the
 /// end-to-end tests run against.
-pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, sort_by_quality: bool, choose: bool, approve_after: Duration) -> offload_lib::camera::job::Environment {
-    use offload_lib::camera::job::SortMode;
-    use offload_lib::camera::datalink::CameraLink;
-    use offload_lib::camera::job::{DjiSource, Environment};
+pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, sort_by_quality: bool, choose: bool, approve_after: Duration) -> offload_core::camera::job::Environment {
+    use offload_core::camera::job::SortMode;
+    use offload_core::camera::datalink::CameraLink;
+    use offload_core::camera::job::{DjiSource, Environment};
     let (udp, poke, http) = (cam.udp_port, cam.poke_port, cam.http_port);
     Environment {
         destination,

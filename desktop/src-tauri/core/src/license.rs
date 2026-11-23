@@ -183,7 +183,7 @@ mod tests {
     /// Signed by the Worker's own code (offload-site api/checkout/scripts/license-fixture.mjs)
     /// with a throwaway test key.
     fn fixture() -> serde_json::Value {
-        serde_json::from_str(include_str!("../fixtures/license/tokens.json")).unwrap()
+        serde_json::from_str(include_str!("../../fixtures/license/tokens.json")).unwrap()
     }
 
     const OCT_17_2026: i64 = 1_792_238_400; // 2026-10-17T12:00:00Z

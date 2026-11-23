@@ -1,6 +1,6 @@
 ---
 name: cloud-backup
-description: Rules and map for Offload's paid Cloud Backup (desktop/src-tauri/src/cloud, CloudPanel.svelte). Use when adding a cloud provider (Google Drive, Dropbox, OneDrive), changing uploads, destinations, the plan check, share links, or anything that touches users' cloud credentials.
+description: Rules and map for Offload's paid Cloud Backup (desktop/src-tauri/core/src/cloud, CloudPanel.svelte). Use when adding a cloud provider (Google Drive, Dropbox, OneDrive), changing uploads, destinations, the plan check, share links, or anything that touches users' cloud credentials.
 ---
 
 # Offload Cloud Backup
@@ -39,7 +39,7 @@ the person's own cloud. The copy on their computer stays the source of truth.
    plan ends (`license::current`). `cloud::plan` lets debug builds through; release
    builds need a license token in `<data>/license.json`, Ed25519-signed by the
    checkout Worker and checked offline against `license::PUBLIC_KEY`
-   (`src-tauri/src/license.rs`). Don't widen it.
+   (`src-tauri/core/src/license.rs`). Don't widen it.
    A license that ends mid-upload lets the running batch finish; new uploads
    are refused (the check runs when a batch starts or resumes).
 6. **Background and resumable.** One batch at a time, on its own thread,
@@ -53,14 +53,14 @@ the person's own cloud. The copy on their computer stays the source of truth.
 
 | Piece | File |
 | --- | --- |
-| Destinations (WebDAV, S3, Folder), validation, keychain | `src-tauri/src/cloud/config.rs` |
-| One upload path for every destination (opendal), progress, stop, `check()` | `src-tauri/src/cloud/target.rs` |
-| Background batch, verify, skip, resume, snapshot | `src-tauri/src/cloud/queue.rs` |
-| What to send (`Selection`, `choose`, `remote_path`), plan check | `src-tauri/src/cloud/mod.rs` |
+| Destinations (WebDAV, S3, Folder), validation, keychain | `src-tauri/core/src/cloud/config.rs` |
+| One upload path for every destination (opendal), progress, stop, `check()` | `src-tauri/core/src/cloud/target.rs` |
+| Background batch, verify, skip, resume, snapshot | `src-tauri/core/src/cloud/queue.rs` |
+| What to send (`Selection`, `choose`, `remote_path`), plan check | `src-tauri/core/src/cloud/mod.rs` |
 | Tauri commands `cloud_*` | `src-tauri/src/lib.rs` |
 | Window calls | `src/lib/native.js` (`cloud*`, `chooseCloudFolder`) |
 | Panel under a finished copy | `src/lib/components/offload/CloudPanel.svelte` |
-| End to end (stand-in camera → folder destination) | `src-tauri/tests/cloud.rs` |
+| End to end (stand-in camera → folder destination) | `src-tauri/core/tests/cloud.rs` |
 
 ## Adding a provider (e.g. Google Drive)
 

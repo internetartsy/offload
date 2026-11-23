@@ -39,6 +39,18 @@
   }
   load();
 
+  async function setVerify(on) {
+    if (!settings) return;
+    const before = settings;
+    settings = { ...settings, verify_copies: on };
+    try {
+      settings = await api.setVerifyCopies(on);
+    } catch (e) {
+      settings = before;
+      toast.error(e.message);
+    }
+  }
+
   async function choose(next) {
     if (!settings || next === mode) return;
     const before = settings;
@@ -117,6 +129,26 @@
           <span class={i === preview.length - 1 ? "text-muted-foreground" : "font-medium"}>{part}</span>
         {/each}
       </div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
+    <div class="flex items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h2 class="text-[15px] font-semibold tracking-tight" id="verify-label">Check each copy</h2>
+        <p class="mt-1 text-[13px] text-muted-foreground" id="verify-help">
+          Reads every saved clip back and compares it with what the camera sent, so a damaged copy is fetched again. Adds about a second per GB.
+          {#if settings?.verify_copies}Checked clips are marked Verified; a clip that resumed part-way is saved but can't be checked.{/if}
+        </p>
+      </div>
+      <Switch
+        class="mt-1"
+        aria-labelledby="verify-label"
+        aria-describedby="verify-help"
+        checked={settings?.verify_copies !== false}
+        disabled={!settings || busy}
+        onCheckedChange={setVerify}
+      />
     </div>
   </section>
 

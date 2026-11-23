@@ -26,7 +26,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -327,9 +327,44 @@ struct Inner {
     cancel: AtomicBool,
     timing: Mutex<Timing>,
     ledger: Mutex<LedgerCache>,
-    /// Told whenever a step or the phase changes, so the window can show it
-    /// at once instead of on its next scheduled poll (#14 finding 5).
-    on_change: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
+    /// Called after every change to `state` (see [`Offload::on_change`]).
+    watcher: Mutex<Option<ChangeFn>>,
+}
+
+/// Told that the job's snapshot may have changed. Cheap and non-blocking:
+/// it runs with no job lock held, often many times a second during a copy,
+/// so a listener should only flag the change and read the snapshot later.
+pub type ChangeFn = Arc<dyn Fn() + Send + Sync>;
+
+/// The job's state, locked. Releasing it tells the watcher, so every write
+/// anywhere in the job reaches the screen without the screen polling.
+struct StateGuard<'a> {
+    guard: Option<MutexGuard<'a, State>>,
+    inner: &'a Inner,
+}
+
+impl std::ops::Deref for StateGuard<'_> {
+    type Target = State;
+    fn deref(&self) -> &State {
+        self.guard.as_ref().unwrap()
+    }
+}
+
+impl std::ops::DerefMut for StateGuard<'_> {
+    fn deref_mut(&mut self) -> &mut State {
+        self.guard.as_mut().unwrap()
+    }
+}
+
+impl Drop for StateGuard<'_> {
+    fn drop(&mut self) {
+        // Unlock first, so a watcher that reads the snapshot can't deadlock.
+        self.guard.take();
+        let watcher = self.inner.watcher.lock().unwrap().clone();
+        if let Some(changed) = watcher {
+            changed();
+        }
+    }
 }
 
 /// A running (or finished) offload. Cheap to clone; all clones see one job.
@@ -367,17 +402,23 @@ impl Offload {
                     low_battery_warning: false,
                 }),
                 cancel: AtomicBool::new(false),
+                watcher: Mutex::new(None),
                 timing: Mutex::new(Timing::default()),
                 ledger: Mutex::new(LedgerCache::default()),
-                on_change: Mutex::new(None),
             }),
             thread: Arc::new(Mutex::new(None)),
         }
     }
 
-    /// Call `notify` whenever a step or the phase changes. Set before `start`.
-    pub fn on_change(&self, notify: impl Fn() + Send + Sync + 'static) {
-        *self.inner.on_change.lock().unwrap() = Some(Box::new(notify));
+    /// Lock the job's state for a change; the watcher hears of it on release.
+    fn state(&self) -> StateGuard<'_> {
+        StateGuard { guard: Some(self.inner.state.lock().unwrap()), inner: &self.inner }
+    }
+
+    /// Be told whenever the snapshot may have changed, instead of polling it.
+    /// Replaces any earlier watcher. See [`ChangeFn`] for what it may do.
+    pub fn on_change(&self, changed: ChangeFn) {
+        *self.inner.watcher.lock().unwrap() = Some(changed);
     }
 
     pub fn start(&self) {
@@ -405,12 +446,12 @@ impl Offload {
     }
 
     pub fn finished(&self) -> bool {
-        matches!(self.inner.state.lock().unwrap().phase, "done" | "error" | "cancelled")
+        matches!(self.state().phase, "done" | "error" | "cancelled")
     }
 
     /// While choosing: copy these files (by camera path), leave the rest.
     pub fn select(&self, paths: &[String]) -> Result<usize, String> {
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         if st.phase != "choosing" || st.chosen {
             return Err("not waiting for a choice".into());
         }
@@ -429,7 +470,7 @@ impl Offload {
     /// Stop one file: a waiting one is dropped, the one copying stops mid-way
     /// and keeps its .part, so resuming carries on from the last byte.
     pub fn stop_file(&self, path: &str) -> bool {
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         let Some(f) = st.files.iter_mut().find(|f| f.media.remote_path() == path) else { return false };
         match f.status {
             Status::Queued => {
@@ -446,7 +487,7 @@ impl Offload {
 
     /// Put a stopped or left-out file back in the queue while the camera is connected.
     pub fn resume_file(&self, path: &str) -> bool {
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         if st.phase != "copying" || st.queue_closed {
             return false;
         }
@@ -462,7 +503,7 @@ impl Offload {
 
     /// Pause the whole copy; the current file keeps its bytes.
     pub fn pause(&self) -> Result<(), String> {
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         if st.phase != "copying" {
             return Err("Nothing is copying.".into());
         }
@@ -474,7 +515,7 @@ impl Offload {
     }
 
     pub fn resume(&self) -> Result<(), String> {
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         if st.phase != "copying" {
             return Err("Nothing to resume.".into());
         }
@@ -539,7 +580,7 @@ impl Offload {
                 let _ = writeln!(f, "{line}");
             }
         }
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         st.log.push(line);
         let excess = st.log.len().saturating_sub(400);
         st.log.drain(..excess);
@@ -551,33 +592,21 @@ impl Offload {
     }
 
     fn step(&self, key: &str, status: &'static str, detail: &str) {
-        {
-            let mut st = self.inner.state.lock().unwrap();
-            if let Some(s) = st.steps.iter_mut().find(|s| s.key == key) {
-                s.status = status;
-                if !detail.is_empty() || matches!(status, "active" | "done") {
-                    s.detail = detail.into();
-                }
+        let mut st = self.state();
+        if let Some(s) = st.steps.iter_mut().find(|s| s.key == key) {
+            s.status = status;
+            if !detail.is_empty() || matches!(status, "active" | "done") {
+                s.detail = detail.into();
             }
         }
-        self.changed();
     }
 
     fn set_phase(&self, phase: &'static str) {
-        self.inner.state.lock().unwrap().phase = phase;
-        self.changed();
-    }
-
-    /// Tell the window something it shows has changed. Called with the state
-    /// lock released, so the listener can take a snapshot straight away.
-    fn changed(&self) {
-        if let Some(notify) = self.inner.on_change.lock().unwrap().as_ref() {
-            notify();
-        }
+        self.state().phase = phase;
     }
 
     pub fn set_battery(&self, percent: u8) {
-        let mut st = self.inner.state.lock().unwrap();
+        let mut st = self.state();
         st.battery_percent = Some(percent);
         st.low_battery_warning = percent < 20;
         if percent < 20 {
@@ -615,7 +644,7 @@ impl Offload {
             self.copy()
         })();
         {
-            let mut st = self.inner.state.lock().unwrap();
+            let mut st = self.state();
             st.finished_at = Some(now());
             st.rate = 0.0;
             st.paused = false;
@@ -635,11 +664,10 @@ impl Offload {
             Err(Stop::Failed(message)) => {
                 self.step(current, "error", &message);
                 {
-                    let mut st = self.inner.state.lock().unwrap();
+                    let mut st = self.state();
                     st.phase = "error";
                     st.error = Some(message.clone());
                 }
-                self.changed();
                 self.log(&format!("error: {message}"));
             }
         }

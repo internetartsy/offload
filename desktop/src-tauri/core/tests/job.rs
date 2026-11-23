@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use offload_lib::camera::job::{Environment, Offload, SortMode, LEDGER};
-use offload_lib::camera::models::model_by_id;
+use offload_core::camera::job::{Environment, Offload, SortMode, LEDGER};
+use offload_core::camera::models::model_by_id;
 #[path = "support/simulator.rs"]
 mod simulator;
 use simulator::{demo_environment, FakeCamera};
@@ -236,8 +236,8 @@ fn moved_files_are_still_recognised() {
 fn waits_for_a_camera_slow_to_answer_the_media_session() {
     // Live Pocket 4 Pro: on its network well before its services answered.
     // The first handshake goes nowhere; the next one reaches the camera.
-    use offload_lib::camera::datalink::CameraLink;
-    use offload_lib::camera::job::DjiSource;
+    use offload_core::camera::datalink::CameraLink;
+    use offload_core::camera::job::DjiSource;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let cam = FakeCamera::start(64 * 1024, None).unwrap();
     let dest = temp("slow-handshake");
@@ -471,6 +471,34 @@ fn unplugged_second_drive_is_reported_and_not_recreated() {
 }
 
 #[test]
+fn a_watcher_hears_every_stage_without_polling() {
+    // The window follows a job through `on_change` instead of polling. Every
+    // phase must reach the watcher, and the last thing it hears must be the
+    // finished job, or the screen would sit on a stale "copying".
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("watch");
+    let job = Offload::new("demo", "Demo camera", model_by_id(0x0022).unwrap(), env_with(&cam, &dest, SortMode::ByQuality, false));
+    let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let (watched, heard) = (job.clone(), seen.clone());
+    job.on_change(Arc::new(move || {
+        // Reading the snapshot from inside the watcher must not deadlock.
+        let phase = watched.snapshot()["phase"].as_str().unwrap_or("").to_string();
+        let mut heard = heard.lock().unwrap();
+        if heard.last() != Some(&phase) {
+            heard.push(phase);
+        }
+    }));
+    job.start();
+    job.join();
+    let seen = seen.lock().unwrap().clone();
+    for phase in ["pairing", "joining", "listing", "copying", "done"] {
+        assert!(seen.iter().any(|p| p == phase), "watcher never heard {phase}: {seen:?}");
+    }
+    assert_eq!(seen.last().map(String::as_str), Some("done"), "{seen:?}");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
 fn a_cancelled_copy_still_records_every_file_it_finished() {
     // The ledger is written in batches, so a job that ends between writes
     // must still put every finished file on disk before it stops.
@@ -503,11 +531,11 @@ fn the_window_is_told_about_every_step_and_can_read_it_at_once() {
     let seen: Arc<std::sync::Mutex<Vec<(String, String)>>> = Arc::default();
     {
         let (seen, watcher) = (seen.clone(), job.clone());
-        job.on_change(move || {
+        job.on_change(Arc::new(move || {
             let snap = watcher.snapshot();
             let active = snap["steps"].as_array().unwrap().iter().find(|s| s["status"] == "active").and_then(|s| s["key"].as_str()).unwrap_or("-").to_string();
             seen.lock().unwrap().push((snap["phase"].as_str().unwrap_or("").to_string(), active));
-        });
+        }));
     }
     job.start();
     job.join();

@@ -27,7 +27,7 @@ branch and the `v1.1.0-python` tag.
 
 Osmo Pocket 3, Pocket 4 and Pocket 4 Pro; Osmo Action 4, Action 5 Pro and
 Action 6; Osmo Nano. The full list is in
-`desktop/src-tauri/src/camera/models.rs`.
+`desktop/src-tauri/core/src/camera/models.rs`.
 
 ## Quick start (developers)
 
