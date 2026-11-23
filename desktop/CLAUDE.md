@@ -20,8 +20,9 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Install | `npm install` |
 | Interface only, no engine (calls fail outside the app) | `npm run dev` → http://localhost:1420 |
 | Run the app | `npm run tauri dev` |
-| Rust tests | `cd src-tauri && cargo test` (97: 77 in `src/`, 20 in `tests/`) |
+| Rust tests | `cd src-tauri && cargo test` |
 | Layout tests | `npm run test:ui` (`node --test`, nothing to install) |
+| Check the screens (undefined names, missing engine calls; also in CI) | `npm run check` |
 | Update the installed app on this Mac (keeps all settings) | `npm run update:local` |
 | Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |
 | Installers on the system itself | `npm run build:windows` (nsis + msi), `npm run build:linux` (deb + AppImage) |
@@ -68,7 +69,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
   silent-camera reconnect), `wifi` (networksetup / nmcli / netsh behind a
   swappable runner), `datalink` (UDP session, paged list, keep-alive),
-  `http` (GET with Range, HEAD), `job` (the transfer; ledger
+  `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
+  `connect`, `plan`, `transfer`, `store`, plus `dji`; ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
   (settings.json in the app data folder). `ble::permission()` reads macOS's
   Bluetooth permission without prompting.
@@ -78,12 +80,16 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   To compare with Python field by field:
   `cargo run --example dump_manifest -- <capture.bin>`.
 - Second copy (Settings → Files): `Environment.mirror` / `secondary_destination`
-  in settings.json. After each file lands, `job::mirror_one` copies the saved
+  in settings.json. After each file lands, `job/store.rs` `mirror_one` copies the saved
   file (not the camera) to the same subfolder there via `.part` + rename,
   never overwriting; an unplugged drive is skipped and never created; the
-  folder can't sit inside the save folder (or contain it). `camera/driver.rs`
-  is a not-yet-wired multi-brand interface: every call returns
-  `NotImplemented`.
+  folder can't sit inside the save folder (or contain it).
+- New camera brands implement `job::Pairing` + `job::MediaSource` (as
+  `DjiSource` does) and get a simulator in `tests/support/`. There is no
+  separate driver layer.
+- Card cleanup (`cleanup_after_copy`) only ever deletes a file whose copy was
+  verified whole (`job::may_remove_from_card`); with `verify_checksum` off it
+  never asks the camera to delete anything.
 - `src-tauri/src/lib.rs` — Tauri commands, one per Python API route
   (`scan`, `start`, `offload_state`, `select`, `stop_file`, `resume_file`,
   `pause`, `resume`, `cancel`, `settings`, `set_destination`, `set_sorting`). `Info.plist` carries the macOS
