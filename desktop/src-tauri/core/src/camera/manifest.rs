@@ -510,6 +510,21 @@ pub fn oldest_handle(files: &[MediaFile], store: u8, below: u32) -> Option<u32> 
     files.iter().filter(|f| f.storage == Some(store) && f.handle > 0 && f.handle < below).map(|f| f.handle).min()
 }
 
+
+/// A listing in the golden-file layout `tests/golden.rs` reads
+/// (`name|ext|handle|handle|size|resolution|fps`), for a newly recorded
+/// capture. It is only what this decoder read: a person checks it against the
+/// copied files before it becomes a `.golden.txt`.
+pub fn draft_listing(files: &[MediaFile]) -> String {
+    files
+        .iter()
+        .map(|f| {
+            let fps = f.fps.map(|v| format!("{v}fps")).unwrap_or_default();
+            format!("{}|{}|{:x}|{:x}|{}|{}|{}\n", f.name(), f.ext, f.handle, f.handle, f.size, f.resolution.clone().unwrap_or_default(), fps)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

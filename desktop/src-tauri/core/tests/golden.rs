@@ -60,3 +60,23 @@ fn video_resolution_and_fps_match_golden() {
         }
     }
 }
+
+#[test]
+fn a_draft_from_probe_camera_reads_back_like_a_golden_file() {
+    // `probe_camera --save` writes `manifest::draft_listing`; once a person has
+    // checked it, it is renamed to `.golden.txt`. The layout must be one the
+    // checks above can read, or a new capture could never become a test.
+    let files = manifest::decode(&manifest::reassemble(&sample("nano_45"), None));
+    let rows: Vec<Vec<String>> = manifest::draft_listing(&files).lines().map(|l| l.split('|').map(str::to_string).collect()).collect();
+    assert_eq!(rows.len(), files.len());
+    let gold = golden("nano_45");
+    for row in &rows {
+        let g = gold.iter().find(|g| g[0] == row[0]).unwrap_or_else(|| panic!("{} not in the golden file", row[0]));
+        assert_eq!((&row[1], &row[4]), (&g[1], &g[4]), "{}", row[0]);
+        // Resolution and frame rate are only read (and only checked) for videos.
+        if row[1] == "MP4" || row[1] == "MOV" {
+            assert_eq!((&row[5], &row[6]), (&g[5], &g[6]), "{}", row[0]);
+        }
+        assert_eq!(u32::from_str_radix(&row[2], 16).unwrap(), u32::from_str_radix(&g[2], 16).unwrap(), "{}", row[0]);
+    }
+}

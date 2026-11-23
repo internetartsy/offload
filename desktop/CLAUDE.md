@@ -155,6 +155,20 @@ join → datalink up (3 s) → 112 files listed → 3 clips copied (~37 MB/s).
   problem from a macOS permission problem.
 - The connection log is `~/Library/Application Support/app.offload.desktop/logs/last-connection.log`.
 
+### Recording a new DJI body (Action 5 Pro, Action 6 …)
+
+The protocol tests run on captures in `src-tauri/fixtures/osmosis/`; the
+Action 5 Pro and Action 6 have none yet.
+
+1. Copy a few clips from that camera with Offload, so you know what's on it.
+2. With Offload still holding the camera's Wi-Fi, run
+   `cargo run -p offload-core --example probe_camera -- --save action5pro`.
+   It writes `action5pro.bin` (the raw first page) and `action5pro.bin.draft.txt`
+   (what the decoder read). It never overwrites a capture.
+3. Check the draft's names and sizes against the copied files (they are the
+   authority, not the decoder), then rename it to `.golden.txt` and add the
+   name to `CAPTURES` in `core/tests/golden.rs`.
+
 ## Rules
 
 - Package versions are pinned exactly in `package.json`; Cargo.lock pins crates.
