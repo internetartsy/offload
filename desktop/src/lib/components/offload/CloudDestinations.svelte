@@ -19,7 +19,7 @@
    * Secrets go straight to the engine, which puts them in the OS keychain;
    * nothing here keeps one past the save.
    */
-  let { destinations = [], mode = "pick", selected = $bindable(""), disabled = false, onchange = () => {} } = $props();
+  let { destinations = [], mode = "pick", selected = $bindable(""), disabled = false, googleDrive = false, onchange = () => {} } = $props();
 
   let busy = $state(false);
   let adding = $state(false);
@@ -31,7 +31,25 @@
     ["webdav", "WebDAV / Nextcloud"],
     ["s3", "S3 / R2 / MinIO"],
     ["folder", "Folder / NAS"],
+    ["google_drive", "Google Drive"],
   ];
+
+  // Google Drive: the sign-in happens in the browser; this waits for it.
+  let signingIn = $state(false);
+  async function signInToGoogle() {
+    signingIn = true;
+    try {
+      const r = await api.cloudGoogleSignIn(form.name, form.root);
+      toast.success(`Signed in as ${r.account}`);
+      reset();
+      selected = r.id;
+      await onchange();
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      signingIn = false;
+    }
+  }
 
   async function act(fn, done) {
     busy = true;
@@ -108,7 +126,7 @@
         <label class={["flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2", d.id === selected ? "bg-muted" : "hover:bg-muted/60"]}>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[14px] font-medium">{d.name}</span>
-            <span class="block truncate text-[12px] text-muted-foreground">{d.label}{d.has_secret ? "" : " · password missing"}</span>
+            <span class="block truncate text-[12px] text-muted-foreground">{d.label}{d.has_secret ? "" : d.kind === "google_drive" ? " · signed out" : " · password missing"}</span>
           </span>
           <RadioGroup.Item value={d.id} />
         </label>
@@ -121,7 +139,7 @@
           <span class="min-w-0 flex-1">
             <span class="flex items-center gap-2">
               <span class="truncate text-[14px] font-medium">{d.name}</span>
-              {#if !d.has_secret}<Badge variant="destructive">Password missing</Badge>{/if}
+              {#if !d.has_secret}<Badge variant="destructive">{d.kind === "google_drive" ? "Signed out" : "Password missing"}</Badge>{/if}
             </span>
             <span class="block truncate text-[12px] text-muted-foreground">{d.label}</span>
           </span>
@@ -143,10 +161,22 @@
       {#each KINDS as [k, label] (k)}
         <button role="tab" aria-selected={kind === k} class={["rounded-full px-3 py-1 text-[12.5px]", kind === k ? "bg-foreground text-background" : "bg-muted hover:bg-muted/70"]} onclick={() => (kind = k)}>{label}</button>
       {/each}
-      <span class="rounded-full bg-muted px-3 py-1 text-[12.5px] text-muted-foreground" title="Needs a Google sign-in; not in this build yet">Google Drive · soon</span>
     </div>
-    <label class="grid gap-1 text-[12.5px]">Name<input class="cloud-input" bind:value={form.name} placeholder="Studio NAS" /></label>
-    {#if kind === "webdav"}
+    <label class="grid gap-1 text-[12.5px]">Name<input class="cloud-input" bind:value={form.name} placeholder={kind === "google_drive" ? "Google Drive" : "Studio NAS"} /></label>
+    {#if kind === "google_drive"}
+      <label class="grid gap-1 text-[12.5px]">Folder in My Drive<input class="cloud-input" bind:value={form.root} placeholder="Offload" /></label>
+      <p class="text-[12px] text-muted-foreground">
+        {#if googleDrive}
+          Google opens in your browser. Offload only gets access to the files it puts in your Drive, nothing else there. The sign-in is kept in this computer's keychain.
+        {:else}
+          Google Drive isn't set up in this build of Offload yet.
+        {/if}
+      </p>
+      <div class="flex gap-2">
+        <Button size="sm" disabled={busy || disabled || signingIn || !googleDrive} onclick={signInToGoogle}>{signingIn ? "Finish signing in in your browser…" : "Sign in with Google…"}</Button>
+        <Button size="sm" variant="ghost" onclick={reset} disabled={signingIn}>Cancel</Button>
+      </div>
+    {:else if kind === "webdav"}
       <label class="grid gap-1 text-[12.5px]">Server address<input class="cloud-input" bind:value={form.endpoint} placeholder="https://cloud.example.com/remote.php/dav/files/you" /></label>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label class="grid gap-1 text-[12.5px]">User name<input class="cloud-input" bind:value={form.username} autocomplete="username" /></label>
@@ -171,14 +201,16 @@
         <Button size="sm" variant="outline" onclick={chooseFolder}><Folder class="mr-1.5 size-4" />Choose…</Button>
       </div>
     {/if}
-    {#if kind !== "folder"}
+    {#if kind !== "folder" && kind !== "google_drive"}
       <label class="grid gap-1 text-[12.5px]">Folder on the server<input class="cloud-input" bind:value={form.root} /></label>
       <p class="text-[12px] text-muted-foreground">The password is kept in this computer's keychain, never in Offload's settings.</p>
     {/if}
+    {#if kind !== "google_drive"}
     <div class="flex gap-2">
       <Button size="sm" disabled={busy || disabled} onclick={save}>Save and test</Button>
       <Button size="sm" variant="ghost" onclick={reset}>Cancel</Button>
     </div>
+    {/if}
   </div>
 {:else}
   <Button size="sm" variant="outline" class="mt-2" disabled={disabled} onclick={() => (adding = true)}><Plus class="mr-1.5 size-4" />Add destination</Button>

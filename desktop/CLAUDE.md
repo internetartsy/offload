@@ -120,7 +120,26 @@ kept on the maintainer's Mac in `~/.offload/license-signing.key`). The cloud
 panel's Activate field takes a license key (`license_activate`, needs
 `LICENSE_ENDPOINT`) or a pasted token. Fixture tokens signed by the Worker's
 own code: `fixtures/license/tokens.json`.
-Next steps: Google Drive (OAuth), share links.
+Next step: share links.
+
+### Google Drive (built, tested against a stand-in only)
+
+`src-tauri/core/src/cloud/gdrive.rs`, not opendal: opendal's Drive service has
+Google's addresses built in and sends a file in one request. Ours signs in
+with Google's desktop flow (browser → one-off server on 127.0.0.1, PKCE),
+asks only for `drive.file`, keeps the refresh token in the keychain as the
+destination's secret, and uploads in 8 MiB resumable pieces (a dropped piece
+carries on from what Drive says it kept; Stop cancels the session). Files go
+under a folder in My Drive (`Offload` unless named), in the save folder's
+layout; a second upload of a name replaces it.
+- The window: `cloud_google_sign_in` (opens the browser, waits up to 5 min,
+  saves the destination); the token never reaches the screens.
+- The OAuth client is baked in at build time from `OFFLOAD_GOOGLE_CLIENT_ID`
+  and `OFFLOAD_GOOGLE_CLIENT_SECRET` (repo secrets `GOOGLE_CLIENT_ID` /
+  `GOOGLE_CLIENT_SECRET` in CI). Without them the form says Drive isn't in
+  this build (`cloud_state.google_drive` is false).
+- Tests: `core/tests/gdrive.rs` against `core/tests/support/fake_drive.rs`
+  (token endpoint + the Drive v3 calls we use). Not yet run against Google.
 
 ## In-app updates
 

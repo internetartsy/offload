@@ -58,6 +58,8 @@ const native = {
   cloudSaveDestination: (destination, secret) => invoke("cloud_save_destination", { destination, secret }),
   cloudRemoveDestination: (id) => invoke("cloud_remove_destination", { id }),
   cloudTestDestination: (id) => invoke("cloud_test_destination", { id }),
+  /** Opens Google's sign-in in the browser; resolves with { id, account } once it comes back. */
+  cloudGoogleSignIn: (name, root) => invoke("cloud_google_sign_in", { name, root }),
   cloudStart: (destinationId, selection) => invoke("cloud_start", { destinationId, selection }),
   cloudResumeInterrupted: () => invoke("cloud_resume_interrupted"),
   cloudPause: () => invoke("cloud_pause"),

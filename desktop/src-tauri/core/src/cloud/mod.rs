@@ -6,6 +6,7 @@
 //! deleted, and only files whose copy finished are offered.
 
 pub mod config;
+pub mod gdrive;
 pub mod ledger;
 pub mod queue;
 pub mod target;
