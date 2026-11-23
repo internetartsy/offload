@@ -3,6 +3,7 @@
   import { api, inTauri, OUTSIDE_APP } from "$lib/native.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import SaveFolder from "./SaveFolder.svelte";
+  import SecondCopy from "./SecondCopy.svelte";
   import CloudSettings from "./CloudSettings.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
 
@@ -61,6 +62,14 @@
     <p class="mt-1 text-[13px] text-muted-foreground">Copies land here. A clip with a name already in the folder is never overwritten; the new one gets -1, -2 …</p>
     <div class="mt-4">
       <SaveFolder disabled={busy} />
+    </div>
+  </section>
+
+  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
+    <h2 class="text-[15px] font-semibold tracking-tight">Second copy</h2>
+    <p class="mt-1 text-[13px] text-muted-foreground">Also copy each clip to another drive, such as a shuttle SSD or a NAS. It's copied from this computer, not the camera, so it costs no camera battery.</p>
+    <div class="mt-4">
+      <SecondCopy disabled={busy} />
     </div>
   </section>
 

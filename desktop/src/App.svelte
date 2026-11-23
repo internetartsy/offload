@@ -9,6 +9,7 @@
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
   import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
   import SettingsPanel from "$lib/components/offload/SettingsPanel.svelte";
+  import FeedbackDialog from "$lib/components/offload/FeedbackDialog.svelte";
   import UpdateBanner from "$lib/components/offload/UpdateBanner.svelte";
   import { checkForUpdate } from "$lib/updates.js";
   import { viewport } from "$lib/layout.svelte.js";
@@ -23,6 +24,15 @@
   let cancelling = $state(false);
   let asking = $state(null); // the camera whose save folder is being chosen
   let tab = $state("transfer"); // "transfer" | "settings"
+  let showFeedback = $state(false);
+
+  // Cmd+, (macOS) or Ctrl+, (Windows/Linux) flips to the Settings tab and back.
+  function handleKeydown(e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+      e.preventDefault();
+      tab = tab === "settings" ? "transfer" : "settings";
+    }
+  }
 
   appVersion().then((v) => (version = v)).catch(() => {});
 
@@ -130,6 +140,7 @@
   }
 </script>
 
+<svelte:window onkeydown={handleKeydown} />
 <ModeWatcher />
 <Toaster position="bottom-center" offset={48} />
 
@@ -165,8 +176,16 @@
     <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => (asking = null)} />
   {/if}
 
+  {#if showFeedback}
+    <FeedbackDialog {capabilities} {version} onClose={() => (showFeedback = false)} />
+  {/if}
+
   <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>copy only. your camera's clips stay untouched ✌️</span>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showFeedback = true)}>
+      Feedback
+    </button>
+    <span>•</span>
     <button title={version ? `Offload ${version}` : undefined} class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
       {checking ? "Checking…" : version ? `v${version}` : "Check for updates"}
     </button>

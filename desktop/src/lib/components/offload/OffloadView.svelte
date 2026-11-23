@@ -106,6 +106,11 @@
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-[17px] font-semibold tracking-tight">{job.paused && copying ? "Paused" : TITLES[job.phase] || job.phase}</h2>
+          {#if job.battery != null}
+            <Badge variant={job.low_battery ? "destructive" : "outline"} class="text-[11px] font-mono">
+              Battery: {job.battery}%
+            </Badge>
+          {/if}
           {#if job.phase === "done"}<Badge variant="success">Finished</Badge>{/if}
           {#if job.phase === "error"}<Badge variant="destructive">Error</Badge>{/if}
         </div>
@@ -124,6 +129,26 @@
         <Button size="sm" onclick={onReset}>{job.phase === "done" ? "New copy" : "Start over"}</Button>
       {/if}
     </div>
+
+    {#if job.low_battery}
+      <div class="mt-4 flex items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[12.5px] text-amber-900 dark:text-amber-200" role="alert">
+        <strong>Low camera battery ({job.battery}%):</strong> Connect the camera to a charger to prevent sudden power-off during file transfer.
+      </div>
+    {/if}
+
+    {#if job.phase === "pairing"}
+      <div class="mt-4 flex items-center gap-4 rounded-lg border border-primary/30 bg-primary/10 p-4 text-foreground">
+        <div class="relative flex h-12 w-9 shrink-0 items-center justify-center rounded-md border-2 border-primary">
+          <Camera class="size-5 text-primary" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[15px] font-semibold">Stay on the camera's connect screen</div>
+          <div class="mt-0.5 text-[13px] text-muted-foreground">
+            Keep camera screen showing <em>"Stay on current screen until complete"</em> ({job.camera?.name || "e.g. OsmoPocket4P"}).
+          </div>
+        </div>
+      </div>
+    {/if}
 
     {#if job.phase === "approve"}
       <div class="mt-4 flex items-center gap-4 rounded-lg bg-primary p-4 text-primary-foreground">

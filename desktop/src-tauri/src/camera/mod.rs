@@ -10,6 +10,7 @@
 
 pub mod ble;
 pub mod datalink;
+pub mod driver;
 pub mod duml;
 pub mod history;
 pub mod host;

@@ -4,6 +4,7 @@
   import { mode } from "mode-watcher";
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
+  import Settings from "@lucide/svelte/icons/settings";
   import { flipAppearance, followClock, LIGHT_FROM, DARK_FROM } from "$lib/daynight.js";
   import Power from "@lucide/svelte/icons/power";
   import { toast } from "svelte-sonner";
@@ -65,6 +66,7 @@
       <span class="absolute right-1 top-1 size-1.5 rounded-full bg-rec"></span>
     </span>
     <span class="text-[14px] font-semibold tracking-tight" data-tauri-drag-region>Offload</span>
+    <span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-mono font-medium text-primary border border-primary/20">v2.0</span>
   </div>
   <div class="flex items-center gap-0.5 rounded-lg bg-black/[0.06] p-[3px] dark:bg-white/[0.08]" role="tablist" aria-label="Offload">
     {#each TABS as t (t.id)}

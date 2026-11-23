@@ -46,6 +46,7 @@ impl CameraModel {
         }
     }
 
+
     /// The other datalink profile, for a body whose port is not known.
     pub fn alternate(&self) -> Self {
         let mut other = self.clone();
@@ -325,5 +326,14 @@ mod tests {
         let alt = m.alternate();
         assert_eq!((alt.datalink_port, alt.tcp_poke, alt.verified), (10004, false, false));
         assert_eq!(alt.alternate().datalink_port, 9004);
+    }
+
+    #[test]
+    fn other_brands_and_watches_are_not_taken_for_cameras() {
+        // No DJI payload and no DJI name: a Fitbit Versa, a HoverAir or a Feiyu
+        // must not get a Connect button that runs DJI pairing on it.
+        for name in ["Versa 3", "HoverAir Versa", "Feiyu Pocket 3", "AgfaPhoto Realishot"] {
+            assert!(classify_dji("u", Some(name), Some(-50), &HashMap::new()).is_none(), "{name}");
+        }
     }
 }

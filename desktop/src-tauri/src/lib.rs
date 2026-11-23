@@ -118,6 +118,7 @@ fn start(app: tauri::AppHandle, state: Shared, id: String, name: Option<String>,
     let identity = install_identity(&st.data_dir);
     let mut env = real_environment(dest, st.places.sort_mode(), identity);
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
+    env.mirror = st.places.secondary_destination();
     let job = Offload::new(&id, &label, camera_model, env);
     // Tell the window when a step or the phase changes, so it fetches the
     // new state at once rather than on its next 400 ms poll.
@@ -195,6 +196,13 @@ fn settings(state: Shared) -> Value {
 fn set_destination(state: Shared, path: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_destination(&path)?;
+    Ok(st.places.view())
+}
+
+#[tauri::command]
+fn set_secondary_destination(state: Shared, path: Option<String>) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_secondary_destination(path.as_deref())?;
     Ok(st.places.view())
 }
 
@@ -453,6 +461,7 @@ pub fn run() {
             resume,
             settings,
             set_destination,
+            set_secondary_destination,
             set_sorting,
             set_sort_mode,
             copy_history,

@@ -131,6 +131,33 @@ impl Places {
         self.load().get("destination").and_then(Value::as_str).map(PathBuf::from).unwrap_or_else(|| self.default.clone())
     }
 
+    pub fn secondary_destination(&self) -> Option<PathBuf> {
+        self.load().get("secondary_destination").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(PathBuf::from)
+    }
+
+    pub fn set_secondary_destination(&self, raw: Option<&str>) -> Result<Option<PathBuf>, String> {
+        let mut data = self.load();
+        match raw {
+            Some(text) if !text.trim().is_empty() => {
+                let path = validate_folder(text)?;
+                let main = self.destination();
+                let (a, b) = (std::fs::canonicalize(&path).unwrap_or(path.clone()), std::fs::canonicalize(&main).unwrap_or(main));
+                if a.starts_with(&b) || b.starts_with(&a) {
+                    return Err("Pick a folder outside your save folder, ideally on another drive.".into());
+                }
+                let chosen = path.to_string_lossy().into_owned();
+                data.insert("secondary_destination".into(), json!(chosen));
+                self.save(data)?;
+                Ok(Some(path))
+            }
+            _ => {
+                data.remove("secondary_destination");
+                self.save(data)?;
+                Ok(None)
+            }
+        }
+    }
+
     /// Recently used folders that still exist, newest first; the default is always offered.
     /// Every folder the copy history reads: the current one, then the saved
     /// recent list, each with whether it can be read right now. Unlike
@@ -238,9 +265,14 @@ impl Places {
     /// The same shape as Python's `Places.to_dict()`.
     pub fn view(&self) -> Value {
         let dest = self.destination();
+        let sec = self.secondary_destination();
         json!({
             "destination": dest.to_string_lossy(),
             "display": display_path(&dest),
+            "secondary_destination": sec.as_ref().map(|p| p.to_string_lossy()),
+            "secondary_display": sec.as_ref().map(|p| display_path(p)),
+            // False while the drive is unplugged: the job skips the second copy then.
+            "secondary_connected": sec.as_ref().is_some_and(|p| p.is_dir()),
             "default": self.default.to_string_lossy(),
             "default_display": display_path(&self.default),
             "recent": self.recent().iter().map(|p| json!({"path": p, "display": display_path(Path::new(p))})).collect::<Vec<_>>(),
@@ -277,6 +309,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn second_copy_folder_must_sit_outside_the_save_folder() {
+        let dir = temp("second");
+        let mut places = Places::new(dir.join("settings.json"));
+        places.default = dir.join("Default");
+        places.set_destination(dir.join("Main").to_str().unwrap()).unwrap();
+        assert!(places.set_secondary_destination(Some(dir.join("Main/inside").to_str().unwrap())).is_err());
+        assert!(places.set_secondary_destination(Some(dir.to_str().unwrap())).is_err(), "a parent of the save folder");
+        let ssd = places.set_secondary_destination(Some(dir.join("SSD").to_str().unwrap())).unwrap();
+        assert_eq!(places.secondary_destination(), ssd);
+        assert_eq!(places.view()["secondary_connected"], true);
+        places.set_secondary_destination(None).unwrap();
+        assert_eq!(places.secondary_destination(), None);
+        assert_eq!(places.view()["secondary_connected"], false);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

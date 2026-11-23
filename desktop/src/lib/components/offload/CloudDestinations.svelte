@@ -53,6 +53,22 @@
     adding = false;
   }
 
+  // Filling in a known S3-compatible service; the person still adds bucket and keys.
+  const S3_PRESETS = [
+    { label: "AWS S3", endpoint: "", region: "us-east-1" },
+    { label: "Cloudflare R2", endpoint: "https://<account-id>.r2.cloudflarestorage.com", region: "auto", tip: "Replace <account-id> with your Cloudflare account ID." },
+    { label: "Backblaze B2", endpoint: "https://s3.us-west-004.backblazeb2.com", region: "us-west-004" },
+    { label: "Wasabi", endpoint: "https://s3.wasabisys.com", region: "us-east-1" },
+    { label: "MinIO", endpoint: "http://127.0.0.1:9000", region: "us-east-1" },
+  ];
+
+  function applyPreset(p) {
+    form.endpoint = p.endpoint;
+    form.region = p.region;
+    if (!form.name) form.name = p.label;
+    if (p.tip) toast.info(p.tip);
+  }
+
   async function chooseFolder() {
     const path = await api.chooseCloudFolder().catch((e) => toast.error(e.message));
     if (path) {
@@ -134,6 +150,11 @@
         <label class="grid gap-1 text-[12.5px]">Password or app password<input class="cloud-input" type="password" bind:value={secret} autocomplete="current-password" /></label>
       </div>
     {:else if kind === "s3"}
+      <div class="flex flex-wrap gap-1" aria-label="Fill in a provider">
+        {#each S3_PRESETS as preset (preset.label)}
+          <button type="button" class="rounded-md border bg-muted/50 px-2 py-0.5 text-[11.5px] font-medium hover:bg-muted" onclick={() => applyPreset(preset)}>{preset.label}</button>
+        {/each}
+      </div>
       <label class="grid gap-1 text-[12.5px]">Endpoint (empty for AWS)<input class="cloud-input" bind:value={form.endpoint} placeholder="https://&lt;account&gt;.r2.cloudflarestorage.com" /></label>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label class="grid gap-1 text-[12.5px]">Bucket<input class="cloud-input" bind:value={form.bucket} /></label>
