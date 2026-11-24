@@ -184,7 +184,7 @@
   {/if}
 
   <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
-    <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>copy only. your camera's clips stay untouched ✌️</span>
+    <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>Copy only: your camera's clips stay untouched.</span>
     <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showFeedback = true)}>
       Feedback
     </button>

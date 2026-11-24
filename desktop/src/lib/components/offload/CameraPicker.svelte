@@ -4,9 +4,10 @@
   import Camera from "@lucide/svelte/icons/camera";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Loader from "@lucide/svelte/icons/loader-circle";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { api } from "$lib/native.js";
+  import { api, inTauri } from "$lib/native.js";
   import { signal } from "$lib/format.js";
   import SignalBars from "./SignalBars.svelte";
   import SaveFolder from "./SaveFolder.svelte";
@@ -57,6 +58,16 @@
     }
   }
 
+  // The three steps teach the first copy. Once anything has been copied
+  // (the copy history knows), they're just in the way, so they go.
+  let copiedBefore = $state(false);
+  if (inTauri) {
+    api
+      .copyHistory()
+      .then((h) => (copiedBefore = (h?.total?.files ?? 0) > 0))
+      .catch(() => {});
+  }
+
   const steps = [
     ["Pair", "Approve once on the camera's screen."],
     ["Join", "This computer joins the camera's Wi-Fi."],
@@ -88,6 +99,11 @@
         {cameras ? "Search again" : "Find my camera"}
       </Button>
     </div>
+    <!-- The trust line belongs where people decide to start, not in the footer. -->
+    <p class="mt-3 inline-flex items-center justify-center gap-1.5 text-[12.5px] text-white/85">
+      <ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />
+      Copy only: nothing on the camera is changed or deleted.
+    </p>
   </section>
 
   {#if blocked}
@@ -164,6 +180,7 @@
 
   <SaveFolder disabled={busy} />
 
+  {#if !copiedBefore}
   <div class="tall-only grid gap-3 sm:grid-cols-3">
     {#each steps as [title, text], i (title)}
       <div class="rounded-xl bg-card p-5">
@@ -175,4 +192,5 @@
       </div>
     {/each}
   </div>
+  {/if}
 </div>
