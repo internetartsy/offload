@@ -21,7 +21,7 @@
   const ROUTES = [
     { route: "direct", title: "Copies straight from the camera", hint: "Bluetooth to pair, then the camera's own Wi-Fi. No phone needed." },
     { route: "planned", title: "Being built", hint: null },
-    { route: "phone", title: "Through your phone (coming soon)", hint: "The camera's own app saves the clips to your phone, and they come in from there. Not in this version yet." },
+    { route: "phone", title: "Through your phone (coming soon)", hint: "No direct route. The camera's own app saves clips to your phone, and the phone route will bring them on to your computer; it isn't in the app yet." },
   ];
 
   const matches = (c) => {

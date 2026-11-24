@@ -233,7 +233,7 @@ impl Advert {
 
 /// Offload doesn't know this body: it advertises as a DJI camera but neither
 /// its model id nor its name matches anything in [`models`].
-pub const UNKNOWN_DJI: &str = "Offload doesn't know this camera yet. Copy it with your phone for now.";
+pub const UNKNOWN_DJI: &str = "Offload doesn't know this camera yet. Copy it with the camera's own phone app for now.";
 
 /// Turn a raw advertisement into an Advert, or None if it is not a DJI camera.
 pub fn classify_dji(address: &str, name: Option<&str>, rssi: Option<i16>, manufacturer_data: &HashMap<u16, Vec<u8>>) -> Option<Advert> {

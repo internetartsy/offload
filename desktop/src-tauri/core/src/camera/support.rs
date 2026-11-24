@@ -49,15 +49,16 @@ pub struct Camera {
 }
 
 /// Why a camera that pairs still can't be read straight from.
-pub const CLOSED_WIFI: &str = "Its Wi-Fi access point doesn't open to other apps, so clips come in from your phone.";
+pub const CLOSED_WIFI: &str = "No direct route: its Wi-Fi doesn't open to other apps. Its own app saves clips to your phone, and the phone route will bring them on to your computer; it isn't in the app yet.";
 /// Insta360's Wi-Fi interface is only published through its Camera SDK, which
 /// has to be applied for; until that is approved the phone route is the one
 /// that works today. See `docs/PLATFORMS.md`.
-pub const INSTA360_SDK: &str = "Insta360 publishes its camera interface only through an approved SDK, so clips come in from your phone.";
-pub const OPEN_GOPRO: &str = "A driver on GoPro's published Open GoPro interface is being written.";
+pub const INSTA360_SDK: &str = "Insta360 publishes its camera interface only through an approved SDK, so Offload can't copy from it directly. A route through your phone is planned; it isn't in the app yet.";
+pub const OPEN_GOPRO: &str = "Built on GoPro's published Open GoPro interface, and switched off until it has copied from a real GoPro.";
 /// A camera with no driver: its own app saves the clips to the phone, and
-/// Offload's phone app sends them on.
-pub const PHONE_APP: &str = "Offload has no driver for it; its own app saves clips to your phone, and they come in from there.";
+/// Offload's phone route will send them on once it is in the app. The words
+/// match the "Other cameras" line on offload.live.
+pub const PHONE_APP: &str = "No direct route. Its own app saves clips to your phone, and the phone route will bring them on to your computer; it isn't in the app yet.";
 
 /// DJI bodies that pair but keep their access point to themselves, by classic
 /// model id. The Osmo 360 is the one seen so far: pairing succeeds and the
