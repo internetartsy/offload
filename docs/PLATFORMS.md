@@ -74,11 +74,16 @@ them out of the list:
 | Insta360 Ace Pro 2 |
 | Insta360 Ace Pro |
 | Insta360 ONE X2 |
+| Insta360 GO Ultra |
+| Insta360 GO 3S |
+| Insta360 Luna Ultra |
 
 Matched on the advertised Bluetooth name (`support::insta360_from_name`): no
 manufacturer-data capture exists for an Insta360 body yet, so the name is all
 there is to go on. Capturing one advert per body would let them be recognised
-the way DJI's are.
+the way DJI's are. For the GO Ultra, GO 3S and Luna Ultra even the name is a
+guess: if one advertises without "Insta360" in its name, it is listed here
+but not recognised in the scan.
 
 **Under evaluation, not started:** a direct Insta360 driver. It needs the SDK
 application approved first, and the SDK is Android/iOS native, not a wire
@@ -91,13 +96,31 @@ they go in the table above.
 
 HERO13, HERO12, HERO11, HERO10 and HERO9 Black, on GoPro's published
 [Open GoPro](https://gopro.github.io/OpenGoPro/) interface. Unlike Insta360
-this is a documented protocol, so it ports the way DJI's did. Not started in
-`desktop/`; there is a driver on the Python `dev` branch to read from.
+this is a documented protocol, so it ports the way DJI's did. The driver is
+built (`core/src/camera/gopro.rs`, `gopro_ble.rs`, #44) and tested against a
+stand-in GoPro, but **off by default** (`experimental_gopro`) and not yet run
+on a real camera, so these stay "planned".
 
 ### Everything else — phone route
 
-Hover Air X1 and Versa, Akaso, SJCAM, Sony. No driver needed: the phone app
-sends whatever the camera's own app saved.
+No driver needed: the phone app sends whatever the camera's own app saved.
+None of these is recognised in the Bluetooth scan; the table answers "does my
+camera work" for the window and this page.
+
+| Vendor | Bodies |
+| --- | --- |
+| Hover | Air X1, Air Versa |
+| AKASO | Brave 8; other AKASO cameras |
+| SJCAM | SJ4000 Air, C400, C300; other SJCAM cameras |
+| IZI | One Pro, IRIS |
+| Digitek | GoCAM DAC-101 |
+| Feiyu | Pocket 3 |
+| Ordro | M5 |
+| FIMI | Xiaomi FIMI Palm 2, FIMI Palm |
+| Canon | PowerShot V10 |
+| Sony | Sony cameras |
+
+The phone route itself (`phone/`) is not in Offload 2.0 yet.
 
 ## Platforms
 
