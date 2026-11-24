@@ -135,7 +135,7 @@
           No camera yet. Turn it on, wake the screen, and search again.
           {#if direct?.length}
             <div class="tall-only mx-auto mt-3 max-w-md text-pretty text-[12px] leading-relaxed">
-              Offload copies straight from {direct.join(", ")}. Any other camera comes in from your phone.
+              Offload copies straight from {direct.join(", ")}. Other cameras will come in through your phone once that's in the app.
             </div>
           {/if}
         </div>
@@ -150,7 +150,7 @@
               <span class="truncate text-sm font-medium">{cam.model || cam.name}</span>
               {#if cam.supported}
                 {#if cam.verified}<Badge variant="success">Tested</Badge>{:else}<Badge variant="warning">Untested</Badge>{/if}
-              {:else if cam.route === "phone"}<Badge variant="warning">Use your phone</Badge>
+              {:else if cam.route === "phone"}<Badge variant="warning">Phone route · soon</Badge>
               {:else}<Badge variant="destructive">Not supported</Badge>{/if}
             </div>
             <!-- A camera Offload can't read straight from says why, rather than
