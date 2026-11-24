@@ -1,6 +1,8 @@
 # Offload — work plan (#1–#13)
 
 Draft, 2026-10-25. Branch `feat/history-ui`. Updated 2026-10-25 after `d98a675`, `71e7991`, `851e0ce`.
+**Rechecked 2026-11-24 against `main` (`06a1dee`), after #41–#49:** the status
+table, §5 (#14), §5b (#15), §5c (#16), §6 and §7.
 
 Every "verified" line below was checked against the code on this branch, not
 remembered. All thirteen items are now accounted for.
@@ -25,13 +27,13 @@ remembered. All thirteen items are now accounted for.
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
 | 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), the whole state pushed to the window on change (no polling), "Check each copy" on by default; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 (updated 2026-11-24) |
-| 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
-| 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
+| 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch.** Break 4 (domain) settled; 1–3 open and waiting on accounts; a new one: the app's "Get a plan" link has no pricing to land on | See [§5b](#5b-15--make-the-app-obtainable-and-payable) (updated 2026-11-24) |
+| 16 | In-app feedback routed to Slack | **Open — do #15 first.** A feedback dialog exists, but it can only copy details: email and GitHub are switched off, and no Worker is wired | See [§5c](#5c-16--in-app-feedback-routed-to-slack) (updated 2026-11-24) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
 | 18 | Mimo-style connect screen | **Reverted from `feat/history-ui`** before merging to main; the work is still in `71b5c61` (and on `feat/ipad-sim`) | Never rendered; needs a look on a Mac with a camera, then re-apply |
 | 19 | Storage per camera — how much, from what | **Done** — checked in the installed app against your real ledger | `98fd470`; see §5d |
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
-| 21 | iOS / Android tablet versions | **Claims removed from the site** (`851e0ce`); not yet deployed | No tablet app exists in any repo on the account |
+| 21 | iOS / Android tablet versions | **Claims removed from the site, and deployed**: offload.live says "No tablet build yet" | No tablet app exists in any repo on the account |
 | 22 | Agentic repo analysis | **Open — scope it narrowly** | [§5d](#5d-1722--the-2026-10-25-batch) |
 
 ---
@@ -522,6 +524,21 @@ path to reach it.
 
 ### The four breaks
 
+> **Status, 2026-11-24.**
+>
+> | # | Now |
+> | --- | --- |
+> | 1 | **Open.** `mailEndpoint` and `turnstileSiteKey` are still `null` (offload-site `content.js`); needs the download Worker deployed and a Turnstile site key |
+> | 2 | **Open.** All three Workers (download link, checkout, feedback) still have placeholder KV/D1 ids; wrangler isn't logged in on the Mac; keys (Resend, Turnstile, Stripe, Slack) not made |
+> | 3 | **Open.** `LICENSE_ENDPOINT` is still `None` (`core/src/license.rs`) |
+> | 4 | **Settled.** Canonical, both Workers' `ALLOWED_ORIGINS`/`SITE_URL` and the app's `PRICING_URL` are all `offload.live` (download Worker fixed in offload-site#17) |
+>
+> **New, break 5:** the app's "Get a plan" opens `https://offload.live/#pricing`
+> (`desktop/src/lib/plans.js`), but the live page is the short one
+> (`+page.svelte` renders `simple`, not `Pricing.svelte`), so there is no
+> `#pricing` to land on. Either put a pricing block on the live page or point
+> the link somewhere that exists, before anyone can pay.
+
 | # | Break | Evidence | Effect |
 | --- | --- | --- | --- |
 | 1 | Download form is switched off | `Download.svelte:14` — `enabled` needs `mailEndpoint && turnstileSiteKey`; both are `null` in `content.js:375` | The site cannot send anyone an installer. The front door is shut |
@@ -629,6 +646,15 @@ app, not before. Deferring them is the point of calling this #15.
 ---
 
 ## 5c. #16 — in-app feedback, routed to Slack
+
+> **Status, 2026-11-24.** `FeedbackDialog.svelte` exists (footer → Feedback),
+> but `FEEDBACK_EMAIL` and `ISSUES_URL` are both `null`, so its only working
+> button is **Copy Details**; there is no way to send. (GitHub Issues wouldn't
+> do as a target anyway: `internetartsy/offload` is private.) What it copies is
+> version, platform and Bluetooth state only: no log, no app state, so the
+> privacy rules below aren't broken today. They apply the moment a log is
+> attached. The feedback Worker (`offload-site/api/feedback/`) is written but
+> not deployed, and nothing in the app calls it.
 
 A way for someone to say "this didn't work" from inside the app, landing
 where you will see it. Two things decide whether this is a day's work or a
@@ -869,14 +895,14 @@ low-noise check rather than "review everything".
 
 | Order | Work | Why first |
 | --- | --- | --- |
-| 0 | **#14, break 4** — settle the domain | Blocks the three deploys and is invisible until they are done |
-| 1 | #2, #4, #6 | Three small, self-contained fixes, ~40 min total, no hardware needed |
-| 2 | #3 | Highest user impact of the bug list, and it sits on #14's critical path |
-| 2b | **#14** deploys, then buy it yourself on a clean machine | The code is written and tested; this is accounts and configuration |
-| 3 | Finish the device art | Already started; leaving it uncommitted mid-tree is the worst state for it |
-| 4 | #5, #1 | Both want a real Mac and a real camera to confirm |
+| 0 | ~~**#14, break 4** — settle the domain~~ | **Done**: everything says `offload.live` (§5b) |
+| 1 | ~~#2, #4, #6~~ | **Done** (`d98a675`) |
+| 2 | ~~#3~~ | **Done** (`d98a675`) |
+| 2b | **#15** deploys (Workers, keys, `LICENSE_ENDPOINT`, a pricing block on the live page), then buy it yourself on a clean machine | The code is written and tested; this is accounts and configuration. Now the top of the list |
+| 3 | Device art | Taken out of `main` before merging (`a3e3afc`); the drawings are still in `71b5c61` and on `feat/ipad-sim`. Needs a look on a real screen before it goes back |
+| 4 | #1, and the **live camera re-test** (§6) | #5 is done; #1 and everything since 2026-10-13 want a real Mac and a real camera |
 | 5 | ~~History UI~~ | Done (see §6) |
-| 6 | Website copy catch-up | Cheap, but only worth doing once the new default is settled |
+| 6 | ~~Website copy catch-up~~ | **Done** for cameras and platforms (offload-site#16, #19, deployed) |
 | 7 | Google Drive | Code done (#45); gated on your Google Cloud project, so start the account work now |
 | — | #11 streaming | Deliberately unplaced. (a) should not be built; (b) needs a decision on which of the three shapes you mean before it can be ordered at all |
 
