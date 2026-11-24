@@ -24,7 +24,7 @@ remembered. All thirteen items are now accounted for.
 | 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
-| 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), push on change; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 |
+| 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), the whole state pushed to the window on change (no polling), "Check each copy" on by default; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 (updated 2026-11-24) |
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch** | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
 | 16 | In-app feedback routed to Slack | **Open — do #15 first** | Design + a privacy finding; see [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
@@ -281,6 +281,13 @@ magnitude in effort.
 
 ## 5. #14 — transfer speed and progress
 
+> **Status, 2026-11-24.** Findings 1, 2 and 5 are done; 4 was measured and
+> left alone; 3 waits on a measurement from a real camera (order step 3).
+> The line numbers below (`job.rs:…`) are from before `job.rs` was split
+> into `desktop/src-tauri/core/src/camera/job/` (`mod.rs`, `store.rs`,
+> `transfer.rs` …) in #41 and moved into the `offload-core` crate in #42;
+> read them as history, not as places to look.
+
 The only number anyone has is **37 MB/s, one model, one run, three clips,
 2026-10-13**. Everything below is read from the code; nothing but that one
 figure has been measured. So the first task is not an optimisation.
@@ -342,6 +349,16 @@ the write frequency change.
 
 ### Finding 2 — verification never runs in production
 
+> **Done, 2026-11-23 (#42).** Decided: a Settings switch, **on by default**.
+> "Check each copy" on the Settings tab sets `verify_copies` in
+> `settings.json` (`places.rs`, default true); the `start` command copies it
+> into `env.verify_checksum`. Checked clips are marked Verified; a clip that
+> resumed part-way is saved but can't be hashed whole, and says so. The cost
+> (a second read pass, about a second per GB) is stated on the switch.
+> Card cleanup now needs a whole-file digest no matter what
+> (`may_remove_from_card`, `job/store.rs`, #41): an unverified copy is never
+> the only copy.
+
 `verify_checksum` is `false` at `:254`, and `grep` finds it set `true` only
 in `tests/job.rs`. Nothing in the UI turns it on. So in real use:
 
@@ -381,13 +398,13 @@ spends an afternoon on it.
 
 ### The order
 
-| Order | Work | Why |
-| --- | --- | --- |
-| 1 | **Instrument.** Per-file wall time, bytes, and the gap between files, into the existing connection log | One data point cannot be optimised against. This turns the rest into evidence |
-| 2 | Fix the ledger write | The only clearly wrong thing, and it gets worse the longer the app is used |
-| 3 | Re-measure on the same card | Confirms the fix and sizes what is left |
-| 4 | Decide on `verify_checksum` | A product decision, not a performance one |
-| 5 | Pipelining, only if the timings justify it | Riskiest change to the most load-bearing code |
+| Order | Work | Why | Status |
+| --- | --- | --- | --- |
+| 1 | **Instrument.** Per-file wall time, bytes, and the gap between files, into the existing connection log | One data point cannot be optimised against. This turns the rest into evidence | **Done** (the `timing:` line) |
+| 2 | Fix the ledger write | The only clearly wrong thing, and it gets worse the longer the app is used | **Done** (10× less ledger time) |
+| 3 | Re-measure on the same card | Confirms the fix and sizes what is left | **Open — needs your camera.** Copy a card, read `timing:` in `last-connection.log` |
+| 4 | Decide on `verify_checksum` | A product decision, not a performance one | **Done** — on by default, a Settings switch (#42) |
+| 5 | Pipelining, only if the timings justify it | Riskiest change to the most load-bearing code | **Open** — waits on step 3 |
 
 Findings 4 and 5 sit beside this list rather than in it — they are window-side
 and touch none of the transfer code, so they can be done in parallel by
@@ -402,7 +419,7 @@ problem from throughput:
 | Thing | State | Worth doing |
 | --- | --- | --- |
 | Rate smoothing and ETA | Already careful — `eta_seconds` stays `null` until the smoothed rate settles (`:537–542`), so no wild first guess | No change |
-| Poll rate | `App.svelte` polls every 400 ms, and the snapshot does more than re-serialise — see **Finding 4** below. It contends for the transfer's own lock | Worth doing; the lag is also what "response speed" means to the person |
+| Poll rate | `App.svelte` polls every 400 ms, and the snapshot does more than re-serialise — see **Finding 4** below. It contends for the transfer's own lock | **Done (#42)**: no polling during a copy; the engine pushes each change (Finding 5) |
 | What the person sees | Job totals and a bar. The *current* file's own progress and instantaneous speed are only in the file list | Surfacing the current filename and its speed in the header is the cheapest perceived-speed win available |
 | The gap between files | Invisible today — the bar simply pauses | Once Finding 1 is fixed, this mostly goes away on its own |
 
@@ -455,7 +472,19 @@ is ~22,000 allocations a second.
 
 ### Finding 5 — the window is never told anything, it only asks
 
-> **Done 2026-10-25.** The engine now emits `offload-changed` on every step
+> **Replaced 2026-11-23 (#42), and wider than the fix below.** Every write
+> to the job's state now tells a watcher when its lock is released
+> (`StateGuard` in `core/src/camera/job/mod.rs`, `Offload::on_change`), not
+> only step and phase changes. `follow()` in `src-tauri/src/lib.rs` sends the
+> whole snapshot to the window as `offload://state`, at most 20 times a second
+> and only when it changed; `App.svelte` follows it with `followOffload` and
+> no longer polls during a copy (`poll` is only for the first read and right
+> after the window's own commands). The `offload-changed` event described
+> below is gone. Tests: `a_watcher_hears_every_stage_without_polling` and
+> `the_window_is_told_about_every_step_and_can_read_it_at_once`
+> (`core/tests/job.rs`). Still not seen against a camera.
+
+> **Done 2026-10-25** (superseded by the note above). The engine now emits `offload-changed` on every step
 > and phase change (`Offload::on_change`, wired in the `start` command); the
 > window fetches the snapshot at once on that event and ignores an older
 > answer that arrives after a newer one. The 400 ms timer still runs during
