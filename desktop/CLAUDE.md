@@ -223,6 +223,28 @@ Action 5 Pro and Action 6 have none yet.
    authority, not the decoder), then rename it to `.golden.txt` and add the
    name to `CAPTURES` in `core/tests/golden.rs`.
 
+### Probing a Wi-Fi-only camera (Canon V10, AKASO, SJCAM …)
+
+Cameras with no Bluetooth pairing make their own Wi-Fi network and serve
+files over HTTP in one of a few known ways. Before a driver is written, find
+out which one a body speaks:
+
+1. Turn the camera's Wi-Fi on and join its network by hand from the Wi-Fi menu.
+2. From `desktop/src-tauri`:
+   `cargo run -p offload-core --example probe_wifi_camera -- --name brave8`
+   (add `--host <ip>` if the camera sits somewhere unusual).
+3. It tries the gateway and the usual camera addresses, checks the ports, and
+   asks the Canon CCAPI, Novatek (`?custom=1&cmd=`) and Config.cgi questions.
+   Every answer is saved, byte for byte, to `wifi-probes/<name>-<time>/` (kept
+   out of git), with `summary.txt` saying what answered, how many files it
+   listed and whether downloads resume.
+
+Read-only by design (`camera/probe.rs`): only listing and describing GETs,
+plus one `Range: bytes=0-0` on the first file. `core/tests/probe.rs` runs it
+against a stand-in for each interface. A Canon body needs CCAPI activated
+first (Canon's developer programme); port 15740 open with no HTTP answer
+usually means an iCatch chip (PTP/IP), which needs a driver of its own.
+
 ## GoPro (untested, off by default)
 
 `camera/gopro.rs` (Open GoPro 2.0: media list, bursts, media info, downloads,

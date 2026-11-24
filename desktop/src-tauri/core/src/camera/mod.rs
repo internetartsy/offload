@@ -21,5 +21,6 @@ pub mod manifest;
 pub mod models;
 pub mod pairing;
 pub mod places;
+pub mod probe;
 pub mod support;
 pub mod wifi;
