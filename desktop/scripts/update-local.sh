@@ -7,46 +7,63 @@
 #   replaces /Applications/Offload.app in place: never a fresh install, never
 #   the Trash, never `rm` of any Offload.app (AppCleaner's SmartDelete would
 #   empty the app data folder; root CLAUDE.md rule 5)
-# - the previous build is kept as a zip (the last 3), which SmartDelete ignores
-# - asks Offload to quit like Cmd-Q and waits; it never force-quits a copy
+# - before replacing anything, zips the installed app and the app data folder
+#   into ~/.offload/backups (the last 3 of each). Not ~/Library/Caches: clean-up
+#   tools, AppCleaner included, empty Caches together with the app's data, so
+#   backups there vanished exactly when they were needed (2026-10-27, 2026-11-24)
+# - never quits Offload: if it is running (a copy may be going), it stops and
+#   asks for it to be quit (root CLAUDE.md rule 4)
 set -e
 cd "$(dirname "$0")/.."
 
 APP=/Applications/Offload.app
 NEW=src-tauri/target/release/bundle/macos/Offload.app
-BACKUPS="${OFFLOAD_BACKUPS:-$HOME/Library/Caches/Offload update backups}"
+DATA="$HOME/Library/Application Support/app.offload.desktop"
+BACKUPS="${OFFLOAD_BACKUPS:-$HOME/.offload/backups}"
+OLD_BACKUPS="$HOME/Library/Caches/Offload update backups"
 
+running() { pgrep -f "^$APP/Contents/MacOS/offload" >/dev/null; }
+refuse_if_running() {
+  if running; then
+    echo "Offload is running. Quit it (Cmd-Q), then run this again; it is never quit for you, in case a copy is going." >&2
+    exit 1
+  fi
+}
+
+refuse_if_running
 npm run tauri build -- --bundles app
 sh scripts/sign-local.sh "$NEW"
+refuse_if_running # it may have been opened during the build
 
-# Quit by path and only when running: `tell application "Offload"` would
-# launch some copy (even an old backup) when none is running.
-running() { pgrep -f "^$APP/Contents/MacOS/offload" >/dev/null; }
-if running; then
-  echo "asking Offload to quit…"
-  osascript -e "if application \"$APP\" is running then tell application \"$APP\" to quit" >/dev/null 2>&1 || true
-  i=0
-  while running; do
-    i=$((i + 1))
-    if [ "$i" -gt 30 ]; then
-      echo "Offload is still running (a copy in progress?). Quit it, then run this again." >&2
-      exit 1
-    fi
-    sleep 1
-  done
+mkdir -p "$BACKUPS"
+# Bring backups from the old place over once, so they stop living in Caches.
+if [ -d "$OLD_BACKUPS" ]; then
+  for z in "$OLD_BACKUPS"/*.zip; do [ -f "$z" ] && mv -n "$z" "$BACKUPS/"; done
+  rmdir "$OLD_BACKUPS" 2>/dev/null || true
+fi
+
+stamp=$(date +%Y%m%d-%H%M%S)
+keep_newest_three() { ls -1t "$BACKUPS"/$1 2>/dev/null | tail -n +4 | while IFS= read -r z; do rm -f "$z"; done; }
+
+# The data folder first: it is what a lost app takes with it.
+if [ -d "$DATA" ]; then
+  ditto -c -k --keepParent "$DATA" "$BACKUPS/Offload-data-$stamp.zip"
+  keep_newest_three "Offload-data-*.zip"
+  kept="settings kept (backed up to $BACKUPS)"
+else
+  kept="no app data folder found, so this is a fresh start: choose the save folder and pair the camera again (backups of earlier data, if any, are in $BACKUPS)"
 fi
 
 if [ -d "$APP" ]; then
-  mkdir -p "$BACKUPS"
   old=$(defaults read "$APP/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo unknown)
-  ditto -c -k --keepParent "$APP" "$BACKUPS/Offload-$old-$(date +%Y%m%d-%H%M%S).zip"
-  # Keep the newest three zips (deleting a zip never triggers SmartDelete).
-  ls -1t "$BACKUPS"/Offload-*.zip 2>/dev/null | tail -n +4 | while IFS= read -r z; do rm -f "$z"; done
+  # Deleting a zip never triggers SmartDelete; deleting an .app would.
+  ditto -c -k --keepParent "$APP" "$BACKUPS/Offload-$old-$stamp.zip"
+  keep_newest_three "Offload-[0-9u]*.zip"
   rsync -a --delete "$NEW/" "$APP/"
 else
   ditto "$NEW" "$APP"
 fi
 
 codesign --verify --deep "$APP"
-echo "updated $APP to $(defaults read "$APP/Contents/Info.plist" CFBundleShortVersionString); settings kept"
+echo "updated $APP to $(defaults read "$APP/Contents/Info.plist" CFBundleShortVersionString); $kept"
 open "$APP"
