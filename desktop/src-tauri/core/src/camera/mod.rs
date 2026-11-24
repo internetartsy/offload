@@ -24,3 +24,4 @@ pub mod places;
 pub mod probe;
 pub mod support;
 pub mod wifi;
+pub mod wifi_cam;
