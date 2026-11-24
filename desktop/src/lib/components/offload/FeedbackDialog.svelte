@@ -26,9 +26,9 @@
   let copied = $state(false);
 
   const CATEGORIES = [
-    { id: "idea", label: "Idea / Feature", icon: Sparkles },
-    { id: "camera", label: "Camera Support", icon: Camera },
-    { id: "bug", label: "Bug Report", icon: Bug },
+    { id: "idea", label: "Idea / feature", icon: Sparkles },
+    { id: "camera", label: "Camera support", icon: Camera },
+    { id: "bug", label: "Bug report", icon: Bug },
     { id: "general", label: "Feedback", icon: MessageSquare },
   ];
 
@@ -99,7 +99,7 @@ ${message.trim() || "(No additional details provided)"}
         <span class="grid size-6 place-items-center rounded-md bg-primary/10 text-primary">
           <MessageSquare class="size-3.5" />
         </span>
-        <Dialog.Title class="text-[17px] font-semibold tracking-tight">Send Feedback</Dialog.Title>
+        <Dialog.Title class="text-dialog font-semibold tracking-tight">Send feedback</Dialog.Title>
       </div>
       <Dialog.Description class="text-[12.5px] text-muted-foreground">
         Tell us what you'd like improved, suggest camera models, or report an issue.
@@ -159,7 +159,7 @@ ${message.trim() || "(No additional details provided)"}
         {#if copied}
           <Check class="size-3.5 text-emerald-500" /> Copied
         {:else}
-          <Copy class="size-3.5" /> Copy Details
+          <Copy class="size-3.5" /> Copy details
         {/if}
       </Button>
 
@@ -171,7 +171,7 @@ ${message.trim() || "(No additional details provided)"}
         {/if}
         {#if ISSUES_URL}
           <Button size="sm" variant="default" onclick={openGitHubIssue} class="gap-1.5 text-[12px]">
-            <ExternalLink class="size-3.5" /> Open Issue
+            <ExternalLink class="size-3.5" /> Open issue
           </Button>
         {/if}
       </div>

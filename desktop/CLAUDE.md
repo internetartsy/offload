@@ -107,7 +107,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 
 ## Cloud backup (paid plans, step 1 of 4)
 
-After a copy finishes, `CloudPanel.svelte` offers "Enable Cloud Backup":
+After a copy finishes, `CloudPanel.svelte` offers "Enable cloud backup":
 pick a destination (WebDAV / Nextcloud, S3 / R2 / MinIO, or a folder / NAS),
 pick what to send (whole session, quality categories, slow motion only, or
 single files), and it uploads in the background with progress, pause and

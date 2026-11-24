@@ -16,6 +16,19 @@
   /** Settings tab: where copies go and how they are filed. `busy` locks both while a copy runs. */
   let { busy = false } = $props();
 
+  // The page's groups, in order: the jump bar and the headings read this.
+  const GROUPS = [
+    { id: "settings-where", label: "Where copies go" },
+    { id: "settings-how", label: "How they're copied" },
+    { id: "settings-cameras", label: "Cameras" },
+    { id: "settings-cloud", label: "Cloud" },
+  ];
+  // Scroll, don't navigate: the window has no routes, and a #hash would stay behind.
+  function jump(e, id) {
+    e.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }
+
   let settings = $state(null);
   const mode = $derived(settings?.sort_mode ?? (settings?.sort_by_quality === false ? "flat" : "by_date_and_quality"));
 
@@ -70,8 +83,9 @@
   }
 </script>
 
-{#snippet group(label)}
-  <p class="-mb-1 mt-3 px-1 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground first:mt-0">{label}</p>
+{#snippet group(id)}
+  {@const g = GROUPS.find((x) => x.id === id)}
+  <h2 {id} class="-mb-1 mt-3 scroll-mt-16 px-1 text-label font-semibold uppercase tracking-[0.08em] text-muted-foreground">{g.label}</h2>
 {/snippet}
 
 <div class="grid gap-4" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
@@ -79,7 +93,18 @@
     <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900" role="alert">{OUTSIDE_APP}</div>
   {/if}
 
-  {@render group("Where copies go")}
+  <!-- Jump to a group; stays at the top while the page scrolls. -->
+  <nav class="sticky top-0 z-10 -mx-2 -my-1 flex flex-wrap gap-1.5 bg-background/90 px-2 py-2 backdrop-blur" aria-label="Settings sections">
+    {#each GROUPS as g (g.id)}
+      <a
+        href={`#${g.id}`}
+        onclick={(e) => jump(e, g.id)}
+        class="rounded-full border bg-card px-3 py-1 text-help font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >{g.label}</a>
+    {/each}
+  </nav>
+
+  {@render group("settings-where")}
   <section class="rounded-2xl border bg-card p-5 shadow-sm">
     <SectionHead icon={Folder} title="Save folder">Copies land here. A clip with a name already in the folder is never overwritten; the new one gets -1, -2 …</SectionHead>
     <div class="mt-4">
@@ -94,7 +119,7 @@
     </div>
   </section>
 
-  {@render group("How they're copied")}
+  {@render group("settings-how")}
   <section class="rounded-2xl border bg-card p-5 shadow-sm">
     <SectionHead icon={FolderTree} title="How clips are filed">Applies to the next copy; clips already saved stay where they are.</SectionHead>
 
@@ -157,11 +182,11 @@
     </SectionHead>
   </section>
 
-  {@render group("Cameras")}
+  {@render group("settings-cameras")}
   <CameraList />
   <HistoryPanel />
 
-  {@render group("Cloud")}
+  {@render group("settings-cloud")}
   <CloudSettings />
 
   {#if busy}

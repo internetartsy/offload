@@ -2,7 +2,8 @@
   /**
    * The head of a Settings card: an icon tile, the title and what it is for,
    * with an optional control (a switch, a total) on the right. One look for
-   * every card, so the page reads as one list.
+   * every card, so the page reads as one list. Cards sit under a group's
+   * `<h2>` in Settings, so the title is an `<h3>`.
    */
   let { icon, title, id = undefined, helpId = undefined, children = undefined, aside = undefined } = $props();
   const Icon = $derived(icon);
@@ -13,9 +14,9 @@
     <Icon class="size-[18px]" />
   </span>
   <div class="min-w-0 flex-1">
-    <h2 class="text-[15px] font-semibold tracking-tight" {id}>{title}</h2>
+    <h3 class="text-title font-semibold tracking-tight" {id}>{title}</h3>
     {#if children}
-      <div class="mt-0.5 text-[13px] text-muted-foreground" id={helpId}>{@render children()}</div>
+      <div class="mt-0.5 text-help text-muted-foreground" id={helpId}>{@render children()}</div>
     {/if}
   </div>
   {#if aside}
