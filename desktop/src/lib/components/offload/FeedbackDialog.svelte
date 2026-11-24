@@ -100,7 +100,6 @@ ${message.trim() || "(No additional details provided)"}
           <MessageSquare class="size-3.5" />
         </span>
         <Dialog.Title class="text-[17px] font-semibold tracking-tight">Send Feedback</Dialog.Title>
-        <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-mono font-medium text-primary border border-primary/20">v{version}</span>
       </div>
       <Dialog.Description class="text-[12.5px] text-muted-foreground">
         Tell us what you'd like improved, suggest camera models, or report an issue.
@@ -150,10 +149,7 @@ ${message.trim() || "(No additional details provided)"}
       </div>
 
       <div class="rounded-xl border bg-muted/40 p-3 text-[11.5px] space-y-1 text-muted-foreground">
-        <div class="font-medium text-foreground flex items-center justify-between">
-          <span>Included with your message</span>
-          <span class="font-mono text-[10.5px]">Offload v{version}</span>
-        </div>
+        <div class="font-medium text-foreground">Included with your message</div>
         <p>App version, system and Bluetooth permission. Nothing else: no file names, no footage.</p>
       </div>
     </div>

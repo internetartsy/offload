@@ -7,6 +7,11 @@
   import CloudSettings from "./CloudSettings.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
   import CameraList from "./CameraList.svelte";
+  import SectionHead from "./SectionHead.svelte";
+  import Folder from "@lucide/svelte/icons/folder";
+  import HardDrive from "@lucide/svelte/icons/hard-drive";
+  import FolderTree from "@lucide/svelte/icons/folder-tree";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
 
   /** Settings tab: where copies go and how they are filed. `busy` locks both while a copy runs. */
   let { busy = false } = $props();
@@ -65,30 +70,33 @@
   }
 </script>
 
+{#snippet group(label)}
+  <p class="-mb-1 mt-3 px-1 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground first:mt-0">{label}</p>
+{/snippet}
+
 <div class="grid gap-4" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
   {#if !inTauri}
     <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900" role="alert">{OUTSIDE_APP}</div>
   {/if}
 
-  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
-    <h2 class="text-[15px] font-semibold tracking-tight">Save folder</h2>
-    <p class="mt-1 text-[13px] text-muted-foreground">Copies land here. A clip with a name already in the folder is never overwritten; the new one gets -1, -2 …</p>
+  {@render group("Where copies go")}
+  <section class="rounded-2xl border bg-card p-5 shadow-sm">
+    <SectionHead icon={Folder} title="Save folder">Copies land here. A clip with a name already in the folder is never overwritten; the new one gets -1, -2 …</SectionHead>
     <div class="mt-4">
       <SaveFolder disabled={busy} />
     </div>
   </section>
 
-  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
-    <h2 class="text-[15px] font-semibold tracking-tight">Second copy</h2>
-    <p class="mt-1 text-[13px] text-muted-foreground">Also copy each clip to another drive, such as a shuttle SSD or a NAS. It's copied from this computer, not the camera, so it costs no camera battery.</p>
+  <section class="rounded-2xl border bg-card p-5 shadow-sm">
+    <SectionHead icon={HardDrive} title="Second copy">Also copy each clip to another drive, such as a shuttle SSD or a NAS. It's copied from this computer, not the camera, so it costs no camera battery.</SectionHead>
     <div class="mt-4">
       <SecondCopy disabled={busy} />
     </div>
   </section>
 
-  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
-    <h2 class="text-[15px] font-semibold tracking-tight">How clips are filed</h2>
-    <p class="mt-1 text-[13px] text-muted-foreground">Applies to the next copy; clips already saved stay where they are.</p>
+  {@render group("How they're copied")}
+  <section class="rounded-2xl border bg-card p-5 shadow-sm">
+    <SectionHead icon={FolderTree} title="How clips are filed">Applies to the next copy; clips already saved stay where they are.</SectionHead>
 
     <div class="mt-4 grid gap-1">
       <div class="flex items-start justify-between gap-4 rounded-xl px-3 py-2.5">
@@ -133,30 +141,27 @@
     </div>
   </section>
 
-  <section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur">
-    <div class="flex items-start justify-between gap-4">
-      <div class="min-w-0">
-        <h2 class="text-[15px] font-semibold tracking-tight" id="verify-label">Check each copy</h2>
-        <p class="mt-1 text-[13px] text-muted-foreground" id="verify-help">
-          Reads every saved clip back and compares it with what the camera sent, so a damaged copy is fetched again. Adds about a second per GB.
-          {#if settings?.verify_copies}Checked clips are marked Verified; a clip that resumed part-way is saved but can't be checked.{/if}
-        </p>
-      </div>
-      <Switch
-        class="mt-1"
-        aria-labelledby="verify-label"
-        aria-describedby="verify-help"
-        checked={settings?.verify_copies !== false}
-        disabled={!settings || busy}
-        onCheckedChange={setVerify}
-      />
-    </div>
+  <section class="rounded-2xl border bg-card p-5 shadow-sm">
+    <SectionHead icon={ShieldCheck} title="Check each copy" id="verify-label" helpId="verify-help">
+      Reads every saved clip back and compares it with what the camera sent, so a damaged copy is fetched again. Adds about a second per GB.
+      {#if settings?.verify_copies}Checked clips are marked Verified; a clip that resumed part-way is saved but can't be checked.{/if}
+      {#snippet aside()}
+        <Switch
+          aria-labelledby="verify-label"
+          aria-describedby="verify-help"
+          checked={settings?.verify_copies !== false}
+          disabled={!settings || busy}
+          onCheckedChange={setVerify}
+        />
+      {/snippet}
+    </SectionHead>
   </section>
 
+  {@render group("Cameras")}
   <CameraList />
-
   <HistoryPanel />
 
+  {@render group("Cloud")}
   <CloudSettings />
 
   {#if busy}

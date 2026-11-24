@@ -30,7 +30,7 @@
   <div class="flex flex-wrap items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-sm">
     <Download class="size-4 shrink-0 text-rec" />
     <div class="min-w-0 flex-1 text-[13px]">
-      <span class="font-medium">Offload {update.version} is available.</span>
+      <span class="font-medium">A new version of Offload is available.</span>
       <span class="text-muted-foreground">
         {busy ? "It can install when the current copy finishes." : "Updating keeps your save folder, camera pairing and plan."}
       </span>

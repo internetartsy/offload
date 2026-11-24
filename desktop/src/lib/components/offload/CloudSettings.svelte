@@ -68,7 +68,7 @@
   }
 </script>
 
-<section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur" aria-labelledby="cloud-settings-title">
+<section class="rounded-2xl border bg-card p-5 shadow-sm" aria-labelledby="cloud-settings-title">
   <div class="flex items-start gap-3">
     <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-background text-rec"><Cloud class="size-[18px]" /></span>
     <div class="min-w-0 flex-1">

@@ -43,7 +43,7 @@
     checking = true;
     try {
       update = await checkForUpdate();
-      if (byHand && !update) toast.success(`Offload ${version} is the latest version.`);
+      if (byHand && !update) toast.success("Offload is up to date.");
     } catch (e) {
       if (byHand) toast.error("Couldn't check for updates. Check the internet connection and try again.");
     } finally {
@@ -146,7 +146,10 @@
 
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
 <div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
-  <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
+  <!-- The red sky is the Transfer screen's; Settings reads better on plain ground. -->
+  {#if tab === "transfer"}
+    <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
+  {/if}
   <AppHeader {busy} bind:tab />
 
   <main class="pane relative min-h-0">
@@ -186,8 +189,8 @@
       Feedback
     </button>
     <span>•</span>
-    <button title={version ? `Offload ${version}` : undefined} class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
-      {checking ? "Checking…" : version ? `v${version}` : "Check for updates"}
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
+      {checking ? "Checking…" : "Check for updates"}
     </button>
   </footer>
 </div>
