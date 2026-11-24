@@ -68,6 +68,11 @@ pub trait Pairing: Send {
     /// Set when pairing has failed for good.
     fn error(&self) -> Option<String>;
     fn close(&mut self);
+    /// False for a camera with no Bluetooth (its Wi-Fi details are known up
+    /// front), so the first step doesn't claim a pairing that never happened.
+    fn over_bluetooth(&self) -> bool {
+        true
+    }
 }
 
 /// How one brand lists its card and locates each file on its HTTP server.

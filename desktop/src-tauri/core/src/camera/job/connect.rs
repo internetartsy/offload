@@ -24,6 +24,13 @@ impl Offload {
             job.log(&format!("ble: {name}"));
         });
         let mut pairing = (self.inner.env.pairing)(&self.inner.camera_id, on_event, self.logger());
+        let bluetooth = pairing.over_bluetooth();
+        if !bluetooth {
+            if let Some(step) = self.state().steps.iter_mut().find(|s| s.key == "pair") {
+                step.label = "Camera's Wi-Fi details";
+            }
+            self.step("pair", "active", "Using the network name and password you gave…");
+        }
         pairing.start();
         let deadline = Instant::now() + self.inner.env.pair_timeout;
         let creds = loop {
@@ -45,7 +52,8 @@ impl Offload {
             std::thread::sleep(Duration::from_millis(100));
         };
         self.state().wifi_ssid = Some(creds.ssid.clone());
-        self.step("pair", "done", &format!("Paired · network {}", creds.ssid));
+        let done = if bluetooth { format!("Paired · network {}", creds.ssid) } else { format!("Network {}", creds.ssid) };
+        self.step("pair", "done", &done);
         Ok(pairing)
     }
 

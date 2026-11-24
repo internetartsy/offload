@@ -245,6 +245,32 @@ against a stand-in for each interface. A Canon body needs CCAPI activated
 first (Canon's developer programme); port 15740 open with no HTTP answer
 usually means an iCatch chip (PTP/IP), which needs a driver of its own.
 
+## Wi-Fi-only cameras (engine only, untested on hardware)
+
+`camera/wifi_cam.rs`: one driver for cameras with no Bluetooth that serve
+their card over HTTP, in the three ways `probe` recognises (`Dialect`):
+Canon CCAPI (contents → storage → folder, paged, `?kind=info` for size and
+date), Novatek (`?custom=1&cmd=3015`) and Config.cgi (`action=dir`, paged,
+frame size from `<format size>`). It plugs into the same job:
+
+- `WifiPairing` hands over the network name and password at once and says
+  `over_bluetooth() == false`, so the first step reads "Camera's Wi-Fi
+  details" / "Network …" instead of "Paired".
+- `HttpCardSource` lists the card and names its own address; downloads are
+  the job's resumable GET. `MediaFile.created` comes from the camera's clock
+  in the list, so "by day" folders work without a date in the file name.
+- `wifi_cam::environment(dest, sort, camera, ssid, password)` is the real
+  environment; `wifi_cam::model(name, dialect)` the model (brand `canon`,
+  `novatek` or `configcgi`). Card cleanup is refused (`delete` default).
+- Tests: `core/tests/wifi_cam.rs` copies a whole card per dialect against
+  `tests/support/wifi_cam_sim.rs` (resume, Range ignored, paging, by day and
+  by quality, reads only).
+
+**Not wired into the app.** A scan can't see these cameras, so they need an
+"Add a Wi-Fi camera" flow (which interface, address, network name, password
+kept in the keychain like a cloud secret) before anyone can use this. Do that
+once a probe of a real camera confirms its interface.
+
 ## GoPro (untested, off by default)
 
 `camera/gopro.rs` (Open GoPro 2.0: media list, bursts, media info, downloads,
