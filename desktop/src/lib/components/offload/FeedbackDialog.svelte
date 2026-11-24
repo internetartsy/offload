@@ -11,7 +11,7 @@
   import { toast } from "svelte-sonner";
   import { inTauri } from "$lib/native.js";
 
-  let { onClose, version = "2.0.0", capabilities = null } = $props();
+  let { onClose, version = "", capabilities = null } = $props();
 
   // Where feedback goes. Both stay hidden until they're real: offload.app isn't
   // our domain, and internetartsy/offload is private, so its issue page is a 404
