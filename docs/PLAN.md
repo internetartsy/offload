@@ -845,11 +845,23 @@ low-noise check rather than "review everything".
 
 ## 6. Verified open work, not yet numbered
 
+> **Updated 2026-11-24.** The three original rows were rechecked against
+> `main` (`82db78b`): History UI is done, Google Drive is built but still
+> blocked on the Google account, and the live camera re-test is still the
+> biggest gap. The rows after them were found while merging #41–#48.
+
 | Thing | Evidence | Why it matters |
 | --- | --- | --- |
-| History UI | `copy_history` defined at `lib.rs:209` but **absent from `invoke_handler![]`** (`:490–510`) | Dead code today. The branch is named `feat/history-ui` — this is its unfinished purpose. Needs the handler entry, a `native.js` binding, `HistoryPanel.svelte`, and a home (a third tab, or a section in Settings) |
-| Google Drive | `cloud-backup` skill, "Adding a provider" | Listed "Soon" on the site and in the add-destination tabs. Blocked on **you**: an OAuth client ID in your own Google Cloud project, plus Google's verification review before arbitrary users can grant Drive scopes. Code is routine (`opendal` has `services-gdrive`); the account work and review timeline are not |
-| Live camera re-test | `desktop/CLAUDE.md` | Tabs, Settings and the device art all change the screens around the transfer flow. The last hardware run was 2026-10-13, before any of it |
+| History UI | **Done.** `copy_history` is registered (`src-tauri/src/lib.rs`), `copyHistory` is in `native.js`, and `HistoryPanel.svelte` sits on the Settings tab | Nothing left; kept here so the row isn't rediscovered |
+| Google Drive | **Built, not usable yet** (#45): `core/src/cloud/gdrive.rs`, our own client rather than opendal's (which has Google's addresses built in and sends a file in one request). 9 tests against a stand-in Drive | Still blocked on **you**: an OAuth client ("Desktop app") in your Google Cloud project, the `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` repo secrets, and Google's verification before users outside the test list can sign in. Until then the app says Drive isn't in this build. Never run against Google |
+| Live camera re-test | `desktop/CLAUDE.md`; last hardware run 2026-10-13 | Far more has changed since: the engine is its own crate, the job is split into stages, "Check each copy" is on by default (a second read pass), the ledger is batched and the window is pushed every change. None of it has run against a camera. Also gives #14 its `timing:` line |
+| GoPro on a real camera | `camera/gopro.rs`, `gopro_ble.rs` (#44); off unless `experimental_gopro` is set | Built and tested only against a stand-in. Steps to try one are in `desktop/CLAUDE.md` → "GoPro". The site says "switched off until it has copied from a real GoPro" |
+| The phone route | `support.rs`: 27 bodies are `Route::Phone` (Insta360, Osmo 360, AKASO, SJCAM, IZI, Canon …) | Not in Offload 2.0; every one of those cameras is "coming soon" until it is. The biggest coverage gap |
+| Insta360 GO / Luna names | `support.rs` `INSTA360` | The GO Ultra, GO 3S and Luna Ultra keys are a guess at the advertised name; capture one advert each |
+| Update backups live in Caches | `desktop/scripts/update-local.sh` (`BACKUPS=…/Library/Caches/…`) | AppCleaner empties Caches with the app's data, so the backups vanish exactly when needed (2026-10-27, and again 2026-11-24, when the installed app was removed and settings, pairing and licence were lost). Move them out of Caches and zip the data folder too |
+| CI can't store installers | 52 artifacts, 1.86 GB; Windows and Ubuntu jobs fail at `upload-artifact` ("storage quota has been hit") | The builds pass, but no installer comes out of CI. Delete old artifacts or shorten their retention |
+| Releases unsigned | No repository secrets set (`build.yml` lists them) | A `v*` tag refuses to publish without the Apple (Developer ID + notarization) and `TAURI_SIGNING_PRIVATE_KEY` secrets. Needs an Apple Developer account |
+| Workers not deployed | `offload-site/api/**/wrangler.toml`: KV/D1 ids are placeholders; wrangler not logged in | The download-link, checkout and feedback Workers need your Cloudflare login and keys (Resend, Turnstile, Stripe, Slack). The download Worker now accepts offload.live (offload-site#17) |
 
 ---
 
@@ -863,9 +875,9 @@ low-noise check rather than "review everything".
 | 2b | **#14** deploys, then buy it yourself on a clean machine | The code is written and tested; this is accounts and configuration |
 | 3 | Finish the device art | Already started; leaving it uncommitted mid-tree is the worst state for it |
 | 4 | #5, #1 | Both want a real Mac and a real camera to confirm |
-| 5 | History UI | Finishes what the branch is named for |
+| 5 | ~~History UI~~ | Done (see §6) |
 | 6 | Website copy catch-up | Cheap, but only worth doing once the new default is settled |
-| 7 | Google Drive | Gated on your Google Cloud project, so start the account work early even if the code waits |
+| 7 | Google Drive | Code done (#45); gated on your Google Cloud project, so start the account work now |
 | — | #11 streaming | Deliberately unplaced. (a) should not be built; (b) needs a decision on which of the three shapes you mean before it can be ordered at all |
 
 ---
