@@ -29,7 +29,8 @@ Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/
    and empties `~/Library/Application Support/app.offload.desktop` (settings,
    pairing identity, licence, logs). Replace the installed app in place
    (`rsync -a --delete` into its contents) and keep backups as zips
-   (`ditto -c -k --keepParent`), never as a second `.app`.
+   (`ditto -c -k --keepParent`), never as a second `.app`, and never in
+   `~/Library/Caches`: clean-up tools empty it along with the app's data.
    `desktop/scripts/update-local.sh` (`npm run update:local`) does all of this.
 6. **Captured camera data lives once**, in `desktop/src-tauri/fixtures/osmosis/`.
 
