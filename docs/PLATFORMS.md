@@ -101,6 +101,17 @@ built (`core/src/camera/gopro.rs`, `gopro_ble.rs`, #44) and tested against a
 stand-in GoPro, but **off by default** (`experimental_gopro`) and not yet run
 on a real camera, so these stay "planned".
 
+### Canon — planned
+
+PowerShot V10, on Canon's published
+[Camera Control API](https://developercommunity.usa.canon.com/s/article/CCAPI-Supported-Cameras)
+(CCAPI, 2.4 GHz Wi-Fi). The Wi-Fi-only driver is built
+(`core/src/camera/wifi_cam.rs`, #52) and copies a whole card from a stand-in
+CCAPI camera in the tests, but it hasn't copied from a real V10, so it stays
+"planned" and nothing in the app offers it yet. CCAPI has to be activated on
+the camera first (Canon's developer programme). Check one with
+`examples/probe_wifi_camera.rs`.
+
 ### Everything else — phone route
 
 No driver needed: the phone app sends whatever the camera's own app saved.
@@ -117,7 +128,6 @@ camera work" for the window and this page.
 | Feiyu | Pocket 3 |
 | Ordro | M5 |
 | FIMI | Xiaomi FIMI Palm 2, FIMI Palm |
-| Canon | PowerShot V10 |
 | Sony | Sony cameras |
 
 The phone route itself (`phone/`) is not in Offload 2.0 yet.

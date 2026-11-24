@@ -55,6 +55,11 @@ pub const CLOSED_WIFI: &str = "No direct route: its Wi-Fi doesn't open to other 
 /// that works today. See `docs/PLATFORMS.md`.
 pub const INSTA360_SDK: &str = "Insta360 publishes its camera interface only through an approved SDK, so Offload can't copy from it directly. A route through your phone is planned; it isn't in the app yet.";
 pub const OPEN_GOPRO: &str = "Built on GoPro's published Open GoPro interface, and switched off until it has copied from a real GoPro.";
+/// Canon bodies on the Wi-Fi-only driver (`wifi_cam`, CCAPI): built and tested
+/// against a stand-in, not yet on a real camera, so "planned" like GoPro.
+pub const CANON_CCAPI: &str = "Built on Canon's published Camera Control API, and switched off until it has copied from a real PowerShot V10. CCAPI has to be activated on the camera first.";
+const CANON: [&str; 1] = ["Canon PowerShot V10"];
+
 /// A camera with no driver: its own app saves the clips to the phone, and
 /// Offload's phone route will send them on once it is in the app. The words
 /// match the "Other cameras" line on offload.live.
@@ -91,7 +96,7 @@ const GOPRO: [&str; 5] = ["HERO13 Black", "HERO12 Black", "HERO11 Black", "HERO1
 /// have no driver of their own and need none: the phone app sends whatever the
 /// camera's own app saved. "Other … cameras" rows answer for the rest of a
 /// brand. None is recognised in the Bluetooth scan.
-const PHONE_ONLY: [(&str, &str); 17] = [
+const PHONE_ONLY: [(&str, &str); 16] = [
     ("Hover", "Hover Air X1"),
     ("Hover", "Hover Air Versa"),
     ("AKASO", "AKASO Brave 8"),
@@ -107,7 +112,6 @@ const PHONE_ONLY: [(&str, &str); 17] = [
     ("Ordro", "Ordro M5"),
     ("FIMI", "Xiaomi FIMI Palm 2"),
     ("FIMI", "FIMI Palm"),
-    ("Canon", "Canon PowerShot V10"),
     ("Sony", "Sony cameras"),
 ];
 
@@ -130,6 +134,13 @@ pub fn catalogue() -> Vec<Camera> {
         route: Route::Planned,
         verified: false,
         note: Some(OPEN_GOPRO),
+    }));
+    all.extend(CANON.iter().map(|name| Camera {
+        vendor: "Canon",
+        name: (*name).to_string(),
+        route: Route::Planned,
+        verified: false,
+        note: Some(CANON_CCAPI),
     }));
     all.extend(INSTA360.iter().map(|(_, name)| Camera {
         vendor: "Insta360",
@@ -196,6 +207,8 @@ mod tests {
         for cam in all.iter().filter(|c| c.route != Route::Direct) {
             assert!(cam.note.is_some(), "{} gives no reason", cam.name);
         }
+        let v10 = all.iter().find(|c| c.name == "Canon PowerShot V10").unwrap();
+        assert_eq!((v10.route, v10.note), (Route::Planned, Some(CANON_CCAPI)), "the Wi-Fi driver is built, off until a real camera");
         let osmo360 = all.iter().find(|c| c.name == "Osmo 360").unwrap();
         assert_eq!((osmo360.route, osmo360.note), (Route::Phone, Some(CLOSED_WIFI)));
         assert_eq!(dji_closed(0x0017), Some("Osmo 360"));
