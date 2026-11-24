@@ -56,8 +56,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 - `src/lib/components/offload/` — the screens: AppHeader (Transfer / Settings
   tabs, appearance, quit), CameraPicker + SaveFolder, SaveDialog, OffloadView
   + Stepper, FileList + StorageSummary, CloudPanel (paid cloud backup under a
-  finished copy), SettingsPanel (save folder, second copy, how clips are filed, check each copy, history, cloud) +
-  CloudSettings. CloudDestinations holds the destination list and add form
+  finished copy), SettingsPanel (save folder, second copy, how clips are filed, check each copy, cameras, history, cloud) +
+  CloudSettings. CameraList shows the whole `support.rs` table by route, with a search box. CloudDestinations holds the destination list and add form
   that CloudPanel and CloudSettings share, so the two can't drift apart.
   The two tabs live in `App.svelte`; the Transfer panel is hidden rather than
   removed, so a running copy keeps its place while Settings is open.
