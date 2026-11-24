@@ -6,6 +6,7 @@
   import SecondCopy from "./SecondCopy.svelte";
   import CloudSettings from "./CloudSettings.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
+  import CameraList from "./CameraList.svelte";
 
   /** Settings tab: where copies go and how they are filed. `busy` locks both while a copy runs. */
   let { busy = false } = $props();
@@ -151,6 +152,8 @@
       />
     </div>
   </section>
+
+  <CameraList />
 
   <HistoryPanel />
 
