@@ -96,6 +96,14 @@
 /* Type sizes the screens name instead of hard-coding pixels
    (text-title, text-help, text-label, text-dialog). */
 @theme {
+  /* Front page: one display size and one lede, so the hero reads as two
+     steps (headline, sentence), not a ramp of sizes. */
+  --text-display: 2.75rem;
+  --text-display--line-height: 1.04;
+  --text-display--letter-spacing: -0.032em;
+  --text-display--font-weight: 650;
+  --text-lede: 1rem;
+  --text-lede--line-height: 1.55;
   --text-dialog: 1.0625rem;
   --text-dialog--line-height: 1.3;
   --text-title: 0.9375rem;
@@ -140,6 +148,19 @@
   --radius-lg: calc(var(--radius) - 4px);
   --radius-xl: var(--radius);
 
+  /* Motion: the same curves as src/lib/motion.js. */
+  --ease-settle: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-lift: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-breathe: breathe 2.4s var(--ease-settle) infinite;
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.045); }
+  }
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  @keyframes shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
   --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
   @keyframes pulse-ring {
     0% { transform: scale(0.85); opacity: 0.7; }
@@ -261,6 +282,30 @@
   .roomy-only {
     display: none !important;
   }
+}
+
+/* First paint: each piece rises into place in turn (delays set inline). */
+.rise-in {
+  animation: rise-in 360ms var(--ease-settle) both;
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* A press that answers: shrink a touch, spring back. */
+.press {
+  transition: transform 160ms var(--ease-settle), background-color 160ms var(--ease-settle);
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+/* A row you can act on: its arrow leans in on hover. */
+.lean-row svg.lean {
+  transition: transform 200ms var(--ease-settle);
+}
+.lean-row:hover svg.lean {
+  transform: translateX(2px);
 }
 
 .hero-sky {
