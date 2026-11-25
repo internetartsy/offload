@@ -198,6 +198,14 @@ join → datalink up (3 s) → 112 files listed → 3 clips copied (~37 MB/s).
   = access point off, switched on with `0x07/0x48 00` (retried if the next
   mode read is still down — getters stay silent until the AP is up); the Bluetooth link is the
   lease on the access point (keepalive `0x00/0x2B 01 01` every second).
+- **One flow for every DJI body; quirks are detected, not branched on.** Once
+  paired, the SSID/password getters go out straight away (as 1.x did), with
+  the Wi-Fi mode read alongside as a diagnosis, never a gate. Only a mode that
+  says "access point down" triggers the `0x48` switch. A one-byte reply is a
+  refusal (`PairingProtocol::refused`, in the give-up log line), not a mode:
+  an Osmo Action 4 answers `e0` to both `0x53/0x10` and `0x07/0x39` (seen live
+  2026-11-25; making the mode a gate stalled it for 45 s). `wifi_failure()`
+  only blames the access point when the camera said it was down.
 - **Paired but no Wi-Fi details after 45 s is a failure, not a hang**
   (`NO_WIFI_DETAILS_AFTER` in `ble.rs`). The AP switch is written with
   `WriteType::WithoutResponse`, so a dropped `0x48` is silent; the session gives

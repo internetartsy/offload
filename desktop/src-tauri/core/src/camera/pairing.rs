@@ -10,14 +10,17 @@
 //!    an Osmo Pocket 4 Pro answers `08` for an identity it has approved and `09`
 //!    for one it hasn't (seen live: `09`, approval, then `08` on every reconnect);
 //!    a first approval arrives as a *request* `0x07/0x46` that must be answered
-//! 4. once paired: `0x53/0x10` (wakes the camera and its access point),
-//!    then `0x07/0x39` (Wi-Fi work mode: `00 00` = its own access point).
-//!    Anything else (`00 01` station, or `00 06` / `00 ff` with the access
-//!    point down) gets `0x07/0x48 00` (DJI Mimo's AP switch) and another
-//!    mode read. A Pocket 4 Pro has answered `00 ff` again after a successful
-//!    `0x48`; keep switching until the mode is `00 00`, then ask
-//!    `0x07/0x07` → SSID, `0x07/0x0E` → password. Those getters stay silent
-//!    while the access point is down (seen live after a previous card read).
+//! 4. once paired: `0x53/0x10` (wakes the camera and its access point), then
+//!    straight away `0x07/0x07` → SSID and `0x07/0x0E` → password, as the 1.x
+//!    app did; alongside them `0x07/0x39` (Wi-Fi work mode, `00 00` = its own
+//!    access point) as a diagnosis, never as a gate. Only a mode that says the
+//!    access point is down (`00 01` station, `00 06` / `00 ff`) gets
+//!    `0x07/0x48 00` (DJI Mimo's AP switch) and another mode read; a Pocket 4
+//!    Pro has answered `00 ff` again after a successful `0x48`, and its getters
+//!    stay silent until the mode is `00 00`. Every body asks the same things:
+//!    what a camera doesn't support shows up as a one-byte refusal (an Osmo
+//!    Action 4 answers `e0` to both `0x53/0x10` and `0x07/0x39`), is noted in
+//!    `refused` for the log, and changes nothing else.
 //! 5. all along: `0x00/0x2B 01 01` about once a second, or the camera treats
 //!    the session as idle and ignores the Wi-Fi getters (seen live on a Pocket 4 Pro)
 //!
@@ -151,6 +154,9 @@ pub struct PairingProtocol {
     pub wifi_mode: Option<Vec<u8>>,
     /// How many times we have sent `0x07/0x48` this session.
     pub ap_switch_attempts: u8,
+    /// Requests the camera refused with a one-byte return code, e.g.
+    /// `0x07/0x39 e0`, in the order first seen: what this body doesn't support.
+    pub refused: Vec<String>,
     outbox: Vec<Outgoing>,
     events: Vec<Event>,
 }
@@ -159,12 +165,16 @@ fn access_point_up(mode: &[u8]) -> bool {
     mode.len() >= 2 && mode[0] == 0x00 && mode[1] == 0x00
 }
 
-/// A one-byte, non-zero reply is a DJI return code, not a mode: the camera
-/// doesn't answer `0x07/0x39` at all. An Osmo Action 4 answers `e0` (seen
-/// live, 2026-11-25), and its access point is already up once it is paired,
-/// so we go straight to the SSID and password getters.
-fn mode_unanswered(mode: &[u8]) -> bool {
-    mode.len() == 1 && mode[0] != 0x00
+/// A one-byte, non-zero reply is a DJI return code, not an answer: the camera
+/// doesn't support that request (an Osmo Action 4 answers `e0`, seen live
+/// 2026-11-25).
+fn is_refusal(payload: &[u8]) -> bool {
+    payload.len() == 1 && payload[0] != 0x00
+}
+
+/// A real mode that says the access point is down: the one case worth a switch.
+fn access_point_down(mode: &[u8]) -> bool {
+    mode.len() >= 2 && mode[0] == 0x00 && !access_point_up(mode)
 }
 
 /// The camera's Wi-Fi mode in words, for the log and the error a person reads.
@@ -245,6 +255,12 @@ impl PairingProtocol {
             return;
         }
         let p = &frame.payload;
+        if is_refusal(p) {
+            let what = format!("0x{:02x}/0x{:02x} {}", frame.cmd_set(), frame.cmd_id(), duml::hex(p));
+            if !self.refused.contains(&what) {
+                self.refused.push(what);
+            }
+        }
         match (frame.cmd_set(), frame.cmd_id()) {
             (0x07, 0x45) => {
                 let status = if p.len() >= 2 { p[1] as i16 } else { -1 };
@@ -272,11 +288,14 @@ impl PairingProtocol {
             }
             (0x07, 0x39) => {
                 self.wifi_mode = Some(p.clone());
-                if access_point_up(p) || mode_unanswered(p) {
+                if access_point_up(p) {
+                    // Up now (maybe after a switch): the getters will be answered.
                     self.request_credentials_again_after(0.0);
-                } else if !p.is_empty() && p[0] == 0x00 {
+                } else if access_point_down(p) && self.ap_switch_attempts < MAX_AP_SWITCH {
                     self.bring_up_access_point();
                 }
+                // A refusal or an unknown mode: the getters are already out and
+                // the driver keeps re-asking them; nothing to switch.
             }
             (0x00, 0x32) => {
                 if p.len() >= 21 && p[0] == 0x33 && p[1] == 0x33 {
@@ -299,6 +318,7 @@ impl PairingProtocol {
         self.events.push(Event::Paired);
         self.send(session_wake_5310(), 0.1);
         self.send(wifi_mode_query(), 0.5);
+        self.send_wifi_getters(0.9);
     }
 
     fn bring_up_access_point(&mut self) {
@@ -315,16 +335,34 @@ impl PairingProtocol {
         if !self.paired || (self.ssid.is_some() && self.password.is_some()) {
             return;
         }
-        match self.wifi_mode.as_deref() {
-            None => {
-                self.send(wifi_mode_query(), delay);
-                self.send_wifi_getters(delay + 0.4);
-            }
-            Some(mode) if access_point_up(mode) || mode_unanswered(mode) || self.ap_switch_attempts >= MAX_AP_SWITCH => {
-                self.send_wifi_getters(delay);
-            }
-            Some(_) => self.send(wifi_mode_query(), delay),
+        if self.wifi_mode.is_none() {
+            self.send(wifi_mode_query(), delay); // never answered: ask once more, for the log
         }
+        self.send_wifi_getters(delay + 0.4);
+    }
+
+    /// Why no Wi-Fi details arrived, for the log and for the person, once the
+    /// driver gives up. Only a mode that says "access point down" blames the
+    /// camera's Wi-Fi; otherwise the camera simply didn't hand them over.
+    pub fn wifi_failure(&self) -> (String, String) {
+        let mode = self.wifi_mode.as_deref().map(wifi_mode_label).unwrap_or_else(|| "never answered".into());
+        let refused = if self.refused.is_empty() { "none".into() } else { self.refused.join(", ") };
+        let log = format!(
+            "Wi-Fi mode: {mode}, {} access-point switch(es) sent, refused: {refused}",
+            self.ap_switch_attempts
+        );
+        let person = if self.wifi_mode.as_deref().is_some_and(access_point_down) {
+            format!(
+                "The camera paired, but its own Wi-Fi stayed off (it reported {mode}). Offload can't read the card \
+                 without that. Close DJI Mimo on your phone, restart the camera, and on the camera check Settings → \
+                 Wi-Fi that it is set to its own access point, then connect again."
+            )
+        } else {
+            "The camera paired, but it didn't send its Wi-Fi name and password. Close DJI Mimo on your phone, turn \
+             the camera off and on, then connect again."
+                .to_string()
+        };
+        (log, person)
     }
 
     fn send_wifi_getters(&mut self, delay: f64) {
@@ -363,7 +401,7 @@ mod tests {
         assert_eq!(cmds(&proto.take_outgoing()), vec![(0x00, 0x2B), (0x07, 0x45)]);
         proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
         assert!(proto.take_events().contains(&Event::Paired));
-        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39)]);
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39), (0x07, 0x07), (0x07, 0x0E)]);
         proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x00]));
         assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)]);
         let mut ssid = vec![0x00];
@@ -449,20 +487,68 @@ mod tests {
 
     #[test]
     fn action_4_refusing_the_mode_question_still_gets_the_wifi_details() {
-        // Live Osmo Action 4: paired (00 01), then 0x53/0x10 and 0x07/0x39 both answer e0.
-        let mut proto = PairingProtocol::new("1234", APP_IDENTIFIER);
+        // Live Osmo Action 4 (2026-11-25): paired (00 01), then 0x53/0x10 and
+        // 0x07/0x39 both answer e0. The getters go out with the mode question,
+        // not after it, so the refusal blocks nothing.
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
         proto.start();
         proto.take_outgoing();
         proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
         assert!(proto.paired);
-        proto.take_outgoing();
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39), (0x07, 0x07), (0x07, 0x0E)]);
+        proto.on_notification(&Frame::new(0x021c, 0x8053, make_type(0x53, 0x10, RESPONSE), vec![0xe0]).encode());
         proto.on_notification(&reply(0x8039, 0x39, vec![0xe0]));
-        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)], "no AP switch, straight to the getters");
+        assert!(proto.take_outgoing().is_empty(), "a refusal is not a reason to switch anything");
         assert_eq!(proto.ap_switch_attempts, 0);
+        assert_eq!(proto.refused, vec!["0x53/0x10 e0".to_string(), "0x07/0x39 e0".to_string()]);
         assert_eq!(wifi_mode_label(&[0xe0]), "no Wi-Fi mode answer (e0)");
-        // The driver's periodic retry keeps asking for the details, not the mode.
+        // The driver's re-ask is the getters only: the mode was answered (refused).
         proto.request_credentials_again();
         assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)]);
+        let mut ssid = vec![0x00];
+        ssid.extend(pack_string("OsmoAction4-B958"));
+        let mut pw = vec![0x00];
+        pw.extend(pack_string("s3cretpw"));
+        proto.on_notification(&reply(0x8007, 0x07, ssid));
+        proto.on_notification(&reply(0x800E, 0x0E, pw));
+        assert!(matches!(proto.take_events().last(), Some(Event::Credentials(c)) if c.ssid == "OsmoAction4-B958"));
+    }
+
+    #[test]
+    fn a_camera_that_never_answers_the_mode_is_asked_again_with_the_getters() {
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
+        proto.take_outgoing();
+        proto.request_credentials_again();
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x39), (0x07, 0x07), (0x07, 0x0E)]);
+    }
+
+    #[test]
+    fn the_failure_names_the_right_cause() {
+        // Refused mode, no details: don't blame the access point.
+        let mut a4 = PairingProtocol::new("osmo", APP_IDENTIFIER);
+        a4.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
+        a4.on_notification(&reply(0x8039, 0x39, vec![0xe0]));
+        let (log, person) = a4.wifi_failure();
+        assert_eq!(log, "Wi-Fi mode: no Wi-Fi mode answer (e0), 0 access-point switch(es) sent, refused: 0x07/0x39 e0");
+        assert!(person.contains("didn't send its Wi-Fi name and password"), "{person}");
+        // A Pocket 4 Pro whose access point stayed down: say so.
+        let mut p4 = PairingProtocol::new("osmo", APP_IDENTIFIER);
+        p4.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
+        p4.on_notification(&reply(0x8039, 0x39, vec![0x00, 0xff]));
+        let (log, person) = p4.wifi_failure();
+        assert!(log.contains("access point down (00 ff), 1 access-point switch(es)"), "{log}");
+        assert!(person.contains("its own Wi-Fi stayed off"), "{person}");
+    }
+
+    #[test]
+    fn the_access_point_switch_stops_at_its_limit() {
+        let mut proto = PairingProtocol::new("osmo", APP_IDENTIFIER);
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
+        for _ in 0..MAX_AP_SWITCH + 3 {
+            proto.on_notification(&reply(0x8039, 0x39, vec![0x00, 0x06]));
+        }
+        assert_eq!(proto.ap_switch_attempts, MAX_AP_SWITCH);
     }
 
     #[test]
@@ -472,7 +558,7 @@ mod tests {
         proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x08]));
         assert!(proto.paired);
         assert_eq!(proto.awaiting_unknown_status(), None);
-        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39)]);
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x53, 0x10), (0x07, 0x39), (0x07, 0x07), (0x07, 0x0E)]);
     }
 
     #[test]
