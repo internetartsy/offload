@@ -159,6 +159,14 @@ fn access_point_up(mode: &[u8]) -> bool {
     mode.len() >= 2 && mode[0] == 0x00 && mode[1] == 0x00
 }
 
+/// A one-byte, non-zero reply is a DJI return code, not a mode: the camera
+/// doesn't answer `0x07/0x39` at all. An Osmo Action 4 answers `e0` (seen
+/// live, 2026-11-25), and its access point is already up once it is paired,
+/// so we go straight to the SSID and password getters.
+fn mode_unanswered(mode: &[u8]) -> bool {
+    mode.len() == 1 && mode[0] != 0x00
+}
+
 /// The camera's Wi-Fi mode in words, for the log and the error a person reads.
 /// `00 00` is its own access point (what we need); `00 01` is a station on
 /// another network and `00 06` / `00 ff` mean the access point is down, which
@@ -170,6 +178,7 @@ pub fn wifi_mode_label(mode: &[u8]) -> String {
         [0x00, 0x06] => "access point down (00 06)".to_string(),
         [0x00, 0xff] => "access point down (00 ff)".to_string(),
         [] => "empty".to_string(),
+        [code] if *code != 0x00 => format!("no Wi-Fi mode answer ({})", duml::hex(mode)),
         _ => format!("unknown ({})", duml::hex(mode)),
     }
 }
@@ -263,7 +272,7 @@ impl PairingProtocol {
             }
             (0x07, 0x39) => {
                 self.wifi_mode = Some(p.clone());
-                if access_point_up(p) {
+                if access_point_up(p) || mode_unanswered(p) {
                     self.request_credentials_again_after(0.0);
                 } else if !p.is_empty() && p[0] == 0x00 {
                     self.bring_up_access_point();
@@ -311,7 +320,7 @@ impl PairingProtocol {
                 self.send(wifi_mode_query(), delay);
                 self.send_wifi_getters(delay + 0.4);
             }
-            Some(mode) if access_point_up(mode) || self.ap_switch_attempts >= MAX_AP_SWITCH => {
+            Some(mode) if access_point_up(mode) || mode_unanswered(mode) || self.ap_switch_attempts >= MAX_AP_SWITCH => {
                 self.send_wifi_getters(delay);
             }
             Some(_) => self.send(wifi_mode_query(), delay),
@@ -436,6 +445,24 @@ mod tests {
         proto.on_notification(&reply(1, 0x45, vec![0x00, 0x02]));
         proto.retry_pairing();
         assert!(proto.take_outgoing().is_empty(), "the camera is showing its prompt: don't re-ask");
+    }
+
+    #[test]
+    fn action_4_refusing_the_mode_question_still_gets_the_wifi_details() {
+        // Live Osmo Action 4: paired (00 01), then 0x53/0x10 and 0x07/0x39 both answer e0.
+        let mut proto = PairingProtocol::new("1234", APP_IDENTIFIER);
+        proto.start();
+        proto.take_outgoing();
+        proto.on_notification(&reply(0x8092, 0x45, vec![0x00, 0x01]));
+        assert!(proto.paired);
+        proto.take_outgoing();
+        proto.on_notification(&reply(0x8039, 0x39, vec![0xe0]));
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)], "no AP switch, straight to the getters");
+        assert_eq!(proto.ap_switch_attempts, 0);
+        assert_eq!(wifi_mode_label(&[0xe0]), "no Wi-Fi mode answer (e0)");
+        // The driver's periodic retry keeps asking for the details, not the mode.
+        proto.request_credentials_again();
+        assert_eq!(cmds(&proto.take_outgoing()), vec![(0x07, 0x07), (0x07, 0x0E)]);
     }
 
     #[test]
