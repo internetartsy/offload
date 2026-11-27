@@ -19,9 +19,9 @@ use serde::{Deserialize, Serialize};
 pub const PUBLIC_KEY: &str = "BVOs4hxr5YT3B246830ezFq0jmgXO/4c6T6xXtN5/EY=";
 
 /// Where a license key is swapped for a token: the checkout Worker's
-/// license route. `None` until the Worker is deployed; a token can still be
-/// pasted directly.
-pub const LICENSE_ENDPOINT: Option<&str> = None;
+/// license route (`api/checkout` in the offload-site repo, on its custom
+/// domain). A token can still be pasted directly.
+pub const LICENSE_ENDPOINT: Option<&str> = Some("https://pay.offload.live/licence");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct License {
