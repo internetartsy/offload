@@ -176,6 +176,62 @@ pub async fn fetch_token(endpoint: &str, key: &str) -> Result<String, String> {
     }
 }
 
+/// What a re-check of a saved licence found. Only an explicit "refunded" from
+/// the license service withdraws a licence: an unknown key, any other error or
+/// no connection leaves the saved one as it is, so a server problem can never
+/// switch off everyone's cloud backup.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Recheck {
+    /// A fresh token (a later end date after buying again, or the same one).
+    Renewed(String),
+    /// The plan was refunded; carries the service's sentence.
+    Withdrawn(String),
+    /// Nothing to act on: offline, an error, or an answer that isn't a refund.
+    Unchanged,
+}
+
+/// Read the license service's answer to `POST /licence {key}`.
+pub fn read_recheck(status: u16, body: &serde_json::Value) -> Recheck {
+    match (status, body["token"].as_str()) {
+        (200, Some(token)) => Recheck::Renewed(token.to_string()),
+        (410, _) if body["refunded"] == serde_json::Value::Bool(true) => Recheck::Withdrawn(
+            body["error"].as_str().unwrap_or("That licence was refunded.").to_string(),
+        ),
+        _ => Recheck::Unchanged,
+    }
+}
+
+/// Ask the license service about the saved licence's key again.
+pub async fn recheck(endpoint: &str, key: &str) -> Recheck {
+    let body = serde_json::json!({ "key": key }).to_string();
+    let sent = reqwest::Client::new()
+        .post(endpoint)
+        .header("Content-Type", "application/json")
+        .timeout(std::time::Duration::from_secs(20))
+        .body(body)
+        .send()
+        .await;
+    let Ok(res) = sent else { return Recheck::Unchanged };
+    let status = res.status().as_u16();
+    let v: serde_json::Value = serde_json::from_str(&res.text().await.unwrap_or_default()).unwrap_or_default();
+    read_recheck(status, &v)
+}
+
+/// The key inside the saved token, signature checked but end date ignored (an
+/// ended plan bought again comes back to life on its next re-check).
+pub fn saved_key(data_dir: &Path, public_key_b64: &str) -> Option<String> {
+    let token = saved_token(data_dir)?;
+    verify(&token, public_key_b64, 0).ok().map(|l| l.key)
+}
+
+/// Forget the saved licence (it was refunded). The file keeps why, for the log.
+pub fn withdraw(data_dir: &Path, why: &str) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(&serde_json::json!({ "withdrawn": why })).map_err(|e| e.to_string())?;
+    crate::cloud::config::write_atomically(&file(data_dir), &bytes)?;
+    CACHE.lock().unwrap_or_else(|e| e.into_inner()).retain(|(path, _), _| path != &file(data_dir));
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,5 +304,37 @@ mod tests {
         assert_eq!(current(&dir, key, OCT_17_2026), Err(LicenseError::Missing));
         save(&dir, f["valid"].as_str().unwrap()).unwrap();
         assert_eq!(current(&dir, key, OCT_17_2026).unwrap().plan, "1y");
+    }
+
+    #[test]
+    fn only_an_explicit_refund_withdraws_a_licence() {
+        use serde_json::json;
+        assert_eq!(read_recheck(200, &json!({"token": "a.b"})), Recheck::Renewed("a.b".into()));
+        assert_eq!(
+            read_recheck(410, &json!({"error": "That licence was refunded.", "refunded": true})),
+            Recheck::Withdrawn("That licence was refunded.".into())
+        );
+        // Ended (not refunded), unknown key, server trouble, odd answers: keep what is saved.
+        assert_eq!(read_recheck(410, &json!({"error": "That licence has ended.", "refunded": false})), Recheck::Unchanged);
+        assert_eq!(read_recheck(404, &json!({"error": "That licence key isn't known."})), Recheck::Unchanged);
+        assert_eq!(read_recheck(503, &json!({"error": "Checkout isn't set up yet."})), Recheck::Unchanged);
+        assert_eq!(read_recheck(200, &json!({})), Recheck::Unchanged);
+        assert_eq!(read_recheck(410, &json!({"refunded": "true"})), Recheck::Unchanged);
+    }
+
+    #[test]
+    fn a_withdrawn_licence_reads_as_none_and_its_key_is_gone() {
+        let dir = std::env::temp_dir().join(format!("offload-license-withdraw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = fixture();
+        let pk = f["test_public_key"].as_str().unwrap();
+        save(&dir, f["valid"].as_str().unwrap()).unwrap();
+        assert_eq!(saved_key(&dir, pk).as_deref(), Some("OFFL-TEST-TEST-TEST-TEST"));
+        assert!(current(&dir, pk, OCT_17_2026).is_ok());
+        withdraw(&dir, "That licence was refunded.").unwrap();
+        assert_eq!(saved_key(&dir, pk), None);
+        assert_eq!(current(&dir, pk, OCT_17_2026), Err(LicenseError::Missing));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
