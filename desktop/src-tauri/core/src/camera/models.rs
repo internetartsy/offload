@@ -233,7 +233,7 @@ impl Advert {
 
 /// Offload doesn't know this body: it advertises as a DJI camera but neither
 /// its model id nor its name matches anything in [`models`].
-pub const UNKNOWN_DJI: &str = "Offload doesn't know this camera yet. Copy it with the camera's own phone app for now.";
+pub const UNKNOWN_DJI: &str = "Offload doesn't know this camera yet.";
 
 /// Turn a raw advertisement into an Advert, or None if it is not a DJI camera.
 pub fn classify_dji(address: &str, name: Option<&str>, rssi: Option<i16>, manufacturer_data: &HashMap<u16, Vec<u8>>) -> Option<Advert> {
@@ -246,27 +246,19 @@ pub fn classify_dji(address: &str, name: Option<&str>, rssi: Option<i16>, manufa
     let model_id = payload.and_then(model_id_from_payload);
     if let Some(label) = model_id.and_then(unsupported) {
         let shown = name.map_or_else(|| label.to_string(), str::to_string);
-        return Some(Advert::indirect(address, shown, rssi, label.into(), Route::Phone, Some(support::CLOSED_WIFI)));
+        return Some(Advert::indirect(address, shown, rssi, label.into(), Route::Planned, Some(support::CLOSED_WIFI)));
     }
     let model = resolve(model_id, name);
     let label = name.map(str::to_string).or_else(|| model.as_ref().map(|m| m.name.clone())).unwrap_or_else(|| "DJI device".into());
     Some(match model {
         Some(model) => Advert::direct(address, label, rssi, model),
-        None => Advert::indirect(address, label, rssi, "Unknown DJI device".into(), Route::Phone, Some(UNKNOWN_DJI)),
+        None => Advert::indirect(address, label, rssi, "Unknown DJI device".into(), Route::Planned, Some(UNKNOWN_DJI)),
     })
 }
 
-/// Turn a raw advertisement into an Advert whoever made the camera, so the
-/// picker can name an Insta360 body and say how its clips get across instead
-/// of leaving it out of the list. DJI is tried first: it is the only brand
-/// with manufacturer data Offload can decode.
+/// Turn a raw advertisement into an Advert when it is a DJI camera.
 pub fn classify(address: &str, name: Option<&str>, rssi: Option<i16>, manufacturer_data: &HashMap<u16, Vec<u8>>) -> Option<Advert> {
-    if let Some(advert) = classify_dji(address, name, rssi, manufacturer_data) {
-        return Some(advert);
-    }
-    let label = support::insta360_from_name(name.unwrap_or(""))?;
-    let shown = name.map_or_else(|| label.to_string(), str::to_string);
-    Some(Advert::indirect(address, shown, rssi, label.into(), Route::Phone, Some(support::INSTA360_SDK)))
+    classify_dji(address, name, rssi, manufacturer_data)
 }
 
 #[cfg(test)]
@@ -311,27 +303,20 @@ mod tests {
     }
 
     #[test]
-    fn insta360_is_named_and_routed_through_the_phone() {
-        // No manufacturer data: Insta360's advert payload has never been captured.
-        let x5 = classify("u", Some("Insta360 X5 9931"), Some(-55), &HashMap::new()).unwrap();
-        assert_eq!(x5.info().model.as_deref(), Some("Insta360 X5"));
-        assert!(!x5.info().supported);
-        assert_eq!(x5.info().route, Route::Phone);
-        assert_eq!(x5.info().reason, Some(super::support::INSTA360_SDK));
-        // A DJI body still goes down the direct route through the same entry point.
+    fn only_dji_cameras_are_classified() {
         let pocket = classify("u", Some("OsmoAction4-1"), Some(-60), &mfr(0x08AA, &[0x14, 0x00])).unwrap();
         assert_eq!(pocket.info().route, Route::Direct);
         assert!(pocket.info().supported);
-        // Anything else is still left out of the list.
+        assert!(classify("u", Some("Insta360 X5 9931"), Some(-55), &HashMap::new()).is_none());
         assert!(classify("u", Some("Headphones"), Some(-40), &mfr(0x004C, &[1])).is_none());
     }
 
     #[test]
     fn every_listed_body_says_how_its_clips_get_across() {
         let o360 = classify("u", Some("Osmo360-1"), Some(-60), &mfr(0x08AA, &[0x17, 0x00])).unwrap().info();
-        assert_eq!((o360.route, o360.reason), (Route::Phone, Some(super::support::CLOSED_WIFI)));
+        assert_eq!((o360.route, o360.reason), (Route::Planned, Some(super::support::CLOSED_WIFI)));
         let unknown = classify("u", Some("OsmoSomethingNew"), Some(-60), &mfr(0x08AA, &[0xEE, 0x00])).unwrap().info();
-        assert_eq!((unknown.route, unknown.reason), (Route::Phone, Some(UNKNOWN_DJI)));
+        assert_eq!((unknown.route, unknown.reason), (Route::Planned, Some(UNKNOWN_DJI)));
         assert_eq!(unknown.model.as_deref(), Some("Unknown DJI device"));
     }
 

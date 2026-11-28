@@ -6,9 +6,9 @@ the app cannot drift apart:
 
 | Answer | Code |
 | --- | --- |
-| Which camera, which route | `desktop/src-tauri/src/camera/support.rs` (`catalogue`) |
-| DJI wire details (model ids, datalink ports) | `desktop/src-tauri/src/camera/models.rs` |
-| What a platform can do | `desktop/src-tauri/src/camera/host.rs` |
+| Which camera, which route | `desktop/src-tauri/core/src/camera/support.rs` (`catalogue`) |
+| DJI wire details (model ids, datalink ports) | `desktop/src-tauri/core/src/camera/models.rs` |
+| What a platform can do | `desktop/src-tauri/core/src/camera/host.rs` |
 | Which tablet, how wide | `desktop/src/lib/tablets.js` |
 
 ## Cameras
@@ -46,7 +46,7 @@ port is unknown gets a second try on the other datalink profile
 
 | Body | Why |
 | --- | --- |
-| Osmo 360 (`0x0017`) | Pairs and hands over Wi-Fi credentials, but the access point never comes up for a third-party client. Phone route. |
+| Osmo 360 (`0x0017`) | Pairs and hands over Wi-Fi credentials, but the access point never comes up for a third-party client. |
 
 Two loose ends in the DJI decoder, both visible in `models.rs`:
 
@@ -56,41 +56,6 @@ Two loose ends in the DJI decoder, both visible in `models.rs`:
 - Older bodies (the 2019 Osmo Action, Osmo Pocket 1 and 2) have no captured
   advert, so no id is claimed for them. Guessing one would make the picker
   lie, so they are simply unknown.
-
-### Insta360 — phone route
-
-Insta360 publishes its camera interface only through the
-[Insta360 Camera SDK](https://www.insta360.com/sdk/home), which has to be
-applied for and approved before the downloads open; there is no documented
-third-party Wi-Fi HTTP API for the current bodies. So Offload names these
-cameras in the picker and says to use the phone route, rather than leaving
-them out of the list:
-
-| Body |
-| --- |
-| Insta360 X5 |
-| Insta360 X4 |
-| Insta360 X3 |
-| Insta360 Ace Pro 2 |
-| Insta360 Ace Pro |
-| Insta360 ONE X2 |
-| Insta360 GO Ultra |
-| Insta360 GO 3S |
-| Insta360 Luna Ultra |
-
-Matched on the advertised Bluetooth name (`support::insta360_from_name`): no
-manufacturer-data capture exists for an Insta360 body yet, so the name is all
-there is to go on. Capturing one advert per body would let them be recognised
-the way DJI's are. For the GO Ultra, GO 3S and Luna Ultra even the name is a
-guess: if one advertises without "Insta360" in its name, it is listed here
-but not recognised in the scan.
-
-**Under evaluation, not started:** a direct Insta360 driver. It needs the SDK
-application approved first, and the SDK is Android/iOS native, not a wire
-protocol — so unlike DJI it would not be a Rust port. Worth deciding only
-after the tablet builds ship, since that is where the SDK runs. Newer bodies
-(the X6) appear in Insta360's own SDK release notes and need confirming before
-they go in the table above.
 
 ### GoPro — planned
 
