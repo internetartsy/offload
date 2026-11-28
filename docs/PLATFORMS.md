@@ -6,17 +6,16 @@ the app cannot drift apart:
 
 | Answer | Code |
 | --- | --- |
-| Which camera, which route | `desktop/src-tauri/src/camera/support.rs` (`catalogue`) |
-| DJI wire details (model ids, datalink ports) | `desktop/src-tauri/src/camera/models.rs` |
-| What a platform can do | `desktop/src-tauri/src/camera/host.rs` |
+| Which camera, which route | `desktop/src-tauri/core/src/camera/support.rs` (`catalogue`) |
+| DJI wire details (model ids, datalink ports) | `desktop/src-tauri/core/src/camera/models.rs` |
+| What a platform can do | `desktop/src-tauri/core/src/camera/host.rs` |
 | Which tablet, how wide | `desktop/src/lib/tablets.js` |
 
 ## Cameras
 
-Three routes. **Direct** is Bluetooth pairing then the camera's own Wi-Fi, all
-inside Offload. **Phone** is the camera's own app saving to a phone and the
-Offload phone app sending it on (`phone/`). **Planned** means a driver is being
-written.
+Two routes. **Direct** is Bluetooth pairing then the camera's own Wi-Fi, all
+inside Offload. **Planned** means a driver is being written or needs hardware
+validation.
 
 ### DJI Osmo — direct
 
@@ -46,7 +45,7 @@ port is unknown gets a second try on the other datalink profile
 
 | Body | Why |
 | --- | --- |
-| Osmo 360 (`0x0017`) | Pairs and hands over Wi-Fi credentials, but the access point never comes up for a third-party client. Phone route. |
+| Osmo 360 (`0x0017`) | Pairs and hands over Wi-Fi credentials, but the access point never comes up for a third-party client. |
 
 Two loose ends in the DJI decoder, both visible in `models.rs`:
 
@@ -56,41 +55,6 @@ Two loose ends in the DJI decoder, both visible in `models.rs`:
 - Older bodies (the 2019 Osmo Action, Osmo Pocket 1 and 2) have no captured
   advert, so no id is claimed for them. Guessing one would make the picker
   lie, so they are simply unknown.
-
-### Insta360 — phone route
-
-Insta360 publishes its camera interface only through the
-[Insta360 Camera SDK](https://www.insta360.com/sdk/home), which has to be
-applied for and approved before the downloads open; there is no documented
-third-party Wi-Fi HTTP API for the current bodies. So Offload names these
-cameras in the picker and says to use the phone route, rather than leaving
-them out of the list:
-
-| Body |
-| --- |
-| Insta360 X5 |
-| Insta360 X4 |
-| Insta360 X3 |
-| Insta360 Ace Pro 2 |
-| Insta360 Ace Pro |
-| Insta360 ONE X2 |
-| Insta360 GO Ultra |
-| Insta360 GO 3S |
-| Insta360 Luna Ultra |
-
-Matched on the advertised Bluetooth name (`support::insta360_from_name`): no
-manufacturer-data capture exists for an Insta360 body yet, so the name is all
-there is to go on. Capturing one advert per body would let them be recognised
-the way DJI's are. For the GO Ultra, GO 3S and Luna Ultra even the name is a
-guess: if one advertises without "Insta360" in its name, it is listed here
-but not recognised in the scan.
-
-**Under evaluation, not started:** a direct Insta360 driver. It needs the SDK
-application approved first, and the SDK is Android/iOS native, not a wire
-protocol — so unlike DJI it would not be a Rust port. Worth deciding only
-after the tablet builds ship, since that is where the SDK runs. Newer bodies
-(the X6) appear in Insta360's own SDK release notes and need confirming before
-they go in the table above.
 
 ### GoPro — planned
 
@@ -111,26 +75,6 @@ CCAPI camera in the tests, but it hasn't copied from a real V10, so it stays
 "planned" and nothing in the app offers it yet. CCAPI has to be activated on
 the camera first (Canon's developer programme). Check one with
 `examples/probe_wifi_camera.rs`.
-
-### Everything else — phone route
-
-No driver needed: the phone app sends whatever the camera's own app saved.
-None of these is recognised in the Bluetooth scan; the table answers "does my
-camera work" for the window and this page.
-
-| Vendor | Bodies |
-| --- | --- |
-| Hover | Air X1, Air Versa |
-| AKASO | Brave 8; other AKASO cameras |
-| SJCAM | SJ4000 Air, C400, C300; other SJCAM cameras |
-| IZI | One Pro, IRIS |
-| Digitek | GoCAM DAC-101 |
-| Feiyu | Pocket 3 |
-| Ordro | M5 |
-| FIMI | Xiaomi FIMI Palm 2, FIMI Palm |
-| Sony | Sony cameras |
-
-The phone route itself (`phone/`) is not in Offload 2.0 yet.
 
 ## Platforms
 
@@ -241,8 +185,8 @@ density — so the bucket is the honest unit:
 | `sw720dp` | 10–11" | Galaxy Tab S9/S10, Pixel Tablet, Lenovo Tab P12 |
 | `sw600dp` | 7–9" | Galaxy Tab A9, Lenovo Tab M9 |
 
-Below `sw600dp` the device is a phone, and the phone app in `phone/` is the
-right one. Tap targets follow each platform's own floor — 44 pt on iPadOS,
+Below `sw600dp` the device is outside Offload's tablet target. Tap targets
+follow each platform's own floor — 44 pt on iPadOS,
 48 dp on Android — set once as `--tap` and applied to every control and list
 row in the `compact` and `regular` layouts; a desktop window keeps its tighter
 rows, where a mouse needs no minimum. The layout also keeps clear of the

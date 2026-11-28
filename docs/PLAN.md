@@ -693,11 +693,7 @@ present tense:
 > "Native iPadOS app. **Connects over Bluetooth and copies over the camera's
 > Wi-Fi.**"
 
-The repo has three folders: `desktop`, `phone`, `website`. `phone/` holds
-`OsmoRelayApp` / `OsmoRelayUploader` (iOS) and an Android app — and per
-`phone/CLAUDE.md` those send **phone → computer**, uploading to the Python
-receiver. That is the opposite direction, and it is not a camera connection.
-**There is no iPad or Android app in this repo that pairs with a camera.**
+The repository has no iPad or Android app that pairs with a camera.
 
 Meanwhile Windows and Ubuntu, which genuinely do build from the existing
 Tauri codebase (`npm run installers`), are marked "soon".
@@ -803,7 +799,7 @@ first, then decide what the site should say.
 
 Reasonable, with one caution: this repo already has the high-leverage version
 of it — `CLAUDE.md` at root and per folder, plus skills (`offload-desktop`,
-`cloud-backup`, `offload-phone`). Those shape every session already. A CI
+`cloud-backup`). Those shape every session already. A CI
 agent re-deriving the same context on each run adds cost and noise.
 
 Scope it to something a human reliably misses instead. The obvious candidate

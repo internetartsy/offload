@@ -195,7 +195,7 @@
           </ul>
           {#if direct?.length}
             <p class="tall-only mx-auto mt-4 max-w-md text-pretty text-label leading-relaxed text-muted-foreground/80">
-              Offload copies straight from {direct.join(", ")}. Other cameras will come in through your phone once that's in the app.
+              Offload copies straight from {direct.join(", ")}.
             </p>
           {/if}
         </div>
@@ -210,7 +210,6 @@
                 <span class="truncate text-title font-medium">{cam.model || cam.name}</span>
                 {#if cam.supported}
                   {#if cam.verified}<Badge variant="success">Tested</Badge>{:else}<Badge variant="warning">Untested</Badge>{/if}
-                {:else if cam.route === "phone"}<Badge variant="warning">Phone route · soon</Badge>
                 {:else}<Badge variant="destructive">Not supported</Badge>{/if}
               </div>
               <!-- A camera Offload can't read straight from says why, rather than

@@ -9,7 +9,6 @@ The product site used to be `website/` here and now lives in its own repo,
 | Folder | Read |
 | --- | --- |
 | `desktop/` — Offload (Tauri 2, Rust, Svelte 5) | `desktop/CLAUDE.md`, skill `offload-desktop` |
-| `phone/` — V2 phone apps + the Python receiver | `phone/CLAUDE.md`, skill `offload-phone` |
 | the product site | its own repo, [`offload-site`](https://github.com/internetartsy/offload-site) |
 
 Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/PLATFORMS.md).
