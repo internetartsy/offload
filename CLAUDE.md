@@ -36,5 +36,15 @@ Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/
 
 ## Commits
 
-Work on a branch; end commit messages with the attribution line the session
-asks for. `main` holds released code; merge work in when it is tested.
+Three levels of branch:
+
+| Branch | Holds | Merges into |
+| --- | --- | --- |
+| `main` | Released code: what's tagged and shipped | (release tags are cut from here) |
+| `dev` | Work that's been reviewed, tested together before a release | `main`, by a PR, once the combined build has copied from a real camera |
+| `feat/…`, `fix/…`, `ui/…`, `docs/…` | One piece of work | `dev`, by a PR |
+
+Branch new work off `dev`, open its PR against `dev`. A branch that builds on
+another open one may target that branch (a stack) until the lower one lands.
+An urgent fix for a release goes `fix/…` → `main`, then `main` is merged back
+into `dev`. End commit messages with the attribution line the session asks for.
