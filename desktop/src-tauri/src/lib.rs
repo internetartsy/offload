@@ -282,6 +282,30 @@ fn copy_history(state: Shared) -> Value {
 
 // ---- paid plan (license) ----------------------------------------------------
 
+/// How often a saved licence is checked with the license service again, so a
+/// refund turns cloud backup off and a renewal extends it without re-entering
+/// the key. Offline, nothing changes: the saved licence keeps working until
+/// its own end date.
+const LICENSE_RECHECK: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+async fn recheck_license(data_dir: &std::path::Path) {
+    let (Some(endpoint), Some(key)) = (license::LICENSE_ENDPOINT, license::saved_key(data_dir, license::PUBLIC_KEY)) else {
+        return;
+    };
+    match license::recheck(endpoint, &key).await {
+        license::Recheck::Renewed(token) => {
+            // Kept only if it checks out and still runs; otherwise the saved one stays.
+            if license::verify(&token, license::PUBLIC_KEY, license::now()).is_ok() {
+                let _ = license::save(data_dir, &token);
+            }
+        }
+        license::Recheck::Withdrawn(why) => {
+            let _ = license::withdraw(data_dir, &why);
+        }
+        license::Recheck::Unchanged => {}
+    }
+}
+
 fn license_view(data_dir: &std::path::Path) -> Value {
     match license::current(data_dir, license::PUBLIC_KEY, license::now()) {
         Ok(l) => json!({"active": true, "plan": l.plan, "email": l.email, "expires_at": l.expires_at}),
@@ -515,7 +539,14 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
-            app.manage(Mutex::new(AppState { job: None, places, data_dir, upload: None }));
+            app.manage(Mutex::new(AppState { job: None, places, data_dir: data_dir.clone(), upload: None }));
+            // Re-check a saved paid plan at launch and then once a day.
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    recheck_license(&data_dir).await;
+                    tokio::time::sleep(LICENSE_RECHECK).await;
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
