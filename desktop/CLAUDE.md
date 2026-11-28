@@ -31,6 +31,9 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 
 ## Where things are
 
+- `DESIGN.md` — the visual system and layout rules: tokens, components,
+  the three layouts, the safe-area pattern, and what is shared with the site.
+  **Read it before changing anything you can see.**
 - `src/app.css` — Offload tokens (the same palette as `src/app.css` in the
   `offload-site` repo; change one, change the other),
   mapped onto the shadcn-svelte slots, plus the Bits UI state variants
