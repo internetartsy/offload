@@ -15,7 +15,7 @@ the app cannot drift apart:
 
 Three routes. **Direct** is Bluetooth pairing then the camera's own Wi-Fi, all
 inside Offload. **Phone** is the camera's own app saving to a phone and the
-Offload phone app sending it on (`phone/`). **Planned** means a driver is being
+Offload phone app sending it on (not built: the phone apps were removed on 2026-11-29). **Planned** means a driver is being
 written.
 
 ### DJI Osmo — direct
@@ -130,7 +130,7 @@ camera work" for the window and this page.
 | FIMI | Xiaomi FIMI Palm 2, FIMI Palm |
 | Sony | Sony cameras |
 
-The phone route itself (`phone/`) is not in Offload 2.0 yet.
+The phone route itself is not in Offload 2.0: there's no phone app or receiver in the repo.
 
 ## Platforms
 
@@ -241,7 +241,7 @@ density — so the bucket is the honest unit:
 | `sw720dp` | 10–11" | Galaxy Tab S9/S10, Pixel Tablet, Lenovo Tab P12 |
 | `sw600dp` | 7–9" | Galaxy Tab A9, Lenovo Tab M9 |
 
-Below `sw600dp` the device is a phone, and the phone app in `phone/` is the
+Below `sw600dp` the device is a phone, and a phone app (none exists now) would be the
 right one. Tap targets follow each platform's own floor — 44 pt on iPadOS,
 48 dp on Android — set once as `--tap` and applied to every control and list
 row in the `compact` and `regular` layouts; a desktop window keeps its tighter

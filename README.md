@@ -15,7 +15,6 @@ paired, joined the camera's Wi-Fi, listed 112 files and copied clips at about
 | Folder | What | Stack |
 | --- | --- | --- |
 | [`desktop/`](desktop/) | **Offload**, camera → computer | Tauri 2, Rust, Svelte 5, Tailwind, shadcn-svelte |
-| [`phone/`](phone/) | V2 Phone: iPhone/Android apps that send clips to a computer | Swift, Kotlin |
 
 The product site and the download-email and checkout Workers are in their own
 repo, [`offload-site`](https://github.com/internetartsy/offload-site); they were `website/` here until the split.

@@ -22,15 +22,6 @@ desktop/node_modules/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
 
-# V2 Phone: generated and machine-specific
-phone/android/build/
-phone/android/app/build/
-phone/android/.gradle/
-phone/android/local.properties
-phone/ios/OsmoRelayUploader/.build/
-phone/ios/OsmoRelayApp/build/
-phone/ios/OsmoRelayApp/OsmoRelay.xcodeproj/
-
 
 # Local cross-builds (desktop/scripts/build-in-docker.sh)
 desktop/dist-installers/
