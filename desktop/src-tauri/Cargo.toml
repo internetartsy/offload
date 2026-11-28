@@ -6,7 +6,7 @@ default-members = [".", "core"]
 
 [package]
 name = "offload"
-version = "2.0.0"
+version = "2.0.1"
 description = "Copy footage from DJI Osmo cameras to your computer over Wi-Fi"
 edition = "2021"
 rust-version = "1.90"

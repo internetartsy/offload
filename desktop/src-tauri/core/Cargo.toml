@@ -1,6 +1,6 @@
 [package]
 name = "offload-core"
-version = "2.0.0"
+version = "2.0.1"
 description = "Offload's camera engine, cloud backup and licence checks, without the window"
 edition = "2021"
 rust-version = "1.90"
