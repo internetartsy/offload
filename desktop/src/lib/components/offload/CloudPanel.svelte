@@ -164,7 +164,7 @@
       {/if}
     </div>
     {#if cloud?.plan.cloud_backup && !upload && !open && copied.length}
-      <Button size="sm" onclick={() => (open = true)}><CloudUpload class="mr-1.5 size-4" />Enable Cloud Backup</Button>
+      <Button size="sm" onclick={() => (open = true)}><CloudUpload class="mr-1.5 size-4" />Enable cloud backup</Button>
     {/if}
   </div>
 

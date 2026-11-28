@@ -93,6 +93,19 @@
   color-scheme: dark;
 }
 
+/* Type sizes the screens name instead of hard-coding pixels
+   (text-title, text-help, text-label, text-dialog). */
+@theme {
+  --text-dialog: 1.0625rem;
+  --text-dialog--line-height: 1.3;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.35;
+  --text-help: 0.8125rem;
+  --text-help--line-height: 1.5;
+  --text-label: 0.71875rem;
+  --text-label--line-height: 1.3;
+}
+
 @theme inline {
   --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;

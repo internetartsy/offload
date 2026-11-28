@@ -1,6 +1,8 @@
 <script>
   import Check from "@lucide/svelte/icons/check";
   import Search from "@lucide/svelte/icons/search";
+  import Camera from "@lucide/svelte/icons/camera";
+  import SectionHead from "./SectionHead.svelte";
   import { api, inTauri } from "$lib/native.js";
 
   /**
@@ -43,9 +45,8 @@
   );
 </script>
 
-<section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur" aria-labelledby="cameras-title">
-  <h2 class="text-[15px] font-semibold tracking-tight" id="cameras-title">Cameras</h2>
-  <p class="mt-1 text-[13px] text-muted-foreground">Which cameras Offload works with, and how their clips get to this computer.</p>
+<section class="rounded-2xl border bg-card p-5 shadow-sm" aria-labelledby="cameras-title">
+  <SectionHead icon={Camera} title="Supported cameras" id="cameras-title">Which cameras Offload works with, and how their clips get to this computer.</SectionHead>
 
   {#if !inTauri}
     <p class="mt-4 text-[13px] text-muted-foreground">The camera list comes from the app.</p>

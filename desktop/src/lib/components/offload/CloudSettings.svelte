@@ -68,14 +68,14 @@
   }
 </script>
 
-<section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur" aria-labelledby="cloud-settings-title">
+<section class="rounded-2xl border bg-card p-5 shadow-sm" aria-labelledby="cloud-settings-title">
   <div class="flex items-start gap-3">
     <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-background text-rec"><Cloud class="size-[18px]" /></span>
     <div class="min-w-0 flex-1">
-      <h2 id="cloud-settings-title" class="flex flex-wrap items-center gap-2 text-[15px] font-semibold tracking-tight">
+      <h3 id="cloud-settings-title" class="flex flex-wrap items-center gap-2 text-title font-semibold tracking-tight">
         Cloud backup
         {#if cloud && !paid}<Badge variant="muted"><Lock class="mr-1 size-3" />Paid plans</Badge>{/if}
-      </h2>
+      </h3>
       {#if cloud?.license?.active}
         <p class="mt-0.5 text-[12px] font-medium text-ok">Paid until {cloud.license.expires_at.slice(0, 10)}</p>
       {/if}

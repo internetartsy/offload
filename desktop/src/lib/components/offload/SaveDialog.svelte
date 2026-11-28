@@ -85,7 +85,7 @@
 <Dialog.Root bind:open onOpenChange={(o) => !o && !busy && onCancel()}>
   <Dialog.Content class="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-md" showCloseButton={false}>
     <Dialog.Header class="px-5 pb-3 pt-5 text-left">
-      <Dialog.Title class="text-[17px] font-semibold tracking-tight">Where should the files go?</Dialog.Title>
+      <Dialog.Title class="text-dialog font-semibold tracking-tight">Where should the files go?</Dialog.Title>
       <Dialog.Description class="text-[13px]">
         New files from {camera.model || camera.name} are copied here. Files already in the folder are skipped.
       </Dialog.Description>

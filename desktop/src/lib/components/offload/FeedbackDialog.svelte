@@ -26,9 +26,9 @@
   let copied = $state(false);
 
   const CATEGORIES = [
-    { id: "idea", label: "Idea / Feature", icon: Sparkles },
-    { id: "camera", label: "Camera Support", icon: Camera },
-    { id: "bug", label: "Bug Report", icon: Bug },
+    { id: "idea", label: "Idea / feature", icon: Sparkles },
+    { id: "camera", label: "Camera support", icon: Camera },
+    { id: "bug", label: "Bug report", icon: Bug },
     { id: "general", label: "Feedback", icon: MessageSquare },
   ];
 
@@ -99,8 +99,7 @@ ${message.trim() || "(No additional details provided)"}
         <span class="grid size-6 place-items-center rounded-md bg-primary/10 text-primary">
           <MessageSquare class="size-3.5" />
         </span>
-        <Dialog.Title class="text-[17px] font-semibold tracking-tight">Send Feedback</Dialog.Title>
-        <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-mono font-medium text-primary border border-primary/20">v{version}</span>
+        <Dialog.Title class="text-dialog font-semibold tracking-tight">Send feedback</Dialog.Title>
       </div>
       <Dialog.Description class="text-[12.5px] text-muted-foreground">
         Tell us what you'd like improved, suggest camera models, or report an issue.
@@ -150,10 +149,7 @@ ${message.trim() || "(No additional details provided)"}
       </div>
 
       <div class="rounded-xl border bg-muted/40 p-3 text-[11.5px] space-y-1 text-muted-foreground">
-        <div class="font-medium text-foreground flex items-center justify-between">
-          <span>Included with your message</span>
-          <span class="font-mono text-[10.5px]">Offload v{version}</span>
-        </div>
+        <div class="font-medium text-foreground">Included with your message</div>
         <p>App version, system and Bluetooth permission. Nothing else: no file names, no footage.</p>
       </div>
     </div>
@@ -163,7 +159,7 @@ ${message.trim() || "(No additional details provided)"}
         {#if copied}
           <Check class="size-3.5 text-emerald-500" /> Copied
         {:else}
-          <Copy class="size-3.5" /> Copy Details
+          <Copy class="size-3.5" /> Copy details
         {/if}
       </Button>
 
@@ -175,7 +171,7 @@ ${message.trim() || "(No additional details provided)"}
         {/if}
         {#if ISSUES_URL}
           <Button size="sm" variant="default" onclick={openGitHubIssue} class="gap-1.5 text-[12px]">
-            <ExternalLink class="size-3.5" /> Open Issue
+            <ExternalLink class="size-3.5" /> Open issue
           </Button>
         {/if}
       </div>

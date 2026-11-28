@@ -7,6 +7,8 @@
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Folder from "@lucide/svelte/icons/folder";
   import Unplug from "@lucide/svelte/icons/unplug";
+  import History from "@lucide/svelte/icons/history";
+  import SectionHead from "./SectionHead.svelte";
 
   /** How much Offload has copied, from which camera, read from the record in each save folder. */
   let history = $state(null);
@@ -27,19 +29,18 @@
   const monthLabel = (m) => new Date(`${m}-01T12:00:00`).toLocaleString(undefined, { month: "short", year: "numeric" });
 </script>
 
-<section class="rounded-2xl border bg-card/90 p-5 shadow-sm backdrop-blur" aria-labelledby="history-title">
-  <div class="flex items-baseline justify-between gap-4">
-    <h2 class="text-[15px] font-semibold tracking-tight" id="history-title">Copied by Offload</h2>
-    {#if history?.total.files}
-      <div class="text-[13px] tabular-nums text-muted-foreground">
-        <span class="font-semibold text-foreground">{bytes(history.total.bytes)}</span> · {clips(history.total.files)}
-      </div>
-    {/if}
-  </div>
-  <p class="mt-1 text-[13px] text-muted-foreground">
+<section class="rounded-2xl border bg-card p-5 shadow-sm" aria-labelledby="history-title">
+  <SectionHead icon={History} title="Copied by Offload" id="history-title">
     Per camera, from the record Offload keeps in each save folder. It counts what was copied, even if you have moved or
     deleted it since, so it is not the same as space used on disk.
-  </p>
+    {#snippet aside()}
+      {#if history?.total.files}
+        <div class="text-[13px] tabular-nums text-muted-foreground">
+          <span class="font-semibold text-foreground">{bytes(history.total.bytes)}</span> · {clips(history.total.files)}
+        </div>
+      {/if}
+    {/snippet}
+  </SectionHead>
 
   {#if error}
     <div class="mt-4 flex items-center gap-3 text-[13px] text-rec" role="alert">
