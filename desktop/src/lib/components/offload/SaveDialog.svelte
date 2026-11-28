@@ -5,6 +5,8 @@
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api } from "$lib/native.js";
+  import { landing, modeOf } from "$lib/filing.js";
+  import LandingPath from "./LandingPath.svelte";
 
   /**
    * Asked before every transfer: where should this camera's files go?
@@ -58,6 +60,11 @@
     ["by_date_and_quality", "By date, then quality", "2026-10-14/4K 60fps Landscape"],
     ["flat", "No folders", "Every clip straight into the folder above."],
   ];
+
+  // Before the first copy: the path a clip shot today would get, in the
+  // folder and layout chosen above, so sorting is visible before it happens.
+  const chosenFolder = $derived(places?.recent?.find((o) => o.path === selected)?.display ?? places?.display);
+  const preview = $derived(places ? landing(chosenFolder, modeOf(places)) : []);
 
   async function setSortMode(mode) {
     places = { ...places, sort_mode: mode };
@@ -134,7 +141,7 @@
                 type="radio"
                 name="sort-mode"
                 class="mt-1 accent-primary"
-                checked={(places.sort_mode ?? (places.sort_by_quality ? "by_quality" : "flat")) === value}
+                checked={modeOf(places) === value}
                 onchange={() => setSortMode(value)}
               />
               <span>
@@ -144,6 +151,7 @@
             </label>
           {/each}
         </div>
+        <LandingPath parts={preview} class="mt-2.5" />
         <span class="mt-2 block text-[11.5px] leading-snug text-muted-foreground">
           Folders are created when needed and reused after. Changing this only
           affects the next copy; nothing already saved is moved.

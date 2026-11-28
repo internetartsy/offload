@@ -8,6 +8,8 @@
   import HistoryPanel from "./HistoryPanel.svelte";
   import CameraList from "./CameraList.svelte";
   import SectionHead from "./SectionHead.svelte";
+  import LandingPath from "./LandingPath.svelte";
+  import { landing, modeOf } from "$lib/filing.js";
   import Folder from "@lucide/svelte/icons/folder";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import FolderTree from "@lucide/svelte/icons/folder-tree";
@@ -30,7 +32,7 @@
   }
 
   let settings = $state(null);
-  const mode = $derived(settings?.sort_mode ?? (settings?.sort_by_quality === false ? "flat" : "by_date_and_quality"));
+  const mode = $derived(modeOf(settings));
 
   // Two independent switches compose into the engine's four sort modes.
   const byDay = $derived(mode === "by_date" || mode === "by_date_and_quality");
@@ -38,15 +40,8 @@
   const modeFor = (day, quality) =>
     day && quality ? "by_date_and_quality" : day ? "by_date" : quality ? "by_quality" : "flat";
 
-  // The day folder is the day the clip was shot, read from its filename, so a
-  // clip shot today lands under today. Shown live so the choice is concrete.
-  const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local
-  const preview = $derived([
-    settings?.display || "~/Movies/Offload",
-    ...(byDay ? [today] : []),
-    ...(byQuality ? ["4K 60fps Landscape"] : []),
-    "DJI_0001.MP4",
-  ]);
+  // Shown live so the choice is concrete (the same answer as the save dialog's).
+  const preview = $derived(landing(settings?.display, mode));
 
   async function load() {
     if (!inTauri) return;
@@ -127,7 +122,7 @@
       <div class="flex items-start justify-between gap-4 rounded-xl px-3 py-2.5">
         <div class="min-w-0">
           <div class="text-[14px] font-medium" id="day-label">A folder for each day</div>
-          <div class="text-[12.5px] text-muted-foreground" id="day-help">The day the clip was shot, read from its filename. Clips with no date in the name skip this folder.</div>
+          <div class="text-[12.5px] text-muted-foreground" id="day-help">The day the clip was shot, from its filename or the camera's own clock. Clips with neither skip this folder.</div>
         </div>
         <Switch
           class="mt-1"
@@ -155,15 +150,7 @@
     </div>
 
     <!-- What the two switches add up to, so the choice needs no explaining. -->
-    <div class="mt-3 rounded-xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.05]">
-      <div class="text-[11.5px] font-medium uppercase tracking-wide text-muted-foreground">Where the next clip lands</div>
-      <div class="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 font-mono text-[12px]">
-        {#each preview as part, i (i)}
-          {#if i > 0}<span class="text-muted-foreground" aria-hidden="true">/</span>{/if}
-          <span class={i === preview.length - 1 ? "text-muted-foreground" : "font-medium"}>{part}</span>
-        {/each}
-      </div>
-    </div>
+    <LandingPath parts={preview} class="mt-3" />
   </section>
 
   <section class="rounded-2xl border bg-card p-5 shadow-sm">
