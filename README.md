@@ -15,13 +15,13 @@ paired, joined the camera's Wi-Fi, listed 112 files and copied clips at about
 | Folder | What | Stack |
 | --- | --- | --- |
 | [`desktop/`](desktop/) | **Offload**, camera → computer | Tauri 2, Rust, Svelte 5, Tailwind, shadcn-svelte |
-| [`phone/`](phone/) | V2 Phone: iPhone/Android apps and the receiver they send to | Swift, Kotlin, Python |
+| [`phone/`](phone/) | V2 Phone: iPhone/Android apps that send clips to a computer | Swift, Kotlin |
 
 The product site and the download-email and checkout Workers are in their own
 repo, [`offload-site`](https://github.com/internetartsy/offload-site); they were `website/` here until the split.
 
-The previous Python desktop app (1.x) is on the [`python`](../../tree/python)
-branch and the `v1.1.0-python` tag.
+The previous Python desktop app (1.x) is kept as the tags
+[`v1.1.1-python`](../../tree/v1.1.1-python) and `v1.1.0-python`.
 
 ## Cameras
 

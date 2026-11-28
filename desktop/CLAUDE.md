@@ -2,7 +2,7 @@
 
 Offload 2.0: a Rust camera engine in a Tauri 2 window, with a Svelte 5 +
 Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
-(1.x, now on the `python` branch). Skill: `offload-desktop`.
+(1.x, kept as the tag `v1.1.1-python`). Skill: `offload-desktop`.
 
 ## How it was built
 

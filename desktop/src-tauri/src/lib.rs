@@ -1,6 +1,6 @@
 //! Offload's native side: the camera engine (`camera`) and the commands the
 //! window calls. The commands mirror the Python app's HTTP API one for one
-//! (`app.py` on the `python` branch), so the screens port unchanged; `pause`
+//! (`app.py` in the `v1.1.1-python` tag), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
 pub use offload_core::{camera, cloud, license};
