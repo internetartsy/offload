@@ -10,7 +10,7 @@
 //! - [`Route::Direct`] — Bluetooth pairing, then the camera's own Wi-Fi. The
 //!   engine in this folder does the whole job.
 //! - [`Route::Phone`] — the body never opens its Wi-Fi to a third-party
-//!   client, so the clips come in from the phone (`phone/`).
+//!   client, so the clips would come in from a phone app (not built yet).
 //! - [`Route::Planned`] — a driver is being written; the body is listed so the
 //!   picker can say "not yet" instead of "unknown".
 

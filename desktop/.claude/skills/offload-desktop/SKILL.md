@@ -5,7 +5,7 @@ description: Work on Offload, the Tauri desktop app (Rust camera engine + Svelte
 
 # Offload desktop (Tauri)
 
-Everything lives in `desktop/`; never import from `phone/`. Read
+Everything lives in `desktop/`. Read
 `desktop/CLAUDE.md` first.
 
 ## 1. Make the change
