@@ -20,15 +20,16 @@ use uuid::Uuid;
 use super::datalink::Log;
 use super::job::{EventFn, Pairing};
 use super::models::{classify, AdvertInfo};
-use super::pairing::{describe, wifi_mode_label, Event, PairingProtocol, WifiCredentials, CHAR_NOTIFY, CHAR_WRITE, SERVICE};
+use super::pairing::{describe, Event, PairingProtocol, WifiCredentials, CHAR_NOTIFY, CHAR_WRITE, SERVICE};
 
 const WRITE_SPACING: Duration = Duration::from_millis(120); // fff5 drops back-to-back frames (Osmosis: 100–500 ms)
 const SILENT_RECONNECT_AFTER: Duration = Duration::from_secs(8);
 /// A camera that talks but never answers the pairing request in this long is
 /// not in a state to pair; say so instead of waiting out the full timeout.
 const NO_PAIRING_REPLY_AFTER: Duration = Duration::from_secs(60); // the camera's pairing screen can take a while to open
-/// Paired over Bluetooth, but the camera never brought its access point up, so
-/// the SSID and password getters stay silent and no card can be read. Without
+/// Paired over Bluetooth, but the SSID and password never arrived (an access
+/// point that stays down, or a camera that won't hand them over), so no card
+/// can be read. Without
 /// this the session just keeps answering the camera's telemetry forever and the
 /// app appears to hang on "Read the card". Long enough for a slow AP (a Pocket
 /// 4 Pro can take several seconds per switch), short enough to be actionable.
@@ -96,6 +97,41 @@ pub fn open_settings() -> Result<(), String> {
     result.map(|_| ()).map_err(|e| format!("Couldn't open Bluetooth settings: {e}"))
 }
 
+/// The adapter's power state once it has settled. CoreBluetooth reports
+/// `Unknown` for a moment after start-up, so on Apple platforms wait briefly
+/// for a real answer; elsewhere one read is the answer (btleplug's Android
+/// backend always says `Unknown`, and waiting there would only add delay).
+async fn settled_state(adapter: &btleplug::platform::Adapter) -> Option<btleplug::api::CentralState> {
+    use btleplug::api::CentralState;
+    let apple = cfg!(any(target_os = "macos", target_os = "ios"));
+    let mut state = adapter.adapter_state().await.ok();
+    let mut waited = 0;
+    while apple && state == Some(CentralState::Unknown) && waited < 2000 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        waited += 100;
+        state = adapter.adapter_state().await.ok();
+    }
+    state
+}
+
+/// Why a scan should not start, from the settled adapter state.
+///
+/// Off is refused everywhere. On Apple platforms a state that is still
+/// `Unknown` after settling means CoreBluetooth said unsupported,
+/// unauthorized or resetting (btleplug folds all three into `Unknown`).
+/// Scanning then does nothing, and the person would be told "no camera
+/// found" and sent to check a camera that was never the problem.
+fn refuse_scan(state: Option<btleplug::api::CentralState>, apple: bool) -> Option<&'static str> {
+    use btleplug::api::CentralState;
+    match state {
+        Some(CentralState::PoweredOff) => Some("Bluetooth is off. Turn it on, then search again."),
+        Some(CentralState::Unknown) if apple => Some(
+            "Bluetooth isn't available right now. Check that it's on and that Offload is allowed to use it, then search again.",
+        ),
+        _ => None,
+    }
+}
+
 /// Supported cameras nearby, best first.
 pub fn scan(seconds: f64) -> Result<Vec<AdvertInfo>, String> {
     scan_for(seconds, false)
@@ -113,8 +149,8 @@ pub fn scan_for(seconds: f64, include_gopro: bool) -> Result<Vec<AdvertInfo>, St
     RUNTIME.block_on(async move {
         let manager = Manager::new().await.map_err(|e| format!("Bluetooth: {e}"))?;
         let adapter = manager.adapters().await.map_err(|e| format!("Bluetooth: {e}"))?.into_iter().next().ok_or("No Bluetooth adapter found on this computer.")?;
-        if adapter.adapter_state().await.ok() == Some(btleplug::api::CentralState::PoweredOff) {
-            return Err("Bluetooth is off. Turn it on, then search again.".to_string());
+        if let Some(reason) = refuse_scan(settled_state(&adapter).await, cfg!(any(target_os = "macos", target_os = "ios"))) {
+            return Err(reason.to_string());
         }
         adapter.start_scan(ScanFilter::default()).await.map_err(|e| format!("Bluetooth: {e}"))?;
         tokio::time::sleep(Duration::from_secs_f64(seconds.clamp(2.0, 15.0))).await;
@@ -345,21 +381,9 @@ async fn attempt_once(
             && shared.lock().unwrap().credentials.is_none()
             && elapsed >= NO_WIFI_DETAILS_AFTER
         {
-            let mode = proto
-                .wifi_mode
-                .as_deref()
-                .map(wifi_mode_label)
-                .unwrap_or_else(|| "never answered".to_string());
-            log(&format!(
-                "ble: paired, but no Wi-Fi details after {}s (Wi-Fi mode: {mode}, {} access-point switch(es) sent)",
-                elapsed.as_secs(),
-                proto.ap_switch_attempts
-            ));
-            shared.lock().unwrap().error.get_or_insert(format!(
-                "The camera paired, but it never brought its own Wi-Fi up (it reported {mode}). Offload can't read \
-                 the card without that. Close DJI Mimo on your phone, restart the camera, and on the camera check \
-                 Settings → Wi-Fi that it is set to its own access point, then connect again."
-            ));
+            let (why, message) = proto.wifi_failure();
+            log(&format!("ble: paired, but no Wi-Fi details after {}s ({why})", elapsed.as_secs()));
+            shared.lock().unwrap().error.get_or_insert(message);
             break;
         }
         if retries.first().is_some_and(|&r| elapsed >= r) {
@@ -413,4 +437,20 @@ fn is_keepalive(frame: &[u8]) -> bool {
 /// Telemetry the camera repeats every second; logging each copy buries the rest.
 fn is_chatter(kind: &str) -> bool {
     matches!(kind, "0x0d/0x02 reply" | "0x04/0x38 reply" | "0x00/0xf1 reply")
+}
+
+#[cfg(test)]
+mod scan_state_tests {
+    use super::refuse_scan;
+    use btleplug::api::CentralState;
+
+    #[test]
+    fn scan_is_refused_when_bluetooth_is_off_or_unavailable() {
+        assert!(refuse_scan(Some(CentralState::PoweredOff), true).unwrap().contains("off"));
+        assert!(refuse_scan(Some(CentralState::PoweredOff), false).unwrap().contains("off"));
+        assert!(refuse_scan(Some(CentralState::Unknown), true).unwrap().contains("isn't available"));
+        assert_eq!(refuse_scan(Some(CentralState::Unknown), false), None);
+        assert_eq!(refuse_scan(Some(CentralState::PoweredOn), true), None);
+        assert_eq!(refuse_scan(None, true), None);
+    }
 }

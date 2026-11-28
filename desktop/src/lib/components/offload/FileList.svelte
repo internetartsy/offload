@@ -7,6 +7,7 @@
   import { Progress } from "$lib/components/ui/progress/index.js";
   import { api } from "$lib/native.js";
   import { bytes } from "$lib/format.js";
+  import { groupByDay } from "$lib/shootDays.js";
   import StorageSummary from "./StorageSummary.svelte";
 
   /**
@@ -78,6 +79,18 @@
     shownChoosable.forEach((f) => (on ? next.add(f.path) : next.delete(f.path)));
     picked = next;
   }
+  // Shoot days, newest first, so a whole day can be ticked at once.
+  const groups = $derived(groupByDay(shown));
+  const dayChoosable = (g) => g.files.filter((f) => f.status === "queued");
+  const dayAllPicked = (g) => dayChoosable(g).length > 0 && dayChoosable(g).every((f) => picked.has(f.path));
+  function pickDay(g, on) {
+    touched = true;
+    const next = new Set(picked);
+    dayChoosable(g).forEach((f) => (on ? next.add(f.path) : next.delete(f.path)));
+    picked = next;
+  }
+  const dayBytes = (g) => g.files.reduce((n, f) => n + (f.size || 0), 0);
+
   const pickedFiles = $derived(choosable.filter((f) => picked.has(f.path)));
   const pickedBytes = $derived(pickedFiles.reduce((n, f) => n + (f.size || 0), 0));
   // While copying, what is still to come (queued, plus the rest of the current file).
@@ -176,7 +189,24 @@
     {#if shown.length === 0}
       <li class="px-4 py-8 text-center text-[13px] text-muted-foreground">Nothing here.</li>
     {/if}
-    {#each shown as f (f.path)}
+    {#each groups as g (g.key)}
+      {#if g.label}
+        <li class="sticky top-0 z-10 flex items-center gap-3 bg-card/95 px-4 py-1.5 backdrop-blur">
+          {#if choosing}
+            <Checkbox
+              checked={dayAllPicked(g)}
+              onCheckedChange={() => pickDay(g, !dayAllPicked(g))}
+              disabled={!dayChoosable(g).length}
+              aria-label="Download every new clip from {g.label}"
+            />
+          {/if}
+          <span class="text-[12px] font-semibold">{g.label}</span>
+          <span class="text-[12px] tabular-nums text-muted-foreground">
+            {g.files.length} {g.files.length === 1 ? "clip" : "clips"} · {bytes(dayBytes(g))}
+          </span>
+        </li>
+      {/if}
+    {#each g.files as f (f.path)}
       {@const base = choosing && f.status === "queued" ? (picked.has(f.path) ? ["Chosen", "info"] : ["Not chosen", "muted"]) : STATUS[f.status] || STATUS.queued}
       <!-- Only a copy whose received bytes were hashed and matched against the saved
            file reads "Verified"; a resumed one stays "Copied". -->
@@ -225,6 +255,7 @@
         {#if f.status === "copying"}<Progress value={f.size ? (f.received / f.size) * 100 : 0} class="mt-2" />{/if}
         {#if f.error}<div class="mt-1 text-[12px] text-rec">{f.error}</div>{/if}
       </li>
+    {/each}
     {/each}
   </ul>
 

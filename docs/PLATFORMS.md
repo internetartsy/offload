@@ -13,9 +13,10 @@ the app cannot drift apart:
 
 ## Cameras
 
-Two routes. **Direct** is Bluetooth pairing then the camera's own Wi-Fi, all
-inside Offload. **Planned** means a driver is being written or needs hardware
-validation.
+Three routes. **Direct** is Bluetooth pairing then the camera's own Wi-Fi, all
+inside Offload. **Phone** is the camera's own app saving to a phone and the
+Offload phone app sending it on (not built: the phone apps were removed on 2026-11-29). **Planned** means a driver is being
+written.
 
 ### DJI Osmo — direct
 
@@ -75,6 +76,26 @@ CCAPI camera in the tests, but it hasn't copied from a real V10, so it stays
 "planned" and nothing in the app offers it yet. CCAPI has to be activated on
 the camera first (Canon's developer programme). Check one with
 `examples/probe_wifi_camera.rs`.
+
+### Everything else — phone route
+
+No driver needed: the phone app sends whatever the camera's own app saved.
+None of these is recognised in the Bluetooth scan; the table answers "does my
+camera work" for the window and this page.
+
+| Vendor | Bodies |
+| --- | --- |
+| Hover | Air X1, Air Versa |
+| AKASO | Brave 8; other AKASO cameras |
+| SJCAM | SJ4000 Air, C400, C300; other SJCAM cameras |
+| IZI | One Pro, IRIS |
+| Digitek | GoCAM DAC-101 |
+| Feiyu | Pocket 3 |
+| Ordro | M5 |
+| FIMI | Xiaomi FIMI Palm 2, FIMI Palm |
+| Sony | Sony cameras |
+
+The phone route itself is not in Offload 2.0: there's no phone app or receiver in the repo.
 
 ## Platforms
 
@@ -185,8 +206,8 @@ density — so the bucket is the honest unit:
 | `sw720dp` | 10–11" | Galaxy Tab S9/S10, Pixel Tablet, Lenovo Tab P12 |
 | `sw600dp` | 7–9" | Galaxy Tab A9, Lenovo Tab M9 |
 
-Below `sw600dp` the device is outside Offload's tablet target. Tap targets
-follow each platform's own floor — 44 pt on iPadOS,
+Below `sw600dp` the device is a phone, and a phone app (none exists now) would be the
+right one. Tap targets follow each platform's own floor — 44 pt on iPadOS,
 48 dp on Android — set once as `--tap` and applied to every control and list
 row in the `compact` and `regular` layouts; a desktop window keeps its tighter
 rows, where a mouse needs no minimum. The layout also keeps clear of the

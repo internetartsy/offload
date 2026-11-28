@@ -2903,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "offload"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "fs4",
  "offload-core",
@@ -2915,12 +2915,13 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-process",
  "tauri-plugin-updater",
+ "tokio",
  "uuid",
 ]
 
 [[package]]
 name = "offload-core"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "base64 0.22.1",
  "btleplug",
@@ -2931,6 +2932,7 @@ dependencies = [
  "objc2-core-bluetooth",
  "opendal",
  "rand",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",

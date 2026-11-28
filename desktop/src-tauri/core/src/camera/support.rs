@@ -1,4 +1,18 @@
 //! Which cameras Offload works with, and by which route.
+//!
+//! One table for the whole product: the camera list in the window, the
+//! `supported_cameras` command and `docs/PLATFORMS.md` all read it, so a new
+//! body is added in one place and the app and the site cannot drift apart.
+//! [`models`](super::models) keeps the DJI wire details (model ids, datalink
+//! ports); this module answers the product question "does my camera work".
+//!
+//! Three routes:
+//! - [`Route::Direct`] — Bluetooth pairing, then the camera's own Wi-Fi. The
+//!   engine in this folder does the whole job.
+//! - [`Route::Phone`] — the body never opens its Wi-Fi to a third-party
+//!   client, so the clips would come in from a phone app (not built yet).
+//! - [`Route::Planned`] — a driver is being written; the body is listed so the
+//!   picker can say "not yet" instead of "unknown".
 
 use serde::Serialize;
 

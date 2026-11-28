@@ -46,6 +46,9 @@ docker run --rm --platform linux/amd64 \
     if [ "$WHAT" = all ] || [ "$WHAT" = linux ]; then
       # Each installer is copied as soon as it exists, so one failing step
       # never throws away another that worked.
+      # The target folder is a cache volume kept between runs, so clear old
+      # packages first: two versions side by side make cp fail.
+      rm -rf src-tauri/target/release/bundle
       npm run tauri build -- --bundles deb
       cp src-tauri/target/release/bundle/deb/*.deb /out/offload_amd64.deb
       # The AppImage step downloads its tools from GitHub, which can time
@@ -63,6 +66,7 @@ docker run --rm --platform linux/amd64 \
     if [ "$WHAT" = all ] || [ "$WHAT" = windows ]; then
       rustup target add x86_64-pc-windows-msvc >/dev/null
       command -v cargo-xwin >/dev/null || cargo install --locked cargo-xwin >/dev/null
+      rm -rf src-tauri/target/x86_64-pc-windows-msvc/release/bundle
       npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
       cp src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe /out/Offload-Setup.exe
     fi
