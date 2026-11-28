@@ -28,13 +28,13 @@ remembered. All thirteen items are now accounted for.
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
 | 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), the whole state pushed to the window on change (no polling), "Check each copy" on by default; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 (updated 2026-11-24) |
 | 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch.** Break 4 (domain) settled; 1–3 open and waiting on accounts; a new one: the app's "Get a plan" link has no pricing to land on | See [§5b](#5b-15--make-the-app-obtainable-and-payable) (updated 2026-11-24) |
-| 16 | In-app feedback routed to Slack | **Open — do #15 first.** A feedback dialog exists, but it can only copy details: email and GitHub are switched off, and no Worker is wired | See [§5c](#5c-16--in-app-feedback-routed-to-slack) (updated 2026-11-24) |
-| 17 | Time grouping in the chooser (+ thumbnails) | **Open — split it** | Grouping cheap, thumbnails unsupported by the protocol; [§5d](#5d-1722--the-2026-10-25-batch) |
+| 16 | In-app feedback routed to Slack | **Step 1 done** — `redact()` + 8 tests (PR #34). Worker, Settings entry and preview still open; wants #15's deploys first | [§5c](#5c-16--in-app-feedback-routed-to-slack) |
+| 17 | Time grouping in the chooser (+ thumbnails) | **Grouping done** (PR #34): shoot-day headings, tick a whole day. Thumbnails still unstarted: the protocol work has never been done | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 18 | Mimo-style connect screen | **Reverted from `feat/history-ui`** before merging to main; the work is still in `71b5c61` (and on `feat/ipad-sim`) | Never rendered; needs a look on a Mac with a camera, then re-apply |
 | 19 | Storage per camera — how much, from what | **Done** — checked in the installed app against your real ledger | `98fd470`; see §5d |
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 21 | iOS / Android tablet versions | **Claims removed from the site, and deployed**: offload.live says "No tablet build yet" | No tablet app exists in any repo on the account |
-| 22 | Agentic repo analysis | **Open — scope it narrowly** | [§5d](#5d-1722--the-2026-10-25-batch) |
+| 22 | Agentic repo analysis | **Done, scoped narrowly** (offload-site PR #8): `npm run check:claims` + a `claims` CI job keep the site's platform claims within `claims.json`, and with `APP_REPO_TOKEN` check that against this repo's build matrix. Blocked from running by GitHub billing | [§5d](#5d-1722--the-2026-10-25-batch) |
 
 ---
 

@@ -22,7 +22,8 @@
     "update:local": "sh scripts/update-local.sh",
     "installers": "sh scripts/build-in-docker.sh",
     "installers:linux": "sh scripts/build-in-docker.sh linux",
-    "installers:windows": "sh scripts/build-in-docker.sh windows"
+    "installers:windows": "sh scripts/build-in-docker.sh windows",
+    "test:js": "node --test \"src/lib/**/*.test.js\""
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",

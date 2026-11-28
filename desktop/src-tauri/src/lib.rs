@@ -3,7 +3,7 @@
 //! (`app.py` in the `v1.1.1-python` tag), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
-pub use offload_core::{camera, cloud, license};
+pub use offload_core::{camera, cloud, license, redact};
 
 use std::path::PathBuf;
 use std::sync::Mutex;
