@@ -5,6 +5,8 @@
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api } from "$lib/native.js";
+  import { landing, modeOf } from "$lib/filing.js";
+  import LandingPath from "./LandingPath.svelte";
 
   /**
    * Asked before every transfer: where should this camera's files go?
@@ -59,6 +61,11 @@
     ["flat", "No folders", "Every clip straight into the folder above."],
   ];
 
+  // Before the first copy: the path a clip shot today would get, in the
+  // folder and layout chosen above, so sorting is visible before it happens.
+  const chosenFolder = $derived(places?.recent?.find((o) => o.path === selected)?.display ?? places?.display);
+  const preview = $derived(places ? landing(chosenFolder, modeOf(places)) : []);
+
   async function setSortMode(mode) {
     places = { ...places, sort_mode: mode };
     try {
@@ -85,7 +92,7 @@
 <Dialog.Root bind:open onOpenChange={(o) => !o && !busy && onCancel()}>
   <Dialog.Content class="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-md" showCloseButton={false}>
     <Dialog.Header class="px-5 pb-3 pt-5 text-left">
-      <Dialog.Title class="text-[17px] font-semibold tracking-tight">Where should the files go?</Dialog.Title>
+      <Dialog.Title class="text-dialog font-semibold tracking-tight">Where should the files go?</Dialog.Title>
       <Dialog.Description class="text-[13px]">
         New files from {camera.model || camera.name} are copied here. Files already in the folder are skipped.
       </Dialog.Description>
@@ -111,15 +118,19 @@
           </label>
         {/each}
       </RadioGroup.Root>
-      <div class="px-2">
-        <button
-          class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50"
-          onclick={chooseOther}
-          disabled={busy}
-        >
-          <Plus class="size-4 shrink-0" /> Choose another folder…
-        </button>
-      </div>
+      <!-- `can_choose` is false on a tablet, where there is no path outside the
+           app to pick; the recent folders and the default still work. -->
+      {#if places.can_choose}
+        <div class="px-2">
+          <button
+            class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50"
+            onclick={chooseOther}
+            disabled={busy}
+          >
+            <Plus class="size-4 shrink-0" /> Choose another folder…
+          </button>
+        </div>
+      {/if}
 
       <div class="mx-5 mt-3 rounded-lg border p-3">
         <span class="block text-[13px] font-medium">Folders inside the save folder</span>
@@ -130,7 +141,7 @@
                 type="radio"
                 name="sort-mode"
                 class="mt-1 accent-primary"
-                checked={(places.sort_mode ?? (places.sort_by_quality ? "by_quality" : "flat")) === value}
+                checked={modeOf(places) === value}
                 onchange={() => setSortMode(value)}
               />
               <span>
@@ -140,6 +151,7 @@
             </label>
           {/each}
         </div>
+        <LandingPath parts={preview} class="mt-2.5" />
         <span class="mt-2 block text-[11.5px] leading-snug text-muted-foreground">
           Folders are created when needed and reused after. Changing this only
           affects the next copy; nothing already saved is moved.

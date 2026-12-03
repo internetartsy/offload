@@ -5,7 +5,7 @@ description: Work on Offload, the Tauri desktop app (Rust camera engine + Svelte
 
 # Offload desktop (Tauri)
 
-Everything lives in `desktop/`; never import from `phone/`. Read
+Everything lives in `desktop/`. Read
 `desktop/CLAUDE.md` first.
 
 ## 1. Make the change
@@ -13,11 +13,11 @@ Everything lives in `desktop/`; never import from `phone/`. Read
 | Change | Where | Check against |
 | --- | --- | --- |
 | Command the window calls | `src-tauri/src/lib.rs` + `src/lib/native.js` | `cargo test`, the screen in the app |
-| DJI frames / file-list decoding | `src-tauri/src/camera/duml.rs`, `manifest.rs` | `tests/golden.rs` on `fixtures/osmosis/*.golden.txt` (exact) |
+| DJI frames / file-list decoding | `src-tauri/core/src/camera/duml.rs`, `manifest.rs` | `core/tests/golden.rs` on `fixtures/osmosis/*.golden.txt` (exact) |
 | Camera models, adverts | `camera/models.rs` | unit tests in the file |
 | Pairing | `camera/pairing.rs` (pure state machine), `camera/ble.rs` (btleplug driver) | pairing unit tests; Bluetooth only live |
 | Wi-Fi join | `camera/wifi.rs` (runner is injectable) | unit tests with the fake runner |
-| Transfer (choose, stop/resume, pause, folders, ledger, disk guard) | `camera/job.rs`, `camera/datalink.rs`, `camera/http.rs` | `tests/job.rs` against `tests/support/simulator.rs` |
+| Transfer (choose, stop/resume, pause, folders, ledger, disk guard) | `core/src/camera/job/`, `camera/datalink.rs`, `camera/http.rs` | `core/tests/job.rs` against `core/tests/support/simulator.rs` |
 | Save folder settings | `camera/places.rs` | unit tests in the file |
 | Screens | `src/lib/components/offload/`, `src/App.svelte`; shadcn parts in `src/lib/components/ui/` | the app (`npm run tauri dev`; camera screens need the packaged app) |
 

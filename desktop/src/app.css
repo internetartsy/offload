@@ -28,7 +28,8 @@
 }
 
 /*
- * Offload tokens, the same palette as the website (website/src/app.css):
+ * Offload tokens, the same palette as the site (src/app.css in
+ * internetartsy/offload-site):
  * record-red sky fading to white, soft grey cards, ink-black actions.
  * The shadcn-svelte slots (background, primary, muted …) point at them, so
  * every copied-in component picks up the Offload look without edits.
@@ -92,6 +93,27 @@
   color-scheme: dark;
 }
 
+/* Type sizes the screens name instead of hard-coding pixels
+   (text-title, text-help, text-label, text-dialog). */
+@theme {
+  /* Front page: one display size and one lede, so the hero reads as two
+     steps (headline, sentence), not a ramp of sizes. */
+  --text-display: 2.75rem;
+  --text-display--line-height: 1.04;
+  --text-display--letter-spacing: -0.032em;
+  --text-display--font-weight: 650;
+  --text-lede: 1rem;
+  --text-lede--line-height: 1.55;
+  --text-dialog: 1.0625rem;
+  --text-dialog--line-height: 1.3;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.35;
+  --text-help: 0.8125rem;
+  --text-help--line-height: 1.5;
+  --text-label: 0.71875rem;
+  --text-label--line-height: 1.3;
+}
+
 @theme inline {
   --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -126,6 +148,19 @@
   --radius-lg: calc(var(--radius) - 4px);
   --radius-xl: var(--radius);
 
+  /* Motion: the same curves as src/lib/motion.js. */
+  --ease-settle: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-lift: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-breathe: breathe 2.4s var(--ease-settle) infinite;
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.045); }
+  }
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  @keyframes shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
   --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
   @keyframes pulse-ring {
     0% { transform: scale(0.85); opacity: 0.7; }
@@ -164,6 +199,13 @@
   a {
     -webkit-user-drag: none;
   }
+  /* A tap acts at once: no 300 ms wait for a double-tap that would zoom. */
+  button,
+  [role="button"],
+  [role="tab"],
+  label {
+    touch-action: manipulation;
+  }
   input,
   textarea,
   code,
@@ -180,6 +222,56 @@
   scrollbar-gutter: stable;
 }
 
+/* Tablets. The window is the whole screen there, so the content has to keep
+   clear of the rounded corners, the camera housing and the home indicator,
+   and every row has to be tappable: 44 pt on iPadOS, 48 dp on Android.
+   `--tap` and `[data-layout]` are set from the real window size by
+   `src/lib/layout.svelte.js`; both are inert on a desktop, where `--tap` is
+   0 and a mouse needs no minimum. */
+:root {
+  --tap: 0px;
+}
+
+/* The safe area, on the edges the system can cover. These rules sit outside
+   Tailwind's layers, so they outrank a `px-*` utility on the same element and
+   would leave it with no padding at all once the insets are 0 (every desktop).
+   So the element's own gutter comes in as `--gutter` and the inset is added to
+   it rather than replacing it. */
+.safe-x {
+  padding-left: calc(env(safe-area-inset-left, 0px) + var(--gutter, 0px));
+  padding-right: calc(env(safe-area-inset-right, 0px) + var(--gutter, 0px));
+}
+.safe-top {
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--gutter-t, 0px));
+}
+/* `padding-block` from a `py-*` utility sets the bottom too, so this would
+   wipe it out on a desktop just as `.safe-x` would: the gutter comes in the
+   same way. */
+.safe-bottom {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gutter-b, 0px));
+}
+
+/* Upright or narrow: bigger targets. A tablet on its side falls through to the
+   desktop layout, and the rest of the narrow-window work is done by Tailwind's
+   own width breakpoints in the components. Written flat rather than nested:
+   iPadOS 16.0 shipped before CSS nesting did. */
+:root[data-layout="regular"] button,
+:root[data-layout="regular"] [role="button"],
+:root[data-layout="regular"] [role="tab"],
+:root[data-layout="regular"] a[href],
+:root[data-layout="compact"] button,
+:root[data-layout="compact"] [role="button"],
+:root[data-layout="compact"] [role="tab"],
+:root[data-layout="compact"] a[href] {
+  min-height: var(--tap);
+}
+
+/* A list row is the target, so the whole row gets the height. */
+:root[data-layout="regular"] .tap-row,
+:root[data-layout="compact"] .tap-row {
+  min-height: calc(var(--tap) + 12px);
+}
+
 /* Short windows: the welcome block gives its room to the content. */
 @media (max-height: 690px) {
   .tall-only {
@@ -190,6 +282,30 @@
   .roomy-only {
     display: none !important;
   }
+}
+
+/* First paint: each piece rises into place in turn (delays set inline). */
+.rise-in {
+  animation: rise-in 360ms var(--ease-settle) both;
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* A press that answers: shrink a touch, spring back. */
+.press {
+  transition: transform 160ms var(--ease-settle), background-color 160ms var(--ease-settle);
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+/* A row you can act on: its arrow leans in on hover. */
+.lean-row svg.lean {
+  transition: transform 200ms var(--ease-settle);
+}
+.lean-row:hover svg.lean {
+  transform: translateX(2px);
 }
 
 .hero-sky {

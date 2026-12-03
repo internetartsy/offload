@@ -1,2 +1,5 @@
 /target/
 /gen/schemas
+
+# Wi-Fi camera probes (core/examples/probe_wifi_camera.rs): raw answers, kept out of git
+wifi-probes/

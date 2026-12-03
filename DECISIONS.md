@@ -1,0 +1,55 @@
+# Decisions
+
+Append-only. The things a new session would otherwise re-derive, get wrong, or
+undo. Newest first. One entry per decision, with the date and *why* — the why
+is the part that stops it being reversed by accident.
+
+Read this at the start of a session that touches the app. Add an entry when a
+decision is made that outlives the task: a trap found, a fix rejected, a
+convention settled. Do not record what the code already says plainly, and do
+not record task progress — that is what PRs are for.
+
+## 2026-11-07
+
+- **`test = true` under `[lib]` does nothing. Don't add it back.** It was once
+  added on the belief that `cargo test` skipped the `src/` unit tests. It does
+  not: `crate-type` lists `rlib`, which keeps the test harness. Verified —
+  `cargo test --lib` runs the full set without it.
+- **A Tauri plugin's Rust crate and its npm package must match on
+  major/minor.** `tauri build` refuses to start otherwise, and neither
+  `cargo test` nor `cargo audit` catches it. Bumping `tauri-plugin-*` in
+  `Cargo.toml` means bumping `@tauri-apps/plugin-*` in `desktop/package.json`
+  in the same commit. This broke a green Ubuntu build once.
+- **`zip` is pinned through `tauri-plugin-updater`.** The 7.5-high
+  RUSTSEC-2026-0429 needed `zip >= 9`, which only arrived with updater
+  `2.14.1`; the lockfile alone could not move it. If an advisory names a crate
+  we do not depend on directly, look for the plugin that pins it.
+- **`Path::join` does not rewrite separators inside the string it is given.**
+  `root.join("a/b/c")` yields mixed separators on Windows. Build paths
+  component by component, especially in tests that compare paths as strings.
+- **A just-closed loopback port does not reliably report
+  `ConnectionRefused`** — Windows may time out instead. Test the error-kind
+  decision directly (`refusal_means_present`), not through a socket. And do
+  not widen the rule to accept `TimedOut`: a timeout is what an absent camera
+  looks like.
+- **`macos-14` cancelling in ~1s with no logs is an account runner limit**,
+  not a code failure. It reproduces identically on unrelated diffs with
+  `fail-fast: false` and no `concurrency` block. Don't chase it in the repo.
+- **The product site is `internetartsy/offload-site`.** `website/` was deleted
+  from this repo on this date. Before deleting it, three changes that existed
+  only here were ported over (the per-model download email, the model-name
+  sanitiser, Osmo Action 2/3 in the camera list). **The Vercel project still
+  points at this repo and must be repointed** at offload-site with root `/`.
+- **`--card` means different things in the two repos, on purpose.** `#f4f5f6`
+  here (a card on a white window), `#ffffff` on the site (a card on warm
+  paper). Do not "sync" them. See `desktop/DESIGN.md`.
+- **Appearance follows the clock and is not a setting** (`daynight.js`). There
+  is no stored preference to honour; adding one is a product decision, not a
+  tidy-up.
+
+## 2026-10-13
+
+- **Paired but no Wi-Fi details after 45s is a failure, not a hang**
+  (`NO_WIFI_DETAILS_AFTER`). The AP switch is written
+  `WithoutResponse`, so a dropped frame is silent; the session reports the
+  last mode it read instead of spinning on telemetry.

@@ -1,6 +1,12 @@
+# One lock file and target folder for the app and its engine; plain
+# `cargo test` here runs both.
+[workspace]
+members = ["core"]
+default-members = [".", "core"]
+
 [package]
 name = "offload"
-version = "2.0.0"
+version = "2.0.1"
 description = "Copy footage from DJI Osmo cameras to your computer over Wi-Fi"
 edition = "2021"
 rust-version = "1.90"
@@ -9,44 +15,30 @@ license = "MIT"
 [lib]
 # The _lib suffix avoids a name clash with the binary on Windows.
 name = "offload_lib"
+# staticlib and cdylib are what the iOS and Android builds link against.
+# rlib keeps the test harness, so `cargo test` still runs the src/ unit tests.
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "~2.12", features = [] }
+tauri = { version = "~2.12", features = ["tray-icon"] }
 tauri-plugin-dialog = "~2.8"
-tauri-plugin-opener = "~2.6"
+tauri-plugin-opener = "~2.7"
 # In-app updates: signed bundles from the public releases repo; process relaunches after.
-tauri-plugin-updater = { version = "=2.13.1", default-features = false, features = ["native-tls", "zip"] }
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["native-tls", "zip"] }
 tauri-plugin-process = "~2.4"
+# The engine: camera, cloud backup, licences (core/, no Tauri).
+offload-core = { path = "core" }
+# In-app feedback posts the report to the feedback Worker (src/feedback.rs).
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "blocking", "query", "form", "json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 fs4 = "1.1"
-btleplug = "0.13"
-tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
-futures = "0.3"
 uuid = { version = "1", features = ["v4"] }
-rand = "0.8"
-sha2 = "0.10"
-sha1_smol = "1"
-# Cloud backup: one upload path for WebDAV (Nextcloud, your own server), S3
-# (AWS, R2, MinIO) and a mounted folder; secrets live in the OS keychain.
-opendal = { version = "~0.59.4", default-features = false, features = ["services-webdav", "services-s3", "services-fs", "services-memory", "http-transport-reqwest-native-tls", "executors-tokio", "layers-retry"] }
-keyring = { version = "~3.6", features = ["apple-native", "windows-native", "linux-native-sync-persistent"] }
-# Paid-plan licences: Ed25519 tokens from the checkout Worker, checked offline;
-# activation asks the Worker over HTTPS (system TLS, same as cloud backup).
-ed25519-dalek = "=2.1.1"
-base64 = "0.22"
-# Log redaction before a support report leaves the computer (src/redact.rs).
-regex = "1.13.1"
-reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
-
-# The job tests recompute a file's SHA-256 themselves to check the engine's
-# claim rather than trust it; `shasum` is not available on Windows runners.
-[dev-dependencies]
-sha2 = "0.10"
+# The daily licence re-check's sleep (already in the tree through the engine).
+tokio = { version = "1", features = ["time"] }
 
 [profile.release]
 codegen-units = 1
@@ -55,6 +47,14 @@ opt-level = "s"
 panic = "abort"
 strip = true
 
-# Read macOS's Bluetooth permission without triggering the prompt (already in the tree via btleplug).
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std", "CBManager"] }
+# Read Apple's Bluetooth permission without triggering the prompt (already in
+# the tree via btleplug). The same CBManager class property serves iPadOS.
+# (The Apple Bluetooth-permission dependency lives in core/Cargo.toml.)
+
+# iPadOS and Android link the staticlib/cdylib above (`npm run ios:build`,
+# `npm run android:build`). btleplug covers both backends — scan, connect,
+# notify, manufacturer data — so the camera protocol needs no change for a
+# tablet. Two pieces of native work are left, both marked in the tree:
+# joining the camera's Wi-Fi (`camera::host::Join::Native`) and, on Android,
+# handing btleplug the JNI environment at startup (`btleplug::platform::init`,
+# which also needs btleplug's droidplug classes in the APK).

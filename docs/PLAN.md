@@ -1,6 +1,8 @@
 # Offload — work plan (#1–#13)
 
 Draft, 2026-10-25. Branch `feat/history-ui`. Updated 2026-10-25 after `d98a675`, `71e7991`, `851e0ce`.
+**Rechecked 2026-11-24 against `main` (`06a1dee`), after #41–#49:** the status
+table, §5 (#14), §5b (#15), §5c (#16), §6 and §7.
 
 Every "verified" line below was checked against the code on this branch, not
 remembered. All thirteen items are now accounted for.
@@ -24,14 +26,14 @@ remembered. All thirteen items are now accounted for.
 | 11 | Streaming / live view, no phone in the chain | **Open — recommend not building most of it** | Your note, 2026-10-25 |
 | 12 | Checkout: Stripe only, drop Razorpay | **Done** | `6897844`, 7/7 worker tests pass |
 | 13 | UI: tabs, hero 3D, responsive, settings, cloud, per-model art | **Part done** | `02a4195`, `b2daf8c`, `71b5c61` (wip) |
-| 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), push on change; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 |
-| 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch.** Verify payment's Worker half done (offload-site PR #8: `/licence/by-ref`); the app half and all deploys remain | Four verified breaks; see [§5b](#5b-15--make-the-app-obtainable-and-payable) |
+| 14 | Transfer speed, progress and app response speed | **App side done** — timing, ledger (10×), the whole state pushed to the window on change (no polling), "Check each copy" on by default; finding 4 measured as negligible. Next: your camera's `timing:` line | See §5 (updated 2026-11-24) |
+| 15 | Make the app obtainable and payable, incl. a Verify payment button | **Open — blocks any launch.** Break 4 (domain) settled; 1–3 open and waiting on accounts; a new one: the app's "Get a plan" link has no pricing to land on | See [§5b](#5b-15--make-the-app-obtainable-and-payable) (updated 2026-11-24) |
 | 16 | In-app feedback routed to Slack | **Built, not deployed.** One-way + optional email (decided 2026-10-27). App: Settings section, preview, redacted log (PR #35). Worker: offload-site PR #9. Needs a Slack webhook + KV, then `FEEDBACK_ENDPOINT` | [§5c](#5c-16--in-app-feedback-routed-to-slack) |
 | 17 | Time grouping in the chooser (+ thumbnails) | **Grouping done** (PR #34): shoot-day headings, tick a whole day. Thumbnails still unstarted: the protocol work has never been done | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 18 | Mimo-style connect screen | **Reverted from `feat/history-ui`** before merging to main; the work is still in `71b5c61` (and on `feat/ipad-sim`) | Never rendered; needs a look on a Mac with a camera, then re-apply |
 | 19 | Storage per camera — how much, from what | **Done** — checked in the installed app against your real ledger | `98fd470`; see §5d |
 | 20 | Preview on a TV | **Recommend not building** | [§5d](#5d-1722--the-2026-10-25-batch) |
-| 21 | iOS / Android tablet versions | **Site claims removed and deployed; iPad runs in the simulator** (`feat/ipad-sim`). Needs a Wi-Fi-join Swift plugin (paid Apple team), iPad wording, a real iPad. Bluetooth-unavailable message fixed (PR #34). Android not started | [§5d](#5d-1722--the-2026-10-25-batch) |
+| 21 | iOS / Android tablet versions | **Claims removed from the site, and deployed**: offload.live says "No tablet build yet" | No tablet app exists in any repo on the account |
 | 22 | Agentic repo analysis | **Done, scoped narrowly** (offload-site PR #8): `npm run check:claims` + a `claims` CI job keep the site's platform claims within `claims.json`, and with `APP_REPO_TOKEN` check that against this repo's build matrix. Blocked from running by GitHub billing | [§5d](#5d-1722--the-2026-10-25-batch) |
 | 23 | Go-to-market for the first paying customers | **Research plan written** (2026-11-12). LocalSend features decided against. Funnel can't be measured until #15 lands | [§5f](#5f-23--go-to-market-for-the-first-paying-customers) |
 
@@ -282,6 +284,13 @@ magnitude in effort.
 
 ## 5. #14 — transfer speed and progress
 
+> **Status, 2026-11-24.** Findings 1, 2 and 5 are done; 4 was measured and
+> left alone; 3 waits on a measurement from a real camera (order step 3).
+> The line numbers below (`job.rs:…`) are from before `job.rs` was split
+> into `desktop/src-tauri/core/src/camera/job/` (`mod.rs`, `store.rs`,
+> `transfer.rs` …) in #41 and moved into the `offload-core` crate in #42;
+> read them as history, not as places to look.
+
 The only number anyone has is **37 MB/s, one model, one run, three clips,
 2026-10-13**. Everything below is read from the code; nothing but that one
 figure has been measured. So the first task is not an optimisation.
@@ -343,6 +352,16 @@ the write frequency change.
 
 ### Finding 2 — verification never runs in production
 
+> **Done, 2026-11-23 (#42).** Decided: a Settings switch, **on by default**.
+> "Check each copy" on the Settings tab sets `verify_copies` in
+> `settings.json` (`places.rs`, default true); the `start` command copies it
+> into `env.verify_checksum`. Checked clips are marked Verified; a clip that
+> resumed part-way is saved but can't be hashed whole, and says so. The cost
+> (a second read pass, about a second per GB) is stated on the switch.
+> Card cleanup now needs a whole-file digest no matter what
+> (`may_remove_from_card`, `job/store.rs`, #41): an unverified copy is never
+> the only copy.
+
 `verify_checksum` is `false` at `:254`, and `grep` finds it set `true` only
 in `tests/job.rs`. Nothing in the UI turns it on. So in real use:
 
@@ -385,13 +404,13 @@ spends an afternoon on it.
 
 ### The order
 
-| Order | Work | Why |
-| --- | --- | --- |
-| 1 | **Instrument.** Per-file wall time, bytes, and the gap between files, into the existing connection log | One data point cannot be optimised against. This turns the rest into evidence |
-| 2 | Fix the ledger write | The only clearly wrong thing, and it gets worse the longer the app is used |
-| 3 | Re-measure on the same card | Confirms the fix and sizes what is left |
-| 4 | Decide on `verify_checksum` | A product decision, not a performance one |
-| 5 | Pipelining, only if the timings justify it | Riskiest change to the most load-bearing code |
+| Order | Work | Why | Status |
+| --- | --- | --- | --- |
+| 1 | **Instrument.** Per-file wall time, bytes, and the gap between files, into the existing connection log | One data point cannot be optimised against. This turns the rest into evidence | **Done** (the `timing:` line) |
+| 2 | Fix the ledger write | The only clearly wrong thing, and it gets worse the longer the app is used | **Done** (10× less ledger time) |
+| 3 | Re-measure on the same card | Confirms the fix and sizes what is left | **Open — needs your camera.** Copy a card, read `timing:` in `last-connection.log` |
+| 4 | Decide on `verify_checksum` | A product decision, not a performance one | **Done** — on by default, a Settings switch (#42) |
+| 5 | Pipelining, only if the timings justify it | Riskiest change to the most load-bearing code | **Open** — waits on step 3 |
 
 Findings 4 and 5 sit beside this list rather than in it — they are window-side
 and touch none of the transfer code, so they can be done in parallel by
@@ -406,7 +425,7 @@ problem from throughput:
 | Thing | State | Worth doing |
 | --- | --- | --- |
 | Rate smoothing and ETA | Already careful — `eta_seconds` stays `null` until the smoothed rate settles (`:537–542`), so no wild first guess | No change |
-| Poll rate | `App.svelte` polls every 400 ms, and the snapshot does more than re-serialise — see **Finding 4** below. It contends for the transfer's own lock | Worth doing; the lag is also what "response speed" means to the person |
+| Poll rate | `App.svelte` polls every 400 ms, and the snapshot does more than re-serialise — see **Finding 4** below. It contends for the transfer's own lock | **Done (#42)**: no polling during a copy; the engine pushes each change (Finding 5) |
 | What the person sees | Job totals and a bar. The *current* file's own progress and instantaneous speed are only in the file list | Surfacing the current filename and its speed in the header is the cheapest perceived-speed win available |
 | The gap between files | Invisible today — the bar simply pauses | Once Finding 1 is fixed, this mostly goes away on its own |
 
@@ -459,7 +478,19 @@ is ~22,000 allocations a second.
 
 ### Finding 5 — the window is never told anything, it only asks
 
-> **Done 2026-10-25.** The engine now emits `offload-changed` on every step
+> **Replaced 2026-11-23 (#42), and wider than the fix below.** Every write
+> to the job's state now tells a watcher when its lock is released
+> (`StateGuard` in `core/src/camera/job/mod.rs`, `Offload::on_change`), not
+> only step and phase changes. `follow()` in `src-tauri/src/lib.rs` sends the
+> whole snapshot to the window as `offload://state`, at most 20 times a second
+> and only when it changed; `App.svelte` follows it with `followOffload` and
+> no longer polls during a copy (`poll` is only for the first read and right
+> after the window's own commands). The `offload-changed` event described
+> below is gone. Tests: `a_watcher_hears_every_stage_without_polling` and
+> `the_window_is_told_about_every_step_and_can_read_it_at_once`
+> (`core/tests/job.rs`). Still not seen against a camera.
+
+> **Done 2026-10-25** (superseded by the note above). The engine now emits `offload-changed` on every step
 > and phase change (`Offload::on_change`, wired in the `start` command); the
 > window fetches the snapshot at once on that event and ignores an older
 > answer that arrives after a newer one. The 400 ms timer still runs during
@@ -497,10 +528,25 @@ path to reach it.
 
 ### The four breaks
 
+> **Status, 2026-11-24.**
+>
+> | # | Now |
+> | --- | --- |
+> | 1 | **Open.** `mailEndpoint` and `turnstileSiteKey` are still `null` (offload-site `content.js`); needs the download Worker deployed and a Turnstile site key |
+> | 2 | **Open.** All three Workers (download link, checkout, feedback) still have placeholder KV/D1 ids; wrangler isn't logged in on the Mac; keys (Resend, Turnstile, Stripe, Slack) not made |
+> | 3 | **Open.** `LICENSE_ENDPOINT` is still `None` (`core/src/license.rs`) |
+> | 4 | **Settled.** Canonical, both Workers' `ALLOWED_ORIGINS`/`SITE_URL` and the app's `PRICING_URL` are all `offload.live` (download Worker fixed in offload-site#17) |
+>
+> **New, break 5:** the app's "Get a plan" opens `https://offload.live/#pricing`
+> (`desktop/src/lib/plans.js`), but the live page is the short one
+> (`+page.svelte` renders `simple`, not `Pricing.svelte`), so there is no
+> `#pricing` to land on. Either put a pricing block on the live page or point
+> the link somewhere that exists, before anyone can pay.
+
 | # | Break | Evidence | Effect |
 | --- | --- | --- | --- |
 | 1 | Download form is switched off | `Download.svelte:14` — `enabled` needs `mailEndpoint && turnstileSiteKey`; both are `null` in `content.js:375` | The site cannot send anyone an installer. The front door is shut |
-| 2 | Neither Worker is deployed | `id = "REPLACE_WITH_KV_NAMESPACE_ID"` in **both** `website/api/wrangler.toml` and `website/api/checkout/wrangler.toml` | No mail service, no checkout. Nothing can be sold |
+| 2 | Neither Worker is deployed | `id = "REPLACE_WITH_KV_NAMESPACE_ID"` in **both** `api/wrangler.toml` and `api/checkout/wrangler.toml` (in offload-site) | No mail service, no checkout. Nothing can be sold |
 | 3 | Licence keys cannot be redeemed | `license.rs:23` — `LICENSE_ENDPOINT: Option<&str> = None` | A buyer who receives `OFFL-…` by email is told keys "can't be checked yet" and asked to paste a raw token instead. The thing they were sold does not work |
 | 4 | Three layers disagree on the domain | `app.html` canonical → `offload.live`; both wranglers' `SITE_URL`/`ALLOWED_ORIGINS` → `offload-osmo.vercel.app`; `desktop/src/lib/plans.js` → `offload.app` | If the site serves from `offload.live`, the checkout Worker **CORS-rejects its own pricing button with 403**, and the app's "Get a plan" opens a domain that is not yours |
 
@@ -605,6 +651,15 @@ app, not before. Deferring them is the point of calling this #15.
 
 ## 5c. #16 — in-app feedback, routed to Slack
 
+> **Status, 2026-11-24.** `FeedbackDialog.svelte` exists (footer → Feedback),
+> but `FEEDBACK_EMAIL` and `ISSUES_URL` are both `null`, so its only working
+> button is **Copy Details**; there is no way to send. (GitHub Issues wouldn't
+> do as a target anyway: `internetartsy/offload` is private.) What it copies is
+> version, platform and Bluetooth state only: no log, no app state, so the
+> privacy rules below aren't broken today. They apply the moment a log is
+> attached. The feedback Worker (`offload-site/api/feedback/`) is written but
+> not deployed, and nothing in the app calls it.
+
 A way for someone to say "this didn't work" from inside the app, landing
 where you will see it. Two things decide whether this is a day's work or a
 standing commitment, and one of them is a privacy problem worth getting right
@@ -623,7 +678,7 @@ You have built this exact shape twice already:
 app  ──►  feedback Worker (holds SLACK_WEBHOOK)  ──►  Slack
 ```
 
-`website/api/download-link.js` is the template — origin check, rate limit,
+offload-site's `api/download-link.js` is the template — origin check, rate limit,
 size cap, fails closed when unconfigured.
 
 ### Abuse control differs from the mail Worker
@@ -697,11 +752,7 @@ present tense:
 > "Native iPadOS app. **Connects over Bluetooth and copies over the camera's
 > Wi-Fi.**"
 
-The repo has three folders: `desktop`, `phone`, `website`. `phone/` holds
-`OsmoRelayApp` / `OsmoRelayUploader` (iOS) and an Android app — and per
-`phone/CLAUDE.md` those send **phone → computer**, uploading to the Python
-receiver. That is the opposite direction, and it is not a camera connection.
-**There is no iPad or Android app in this repo that pairs with a camera.**
+The repository has no iPad or Android app that pairs with a camera.
 
 Meanwhile Windows and Ubuntu, which genuinely do build from the existing
 Tauri codebase (`npm run installers`), are marked "soon".
@@ -807,7 +858,7 @@ first, then decide what the site should say.
 
 Reasonable, with one caution: this repo already has the high-leverage version
 of it — `CLAUDE.md` at root and per folder, plus skills (`offload-desktop`,
-`cloud-backup`, `offload-phone`). Those shape every session already. A CI
+`cloud-backup`). Those shape every session already. A CI
 agent re-deriving the same context on each run adds cost and noise.
 
 Scope it to something a human reliably misses instead. The obvious candidate
@@ -975,11 +1026,23 @@ places that already exist:
 
 ## 6. Verified open work, not yet numbered
 
+> **Updated 2026-11-24.** The three original rows were rechecked against
+> `main` (`82db78b`): History UI is done, Google Drive is built but still
+> blocked on the Google account, and the live camera re-test is still the
+> biggest gap. The rows after them were found while merging #41–#48.
+
 | Thing | Evidence | Why it matters |
 | --- | --- | --- |
-| History UI | `copy_history` defined at `lib.rs:209` but **absent from `invoke_handler![]`** (`:490–510`) | Dead code today. The branch is named `feat/history-ui` — this is its unfinished purpose. Needs the handler entry, a `native.js` binding, `HistoryPanel.svelte`, and a home (a third tab, or a section in Settings) |
-| Google Drive | `cloud-backup` skill, "Adding a provider" | Listed "Soon" on the site and in the add-destination tabs. Blocked on **you**: an OAuth client ID in your own Google Cloud project, plus Google's verification review before arbitrary users can grant Drive scopes. Code is routine (`opendal` has `services-gdrive`); the account work and review timeline are not |
-| Live camera re-test | `desktop/CLAUDE.md` | Tabs, Settings and the device art all change the screens around the transfer flow. The last hardware run was 2026-10-13, before any of it |
+| History UI | **Done.** `copy_history` is registered (`src-tauri/src/lib.rs`), `copyHistory` is in `native.js`, and `HistoryPanel.svelte` sits on the Settings tab | Nothing left; kept here so the row isn't rediscovered |
+| Google Drive | **Built, not usable yet** (#45): `core/src/cloud/gdrive.rs`, our own client rather than opendal's (which has Google's addresses built in and sends a file in one request). 9 tests against a stand-in Drive | Still blocked on **you**: an OAuth client ("Desktop app") in your Google Cloud project, the `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` repo secrets, and Google's verification before users outside the test list can sign in. Until then the app says Drive isn't in this build. Never run against Google |
+| Live camera re-test | `desktop/CLAUDE.md`; last hardware run 2026-10-13 | Far more has changed since: the engine is its own crate, the job is split into stages, "Check each copy" is on by default (a second read pass), the ledger is batched and the window is pushed every change. None of it has run against a camera. Also gives #14 its `timing:` line |
+| GoPro on a real camera | `camera/gopro.rs`, `gopro_ble.rs` (#44); off unless `experimental_gopro` is set | Built and tested only against a stand-in. Steps to try one are in `desktop/CLAUDE.md` → "GoPro". The site says "switched off until it has copied from a real GoPro" |
+| The phone route | `support.rs`: 27 bodies are `Route::Phone` (Insta360, Osmo 360, AKASO, SJCAM, IZI, Canon …) | Not in Offload 2.0; every one of those cameras is "coming soon" until it is. The biggest coverage gap |
+| Insta360 GO / Luna names | `support.rs` `INSTA360` | The GO Ultra, GO 3S and Luna Ultra keys are a guess at the advertised name; capture one advert each |
+| Update backups live in Caches | **Fixed (#49).** `update-local.sh` now zips the app and the data folder to `~/.offload/backups` and won't run while Offload is open | AppCleaner empties Caches with the app's data, so the backups vanished exactly when needed (2026-10-27, and again 2026-11-24, when the installed app was removed and settings, pairing and licence were lost) |
+| CI can't store installers | 52 artifacts, 1.86 GB; Windows and Ubuntu jobs fail at `upload-artifact` ("storage quota has been hit") | The builds pass, but no installer comes out of CI. Delete old artifacts or shorten their retention |
+| Releases unsigned | No repository secrets set (`build.yml` lists them) | A `v*` tag refuses to publish without the Apple (Developer ID + notarization) and `TAURI_SIGNING_PRIVATE_KEY` secrets. Needs an Apple Developer account |
+| Workers not deployed | `offload-site/api/**/wrangler.toml`: KV/D1 ids are placeholders; wrangler not logged in | The download-link, checkout and feedback Workers need your Cloudflare login and keys (Resend, Turnstile, Stripe, Slack). The download Worker now accepts offload.live (offload-site#17) |
 
 ---
 
@@ -987,15 +1050,15 @@ places that already exist:
 
 | Order | Work | Why first |
 | --- | --- | --- |
-| 0 | **#14, break 4** — settle the domain | Blocks the three deploys and is invisible until they are done |
-| 1 | #2, #4, #6 | Three small, self-contained fixes, ~40 min total, no hardware needed |
-| 2 | #3 | Highest user impact of the bug list, and it sits on #14's critical path |
-| 2b | **#14** deploys, then buy it yourself on a clean machine | The code is written and tested; this is accounts and configuration |
-| 3 | Finish the device art | Already started; leaving it uncommitted mid-tree is the worst state for it |
-| 4 | #5, #1 | Both want a real Mac and a real camera to confirm |
-| 5 | History UI | Finishes what the branch is named for |
-| 6 | Website copy catch-up | Cheap, but only worth doing once the new default is settled |
-| 7 | Google Drive | Gated on your Google Cloud project, so start the account work early even if the code waits |
+| 0 | ~~**#14, break 4** — settle the domain~~ | **Done**: everything says `offload.live` (§5b) |
+| 1 | ~~#2, #4, #6~~ | **Done** (`d98a675`) |
+| 2 | ~~#3~~ | **Done** (`d98a675`) |
+| 2b | **#15** deploys (Workers, keys, `LICENSE_ENDPOINT`, a pricing block on the live page), then buy it yourself on a clean machine | The code is written and tested; this is accounts and configuration. Now the top of the list |
+| 3 | Device art | Taken out of `main` before merging (`a3e3afc`); the drawings are still in `71b5c61` and on `feat/ipad-sim`. Needs a look on a real screen before it goes back |
+| 4 | #1, and the **live camera re-test** (§6) | #5 is done; #1 and everything since 2026-10-13 want a real Mac and a real camera |
+| 5 | ~~History UI~~ | Done (see §6) |
+| 6 | ~~Website copy catch-up~~ | **Done** for cameras and platforms (offload-site#16, #19, deployed) |
+| 7 | Google Drive | Code done (#45); gated on your Google Cloud project, so start the account work now |
 | — | #11 streaming | Deliberately unplaced. (a) should not be built; (b) needs a decision on which of the three shapes you mean before it can be ordered at all |
 
 ---

@@ -3,8 +3,8 @@
 #   Windows  Offload-Setup.exe      setup wizard (NSIS)
 #   Ubuntu   offload_amd64.deb + Offload.AppImage
 # Each job runs the Rust tests first. Installer names carry no version so the
-# website's releases/latest/download/<file> links stay stable.
-# phone/receiver (Python) keeps its tests here too; it ships no installer.
+# site's releases/latest/download/<file> links stay stable (the site itself is
+# in internetartsy/offload-site, with its own CI).
 # Pushing a tag like v2.0.0 publishes every installer as a GitHub Release.
 #
 # Signing (repository secrets; without them pushes and PRs still build, but
@@ -24,6 +24,9 @@
 #     TAURI_SIGNING_PRIVATE_KEY     contents of ~/.tauri/offload-updater.key
 #     RELEASES_TOKEN                token that can write releases to
 #                                   internetartsy/offload-releases
+#   Google Drive in cloud backup — Offload's OAuth client (desktop app type),
+#   baked into the build; without it the app says Drive isn't in this build:
+#     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 #
 # Actions are pinned to commit SHAs (tag in the comment); Dependabot
 # (.github/dependabot.yml) proposes updates.
@@ -89,7 +92,7 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop/src-tauri -> target
 
@@ -150,6 +153,8 @@ jobs:
           NOTARY_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           NOTARY_TEAM: ${{ secrets.APPLE_TEAM_ID }}
           UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          OFFLOAD_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          OFFLOAD_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           # Tauri signs (and notarizes) whenever these are set, even to "",
           # so export them only when signing is configured.
@@ -269,36 +274,27 @@ jobs:
       - name: Desktop npm packages
         working-directory: desktop
         run: npm audit --audit-level=moderate
-      - name: Website npm packages
-        working-directory: website
-        run: npm audit --audit-level=moderate
 
-  # The website's Workers (download email, paid-plan checkout) against fakes;
-  # no network, no real keys.
-  website-api-tests:
-    name: website api tests
+  # The screens: svelte-check fails on names, imports, properties or engine
+  # calls that don't exist (desktop/scripts/check-ui.mjs), the layout tests
+  # run, then the screens must build. The website is its own repo with its
+  # own checks. The Tauri matrix above builds the screens too, but this
+  # answers in a minute instead of after the installers.
+  ui-checks:
+    name: screens
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
-      - run: node --test website/api/download-link.test.mjs website/api/checkout/checkout.test.mjs
-
-  phone-receiver-tests:
-    name: phone receiver tests
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: phone/receiver
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.14"
-      - run: |
-          python -m pip install -r requirements.txt pytest
-          python -m pytest tests -q
+      - name: Desktop screens
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run check
+          npm run test:ui
+          npm run build
 
   release:
     name: publish installers
@@ -312,7 +308,7 @@ jobs:
         with:
           path: installers
           merge-multiple: true
-      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           files: |
             installers/Offload.dmg
@@ -339,7 +335,7 @@ jobs:
 
       # Installed copies can't read this private repo, so the installers,
       # update bundles and latest.json also go to the public releases repo.
-      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           repository: internetartsy/offload-releases
           token: ${{ secrets.RELEASES_TOKEN }}

@@ -1,5 +1,5 @@
 <script>
-  import { fileManager } from "$lib/platform.js";
+  import { fileManager, wifiHint } from "$lib/platform.js";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Camera from "@lucide/svelte/icons/camera";
   import Folder from "@lucide/svelte/icons/folder";
@@ -106,6 +106,11 @@
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-[17px] font-semibold tracking-tight">{job.paused && copying ? "Paused" : TITLES[job.phase] || job.phase}</h2>
+          {#if job.battery != null}
+            <Badge variant={job.low_battery ? "destructive" : "outline"} class="text-[11px] font-mono">
+              Battery: {job.battery}%
+            </Badge>
+          {/if}
           {#if job.phase === "done"}<Badge variant="success">Finished</Badge>{/if}
           {#if job.phase === "error"}<Badge variant="destructive">Error</Badge>{/if}
         </div>
@@ -125,6 +130,26 @@
       {/if}
     </div>
 
+    {#if job.low_battery}
+      <div class="mt-4 flex items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[12.5px] text-amber-900 dark:text-amber-200" role="alert">
+        <strong>Low camera battery ({job.battery}%):</strong> Connect the camera to a charger to prevent sudden power-off during file transfer.
+      </div>
+    {/if}
+
+    {#if job.phase === "pairing"}
+      <div class="mt-4 flex items-center gap-4 rounded-lg border border-primary/30 bg-primary/10 p-4 text-foreground">
+        <div class="relative flex h-12 w-9 shrink-0 items-center justify-center rounded-md border-2 border-primary">
+          <Camera class="size-5 text-primary" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[15px] font-semibold">Stay on the camera's connect screen</div>
+          <div class="mt-0.5 text-[13px] text-muted-foreground">
+            Keep camera screen showing <em>"Stay on current screen until complete"</em> ({job.camera?.name || "e.g. OsmoPocket4P"}).
+          </div>
+        </div>
+      </div>
+    {/if}
+
     {#if job.phase === "approve"}
       <div class="mt-4 flex items-center gap-4 rounded-lg bg-primary p-4 text-primary-foreground">
         <div class="relative flex h-12 w-9 shrink-0 items-center justify-center rounded-md border-2 border-current">
@@ -140,8 +165,11 @@
 
     {#if job.phase === "manual_join" && job.wifi.password}
       <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/20 dark:bg-amber-500/5">
+        <!-- The only step a tablet always needs: iPadOS and Android keep
+             joining a network to themselves, so the person taps it in
+             Settings and the copy picks up from there. -->
         <div class="text-sm font-medium text-amber-900 dark:text-amber-200">
-          Join this network from the Wi-Fi menu. Offload carries on by itself once you're connected.
+          {wifiHint ?? "Join this network from the Wi-Fi menu."} Offload carries on by itself once you're connected.
         </div>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <CopyField label="Network" value={job.wifi.ssid} />

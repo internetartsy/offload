@@ -11,7 +11,7 @@ Copy footage from a DJI Osmo camera to a Mac, Windows or Ubuntu computer with
 no cable and no phone, without the copy ever going through the cloud, and
 never change anything on the camera or overwrite anything in the save folder.
 Paid plans can then send finished copies on to the person's own cloud
-(`desktop/src-tauri/src/cloud/`, skill `cloud-backup`); that step only reads
+(`desktop/src-tauri/core/src/cloud/`, skill `cloud-backup`); that step only reads
 the save folder.
 
 ## System map
@@ -20,15 +20,16 @@ the save folder.
 ┌─ this computer ────────────────────────────────────────────────────┐
 │ Offload app (desktop/)                                             │
 │   Svelte screens ⇄ native.js ⇄ Tauri commands (lib.rs)             │
-│    ├─ camera engine  src-tauri/src/camera/   ──▶ save folder       │ ◀── camera: Bluetooth
-│    ├─ cloud backup   src-tauri/src/cloud/    ──▶ your own cloud    │     + its own Wi-Fi
-│    ├─ licence check  src-tauri/src/license.rs  (offline)           │
+│    │  engine: offload-core (src-tauri/core/, no Tauri)             │
+│    ├─ camera engine  core/src/camera/        ──▶ save folder       │ ◀── camera: Bluetooth
+│    ├─ cloud backup   core/src/cloud/         ──▶ your own cloud    │     + its own Wi-Fi
+│    ├─ licence check  core/src/license.rs  (offline)                │
 │    └─ updater        tauri-plugin-updater                          │
 └──────────────▲─────────────────────────────────────▲───────────────┘
                │ licence key ⇄ signed token          │ latest.json + signed bundles
 ┌──────────────┴────────────────┐    ┌───────────────┴───────────────┐
 │ Checkout Worker (Cloudflare)  │    │ offload-releases (public)     │
-│ website/api/checkout/         │    │ filled by GitHub Actions on   │
+│ offload-site api/checkout/    │    │ filled by GitHub Actions on   │
 └──────▲─────────────▲──────────┘    │ a v* tag (build.yml)          │
        │ buy         │ webhooks      └───────────────────────────────┘
   Website (Vercel)  Stripe / Razorpay
@@ -274,8 +275,9 @@ The app (Rust, `cd desktop/src-tauri && cargo test`):
   (`fixtures/license/tokens.json`) verify; expired, tampered and foreign-key
   tokens are refused; the memory cache follows the file and the end date.
 
-The Workers (Node, no network): `node --test website/api/download-link.test.mjs
-website/api/checkout/checkout.test.mjs` with fake providers and real
+The Workers (Node, no network) now live in internetartsy/offload-site and run
+there: `node --test api/download-link.test.mjs
+api/checkout/checkout.test.mjs` with fake providers and real
 signatures (forged, stale, wrong-amount and repeated webhooks).
 
 Tests never touch the real Bluetooth radio, Wi-Fi, save folders, folder

@@ -32,6 +32,7 @@
   let slowOnly = $state(false);
   let pickedFiles = $state([]);
   let destinationId = $state("");
+  let autoSync = $state(false);
 
   // Paid plan
   let licenseCode = $state("");
@@ -93,6 +94,13 @@
     return () => clearInterval(t);
   });
 
+  // Auto-stream to cloud when local copy completes
+  $effect(() => {
+    if (job.phase === "done" && autoSync && destinationId && !upload && !busy && chosen.length) {
+      start();
+    }
+  });
+
   // Idle license check: re-read cloud state every 60 s when no upload is
   // running so the panel locks automatically when a plan expires mid-session.
   $effect(() => {
@@ -148,9 +156,15 @@
       <p class="mt-0.5 text-[13px] text-muted-foreground">
         Send finished copies on to your own cloud: Nextcloud or any WebDAV server, S3-compatible storage, or a NAS folder.
       </p>
+      {#if cloud?.plan.cloud_backup && destinations.length > 0}
+        <div class="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+          <Switch checked={autoSync} onCheckedChange={(v) => (autoSync = v)} aria-label="Auto-stream to cloud" />
+          <span>Auto-stream to cloud after local copy</span>
+        </div>
+      {/if}
     </div>
     {#if cloud?.plan.cloud_backup && !upload && !open && copied.length}
-      <Button size="sm" onclick={() => (open = true)}><CloudUpload class="mr-1.5 size-4" />Enable Cloud Backup</Button>
+      <Button size="sm" onclick={() => (open = true)}><CloudUpload class="mr-1.5 size-4" />Enable cloud backup</Button>
     {/if}
   </div>
 
@@ -219,7 +233,7 @@
       <!-- 1. Where -->
       <div>
         <div class="mb-2 text-[13px] font-medium">Send to</div>
-        <CloudDestinations {destinations} mode="pick" bind:selected={destinationId} disabled={busy} onchange={refresh} />
+        <CloudDestinations {destinations} googleDrive={cloud?.google_drive} mode="pick" bind:selected={destinationId} disabled={busy} onchange={refresh} />
       </div>
 
       <!-- 2. What -->

@@ -17,8 +17,24 @@ async function invoke(command, args) {
   }
 }
 
+/**
+ * Follow the running offload: `onSnapshot` gets the same snapshot as
+ * `api.offload()` each time the engine reports a change (event
+ * `offload://state`, src-tauri/src/lib.rs `follow`). Returns a function that
+ * stops listening. Outside the app it does nothing.
+ * @param {(snapshot: any) => void} onSnapshot
+ * @returns {Promise<() => void>}
+ */
+export async function followOffload(onSnapshot) {
+  if (!inTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://state", (event) => onSnapshot(event.payload));
+}
+
 const native = {
   capabilities: () => invoke("capabilities"),
+  /** Every camera Offload has an answer for, and how its clips get across. */
+  supportedCameras: () => invoke("supported_cameras"),
   scan: () => invoke("scan", { seconds: 6 }),
   offload: () => invoke("offload_state"),
   start: ({ id, name, model }) => invoke("start", { id, name, model }),
@@ -30,6 +46,7 @@ const native = {
   resume: () => invoke("resume"),
   settings: () => invoke("settings"),
   setDestination: (path) => invoke("set_destination", { path }),
+  setSecondaryDestination: (path) => invoke("set_secondary_destination", { path }),
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
@@ -45,6 +62,8 @@ const native = {
   cloudSaveDestination: (destination, secret) => invoke("cloud_save_destination", { destination, secret }),
   cloudRemoveDestination: (id) => invoke("cloud_remove_destination", { id }),
   cloudTestDestination: (id) => invoke("cloud_test_destination", { id }),
+  /** Opens Google's sign-in in the browser; resolves with { id, account } once it comes back. */
+  cloudGoogleSignIn: (name, root) => invoke("cloud_google_sign_in", { name, root }),
   cloudStart: (destinationId, selection) => invoke("cloud_start", { destinationId, selection }),
   cloudResumeInterrupted: () => invoke("cloud_resume_interrupted"),
   cloudPause: () => invoke("cloud_pause"),
@@ -66,6 +85,15 @@ export const api = {
     const path = await open({ directory: true, multiple: false, title: "Where should the files go?" });
     if (!path) return { ...(await engine.settings()), cancelled: true };
     return engine.setDestination(String(path));
+  },
+
+  /** Pick a secondary shuttle SSD or mirror backup folder. */
+  async chooseSecondaryDestination() {
+    if (!inTauri) throw new Error(OUTSIDE_APP);
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const path = await open({ directory: true, multiple: false, title: "Select Secondary Backup / Shuttle SSD" });
+    if (!path) return { ...(await engine.settings()), cancelled: true };
+    return engine.setSecondaryDestination(String(path));
   },
 
   /** Pick a folder for a cloud backup destination (a NAS share, a synced folder). */

@@ -1,0 +1,310 @@
+//! Stage 3: fetch each file (resume, retry, pause, per-file stop, verify).
+
+use super::*;
+
+impl Offload {
+    pub(super) fn copy(&self) -> Result<(), Stop> {
+        self.set_phase("copying");
+        self.inner.timing.lock().unwrap().copy_started = Some(Instant::now());
+        if !self.state().files.iter().any(|f| f.status == Status::Queued) {
+            self.step("copy", "done", if self.inner.env.choose { "Nothing chosen" } else { "Nothing new to copy" });
+            return Ok(());
+        }
+        let _ = fs::create_dir_all(&self.inner.env.destination);
+        let mut handled: Vec<usize> = Vec::new();
+        loop {
+            self.check()?;
+            self.wait_while_paused(None)?;
+            // Re-read the queue each time: files can be stopped or resumed meanwhile.
+            let next = {
+                let mut st = self.state();
+                let next = st.files.iter().position(|f| f.status == Status::Queued);
+                let remaining = st.files.iter().filter(|f| f.status == Status::Queued).count();
+                if next.is_none() {
+                    st.queue_closed = true;
+                }
+                next.map(|i| (i, remaining))
+            };
+            let Some((index, remaining)) = next else { break };
+            if !handled.contains(&index) {
+                handled.push(index);
+            }
+            let done_so_far = {
+                let st = self.state();
+                handled.iter().filter(|&&i| st.files[i].status != Status::Queued).count()
+            };
+            self.ensure_space(index, remaining)?;
+            let name = self.state().files[index].media.name();
+            self.step("copy", "active", &format!("{} of {} · {name}", done_so_far + 1, done_so_far + remaining));
+            self.download(index)?;
+        }
+        let (copied, failed, stopped) = {
+            let st = self.state();
+            let count = |s: Status| handled.iter().filter(|&&i| st.files[i].status == s).count();
+            (count(Status::Done), count(Status::Error), count(Status::Stopped))
+        };
+        let mut detail = format!("{copied} copied");
+        if let Some(mirror) = &self.inner.env.mirror {
+            let st = self.state();
+            let missed = handled.iter().filter(|&&i| st.files[i].mirrored == Some(false)).count();
+            let name = mirror.file_name().map_or_else(|| mirror.display().to_string(), |n| n.to_string_lossy().into_owned());
+            if missed > 0 {
+                detail.push_str(&format!(" · {missed} not copied to {name}"));
+            } else if copied > 0 {
+                detail.push_str(&format!(" · also on {name}"));
+            }
+        }
+        if stopped > 0 {
+            detail.push_str(&format!(" · {stopped} stopped"));
+        }
+        if failed > 0 {
+            self.step("copy", "error", &format!("{detail} · {failed} failed (connect again to retry)"));
+        } else if stopped > 0 {
+            self.step("copy", "done", &detail);
+        } else {
+            self.step("copy", "done", &format!("{detail} to {}", self.inner.env.destination.display()));
+        }
+        Ok(())
+    }
+
+    /// Block while the job is paused. With a file index, a Stop on that file ends the wait.
+    pub(super) fn wait_while_paused(&self, index: Option<usize>) -> Result<bool, Stop> {
+        loop {
+            self.check()?;
+            {
+                let st = self.state();
+                if let Some(i) = index {
+                    if st.files[i].stop_requested {
+                        return Ok(true);
+                    }
+                }
+                if !st.paused {
+                    return Ok(false);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    pub(super) fn file_stopped(&self, index: usize) -> bool {
+        self.state().files[index].stop_requested
+    }
+
+    pub(super) fn download(&self, index: usize) -> Result<(), Stop> {
+        let mut media = self.state().files[index].media.clone();
+        let (host, port) = self.with_source(|s| s.address()).flatten().unwrap_or_else(|| (self.inner.env.http_host.clone(), self.inner.env.http_port));
+        self.with_source(|s| s.prepare(&mut media, &host, port));
+        let folder = self.folder_for(&media);
+        let _ = fs::create_dir_all(&folder); // created on first use, reused after
+        let mut final_path = folder.join(safe_name(&media.name()));
+        let part = part_path(&final_path);
+        let loose = self.inner.env.destination.join(part.file_name().unwrap_or_default());
+        if loose != part && loose.exists() && !part.exists() {
+            let _ = fs::rename(&loose, &part); // a transfer started before sorting was on: resume it here
+        }
+        let started = Instant::now();
+        {
+            let mut st = self.state();
+            let f = &mut st.files[index];
+            f.status = Status::Copying;
+            f.stop_requested = false;
+            f.media.storage = media.storage;
+        }
+        let display_name = media.name();
+        let stopped = |job: &Self, received: u64| -> Result<(), Stop> {
+            let mut st = job.state();
+            let f = &mut st.files[index];
+            f.status = Status::Stopped;
+            f.stop_requested = false;
+            drop(st);
+            job.log(&format!("{display_name}: stopped at {received} bytes; resume picks up from there"));
+            Ok(())
+        };
+        let attempts = 6;
+        let mut stalls = 0;
+        let log = self.logger();
+        while stalls < attempts {
+            self.check()?;
+            if self.wait_while_paused(Some(index))? || self.file_stopped(index) {
+                let got = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                return stopped(self, got);
+            }
+            let mut offset = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+            let path = self.with_source(|s| s.path(&media)).unwrap_or_default();
+            // Hash the bytes as they arrive so the file can be checked against
+            // what the camera actually sent. Only a download that starts at byte 0
+            // can produce a whole-file digest, so a resumed attempt leaves this
+            // None and the copy is recorded without a verification claim.
+            let mut whole_file_digest: Option<String> = None;
+            let attempt = (|| -> Result<Option<u64>, String> {
+                let mut resp = http::get(&host, port, &path, offset).map_err(|e| e.to_string())?;
+                if resp.status == 404 && offset == 0 && self.with_source(|s| s.on_not_found(&mut media, &log)).unwrap_or(false) {
+                    self.state().files[index].media.storage = media.storage;
+                    return Ok(None); // try the other store
+                }
+                if resp.status != 200 && resp.status != 206 {
+                    return Err(format!("HTTP {}", resp.status));
+                }
+                if offset > 0 && resp.status == 200 {
+                    offset = 0; // range ignored: the body starts at byte 0, so start over
+                }
+                if let Some(len) = resp.content_length {
+                    media.size = offset + len;
+                    self.state().files[index].media.size = media.size;
+                }
+                let mut out = OpenOptions::new().create(true).write(true).truncate(offset == 0).open(&part).map_err(|e| e.to_string())?;
+                out.set_len(offset).map_err(|e| e.to_string())?;
+                out.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
+                let mut received = offset;
+                // offset is final here (the range-ignored fixup above may reset it).
+                let mut hasher = (self.inner.env.verify_checksum && offset == 0).then(<sha2::Sha256 as sha2::Digest>::new);
+                let mut buf = vec![0u8; 256 * 1024];
+                loop {
+                    if self.check().is_err() {
+                        return Err("cancelled".into());
+                    }
+                    if self.file_stopped(index) {
+                        return Ok(Some(u64::MAX)); // stopped mid-file
+                    }
+                    if self.state().paused {
+                        // Hold here; if the camera drops the idle connection, the read fails and we resume by Range.
+                        match self.wait_while_paused(Some(index)) {
+                            Ok(true) => return Ok(Some(u64::MAX)),
+                            Ok(false) => {}
+                            Err(_) => return Err("cancelled".into()),
+                        }
+                    }
+                    let n = resp.read_chunk(&mut buf).map_err(|e| e.to_string())?;
+                    if n == 0 {
+                        break;
+                    }
+                    out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+                    if let Some(h) = hasher.as_mut() {
+                        sha2::Digest::update(h, &buf[..n]);
+                    }
+                    received += n as u64;
+                    self.state().files[index].received = received;
+                    self.tick_rate();
+                }
+                if media.size > 0 && received < media.size {
+                    return Err(format!("connection ended at {received} of {} bytes", media.size));
+                }
+                if let Some(h) = hasher.take() {
+                    // Flush before reading back, then compare the stream we received
+                    // with the bytes that actually reached the disk.
+                    out.flush().map_err(|e| e.to_string())?;
+                    drop(out);
+                    let from_camera = format!("{:x}", sha2::Digest::finalize(h));
+                    match Self::sha256_of(&part) {
+                        Some(on_disk) if on_disk == from_camera => whole_file_digest = Some(on_disk),
+                        Some(_) => {
+                            // The saved bytes are not the bytes that arrived. Throw the
+                            // file away so the retry starts clean instead of resuming
+                            // on top of something we know is wrong.
+                            let _ = fs::remove_file(&part);
+                            return Err("what was saved does not match what the camera sent".into());
+                        }
+                        // Unreadable right after writing it: record nothing, claim nothing.
+                        None => {}
+                    }
+                }
+                Ok(Some(received))
+            })();
+            match attempt {
+                Ok(None) => continue,
+                Ok(Some(u64::MAX)) => {
+                    let got = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                    return stopped(self, got);
+                }
+                Ok(Some(received)) => {
+                    if final_path.exists() {
+                        // same name, different file: never overwrite — fail loudly if we run out of slots
+                        final_path = match unique(&final_path) {
+                            Ok(p) => p,
+                            Err(e) => return Err(Stop::Failed(e)),
+                        };
+                    }
+                    if let Err(e) = fs::rename(&part, &final_path) {
+                        return Err(Stop::Failed(format!("Could not save {}: {e}", media.name())));
+                    }
+                    {
+                        let mut st = self.state();
+                        let f = &mut st.files[index];
+                        f.status = Status::Done;
+                        f.local = Some(final_path.to_string_lossy().into_owned());
+                        f.received = received;
+                        if f.media.size == 0 {
+                            f.media.size = received;
+                        }
+                    }
+                    let secs = started.elapsed().as_secs_f64();
+                    {
+                        let mut t = self.inner.timing.lock().unwrap();
+                        t.files += 1;
+                        t.bytes += received;
+                        t.file_secs += secs;
+                    }
+                    self.log(&format!(
+                        "copied {} ({received} bytes) in {secs:.2}s · {:.1} MB/s",
+                        media.name(),
+                        if secs > 0.0 { mb(received) / secs } else { 0.0 }
+                    ));
+                    // `whole_file_digest` is set only when the bytes received were
+                    // hashed end to end and matched the file on disk, so it is proof
+                    // rather than a label. A resumed copy cannot produce one; it is
+                    // recorded as copied, not as verified.
+                    if let Some(hex) = &whole_file_digest {
+                        self.state().files[index].verified = true;
+                        self.log(&format!("verified {} sha256 {}", media.name(), &hex[..16]));
+                    } else if self.inner.env.verify_checksum {
+                        self.log(&format!("{} was resumed, so it could not be checked end to end", media.name()));
+                    }
+                    self.remember(&media, &final_path, received, whole_file_digest.as_deref());
+                    if self.inner.env.mirror.is_some() {
+                        let ok = self.mirror_one(&final_path);
+                        self.state().files[index].mirrored = Some(ok);
+                    }
+                    if may_remove_from_card(self.inner.env.cleanup_after_copy, whole_file_digest.as_deref()) {
+                        self.cleanup_on_camera(&media);
+                    } else if self.inner.env.cleanup_after_copy {
+                        self.log(&format!("kept {} on the camera card: the copy was not verified", media.name()));
+                    }
+                    return Ok(());
+                }
+                Err(e) if e == "cancelled" => return Err(Stop::Cancelled),
+                Err(e) => {
+                    let now_size = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                    if now_size > offset {
+                        // The camera cut a long transfer mid-way; pick up from here at once.
+                        self.log(&format!("{}: cut at {now_size} bytes ({e}); resuming", media.name()));
+                    } else {
+                        stalls += 1;
+                        self.log(&format!("{}: attempt failed ({e}); retry {stalls} of {attempts}", media.name()));
+                        self.sleep(Duration::from_secs_f64((0.5 * 2f64.powi(stalls)).min(8.0)))?;
+                    }
+                }
+            }
+        }
+        let mut st = self.state();
+        let f = &mut st.files[index];
+        f.status = Status::Error;
+        f.error = Some("The camera kept dropping this file.".into());
+        Ok(())
+    }
+
+    pub(super) fn tick_rate(&self) {
+        let now = Instant::now();
+        let mut st = self.state();
+        let total: u64 = st.files.iter().filter(|f| matches!(f.status, Status::Copying | Status::Done)).map(|f| f.received).sum();
+        match st.rate_mark {
+            None => st.rate_mark = Some((now, total)),
+            Some((mark, bytes)) => {
+                let secs = now.duration_since(mark).as_secs_f64();
+                if secs >= 1.0 {
+                    st.rate = 0.7 * st.rate + 0.3 * (total.saturating_sub(bytes) as f64 / secs);
+                    st.rate_mark = Some((now, total));
+                }
+            }
+        }
+    }
+}

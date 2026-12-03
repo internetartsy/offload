@@ -1,19 +1,16 @@
 //! Offload's native side: the camera engine (`camera`) and the commands the
 //! window calls. The commands mirror the Python app's HTTP API one for one
-//! (`app.py` on the `python` branch), so the screens port unchanged; `pause`
+//! (`app.py` in the `v1.1.1-python` tag), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
-pub mod camera;
-pub mod cloud;
+pub use offload_core::{camera, cloud, license, redact};
 pub mod feedback;
-pub mod license;
-pub mod redact;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
-use tauri::{Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use camera::job::{real_environment, Offload};
 use camera::models::{self, find_model, resolve};
@@ -54,26 +51,38 @@ fn free_space(path: String) -> Result<u64, String> {
 fn capabilities(state: Shared) -> Value {
     let st = state.lock().unwrap();
     let permission = camera::ble::permission();
+    let host = camera::host::current();
     json!({
         "bluetooth": permission != "unavailable",
         "bluetooth_permission": permission,
         "bluetooth_reason": if permission == "unavailable" { json!("This is a development build: macOS only lets the packaged Offload.app use Bluetooth.") } else { Value::Null },
         "platform": std::env::consts::OS,
+        // What this platform can do, so the window never has to guess from
+        // the user agent what the engine already knows (`src/lib/platform.js`).
+        "host": host,
         "destination": st.places.destination().to_string_lossy(),
         "models": models::models().iter().map(|m| json!({"name": m.name, "verified": m.verified})).collect::<Vec<_>>(),
     })
 }
 
+/// Every camera Offload has an answer for, and how its clips get across.
+/// One table serves the window, the docs and the site.
+#[tauri::command]
+fn supported_cameras() -> Value {
+    json!({"cameras": camera::support::catalogue()})
+}
+
 /// Cameras nearby (a blocking Bluetooth scan, so it runs off the main thread).
 #[tauri::command]
-async fn scan(seconds: Option<f64>) -> Value {
-    let found = tauri::async_runtime::spawn_blocking(move || camera::ble::scan(seconds.unwrap_or(6.0))).await;
+async fn scan(state: Shared<'_>, seconds: Option<f64>) -> Result<Value, String> {
+    let gopro = state.lock().unwrap().places.experimental_gopro();
+    let found = tauri::async_runtime::spawn_blocking(move || camera::ble::scan_for(seconds.unwrap_or(6.0), gopro)).await;
     let (cameras, error) = match found {
         Ok(Ok(list)) => (list.into_iter().map(|c| serde_json::to_value(c).unwrap()).collect::<Vec<_>>(), Value::Null),
         Ok(Err(e)) => (Vec::new(), json!(e)),
         Err(e) => (Vec::new(), json!(e.to_string())),
     };
-    json!({"cameras": cameras, "error": error})
+    Ok(json!({"cameras": cameras, "error": error}))
 }
 
 /// The header's power button. A copy cut off here resumes on the next connect
@@ -98,28 +107,69 @@ fn offload_state(state: Shared) -> Value {
 
 /// Start pulling from one camera. One offload at a time.
 #[tauri::command]
-fn start(app: tauri::AppHandle, state: Shared, id: String, name: Option<String>, model: Option<String>) -> Result<Value, String> {
+fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model: Option<String>) -> Result<Value, String> {
     let mut st = state.lock().unwrap();
     if st.job.as_ref().is_some_and(|j| !j.finished()) {
         return Err("an offload is already running".into());
     }
     let label: String = name.unwrap_or_else(|| "DJI camera".into()).chars().take(80).collect();
-    let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
     let dest = st.places.ensure()?;
-    let identity = install_identity(&st.data_dir);
-    let mut env = real_environment(dest, st.places.sort_mode(), identity);
+    // GoPro: only while `experimental_gopro` is set (untested on hardware).
+    let gopro = st.places.experimental_gopro() && model.as_deref().unwrap_or(&label).to_lowercase().starts_with("gopro");
+    let (camera_model, mut env) = if gopro {
+        (camera::models::CameraModel::gopro(&label), camera::gopro::environment(dest, st.places.sort_mode()))
+    } else {
+        let camera_model = model.as_deref().and_then(find_model).or_else(|| resolve(None, Some(&label))).ok_or(format!("{label} is not a supported camera"))?;
+        (camera_model, real_environment(dest, st.places.sort_mode(), install_identity(&st.data_dir)))
+    };
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
+    env.mirror = st.places.secondary_destination();
     env.verify_checksum = st.places.verify_copies();
     let job = Offload::new(&id, &label, camera_model, env);
-    // Tell the window when a step or the phase changes, so it fetches the
-    // new state at once rather than on its next 400 ms poll.
-    job.on_change(move || {
-        let _ = app.emit("offload-changed", ());
-    });
+    follow(app, job.clone());
     job.start();
     let snap = job.snapshot();
     st.job = Some(job);
     Ok(snap)
+}
+
+/// The window's event with a job's latest snapshot (same shape as
+/// `offload_state`). Sent when something changed, not on a timer.
+pub const OFFLOAD_EVENT: &str = "offload://state";
+
+/// At most this many snapshots a second reach the window during a copy; a
+/// burst of changes inside one window is sent once, as its final state.
+const EVENTS_PER_SECOND: u64 = 20;
+
+/// Send the job's snapshot to the window whenever it changes, until the job
+/// finishes. The engine only flags a change (a one-slot channel, so a burst
+/// collapses into one wake-up); this thread reads the snapshot and skips it
+/// if it is identical to the last one sent.
+fn follow(app: AppHandle, job: Offload) {
+    let (changed, wake) = std::sync::mpsc::sync_channel::<()>(1);
+    job.on_change(std::sync::Arc::new(move || {
+        let _ = changed.try_send(());
+    }));
+    std::thread::spawn(move || {
+        let mut last = Value::Null;
+        loop {
+            // The timeout is only a backstop for the end of the job.
+            let _ = wake.recv_timeout(std::time::Duration::from_secs(1));
+            std::thread::sleep(std::time::Duration::from_millis(1000 / EVENTS_PER_SECOND));
+            let snap = job.snapshot();
+            if snap != last {
+                let _ = app.emit(OFFLOAD_EVENT, &snap);
+                last = snap;
+            }
+            if job.finished() && wake.try_recv().is_err() {
+                let snap = job.snapshot();
+                if snap != last {
+                    let _ = app.emit(OFFLOAD_EVENT, &snap);
+                }
+                break;
+            }
+        }
+    });
 }
 
 fn running(state: &Shared) -> Result<Offload, String> {
@@ -191,6 +241,13 @@ fn set_destination(state: Shared, path: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
+fn set_secondary_destination(state: Shared, path: Option<String>) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_secondary_destination(path.as_deref())?;
+    Ok(st.places.view())
+}
+
+#[tauri::command]
 fn set_sorting(state: Shared, enabled: bool) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_sort_by_quality(enabled)?;
@@ -225,6 +282,30 @@ fn copy_history(state: Shared) -> Value {
 }
 
 // ---- paid plan (license) ----------------------------------------------------
+
+/// How often a saved licence is checked with the license service again, so a
+/// refund turns cloud backup off and a renewal extends it without re-entering
+/// the key. Offline, nothing changes: the saved licence keeps working until
+/// its own end date.
+const LICENSE_RECHECK: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+async fn recheck_license(data_dir: &std::path::Path) {
+    let (Some(endpoint), Some(key)) = (license::LICENSE_ENDPOINT, license::saved_key(data_dir, license::PUBLIC_KEY)) else {
+        return;
+    };
+    match license::recheck(endpoint, &key).await {
+        license::Recheck::Renewed(token) => {
+            // Kept only if it checks out and still runs; otherwise the saved one stays.
+            if license::verify(&token, license::PUBLIC_KEY, license::now()).is_ok() {
+                let _ = license::save(data_dir, &token);
+            }
+        }
+        license::Recheck::Withdrawn(why) => {
+            let _ = license::withdraw(data_dir, &why);
+        }
+        license::Recheck::Unchanged => {}
+    }
+}
 
 fn license_view(data_dir: &std::path::Path) -> Value {
     match license::current(data_dir, license::PUBLIC_KEY, license::now()) {
@@ -344,6 +425,9 @@ fn cloud_state(state: Shared) -> Value {
         "plan": {"cloud_backup": plan.cloud_backup, "reason": plan.reason},
         "license": license_view(&st.data_dir),
         "destinations": destinations,
+        // Whether this build can sign in to Google Drive (it needs Offload's
+        // OAuth client, baked in at build time).
+        "google_drive": cloud::gdrive::OAuthClient::built_in().is_some(),
         "upload": upload,
         "offerable": offerable,
     })
@@ -377,7 +461,31 @@ fn cloud_remove_destination(state: Shared, id: String) -> Result<Value, String> 
     Ok(json!({"removed": id}))
 }
 
-fn open_destination(data_dir: &std::path::Path, id: &str) -> Result<(Destination, cloud::target::OpendalTarget), String> {
+/// Add a Google Drive: open Google's consent page in the browser, wait for it
+/// to come back to Offload, and keep the sign-in in the keychain. The token
+/// never reaches the window; it gets the new destination's id.
+#[tauri::command]
+async fn cloud_google_sign_in(app: tauri::AppHandle, state: Shared<'_>, name: String, root: String) -> Result<Value, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    require_cloud_plan(&data_dir)?;
+    let client = cloud::gdrive::OAuthClient::built_in().ok_or(cloud::gdrive::NOT_IN_BUILD)?;
+    let sign_in = cloud::gdrive::begin_sign_in(&cloud::gdrive::Endpoints::google(), &client)?;
+    app.opener().open_url(&sign_in.url, None::<&str>).map_err(|e| format!("Couldn't open the browser: {e}"))?;
+    let account = tauri::async_runtime::spawn_blocking(move || sign_in.finish(cloud::gdrive::SIGN_IN_WAIT)).await.map_err(|e| e.to_string())??;
+    let name = if name.trim().is_empty() { "Google Drive".to_string() } else { name.trim().to_string() };
+    let destination = Destination { id: uuid::Uuid::new_v4().to_string(), name, kind: cloud::config::Kind::GoogleDrive { account: account.email.clone(), root } };
+    destination.validate()?;
+    Keychain.set(&destination.id, &account.refresh_token)?;
+    let id = destination.id.clone();
+    if let Err(e) = Destinations::new(&data_dir).save(destination) {
+        let _ = Keychain.delete(&id);
+        return Err(e);
+    }
+    Ok(json!({"id": id, "account": account.email}))
+}
+
+fn open_destination(data_dir: &std::path::Path, id: &str) -> Result<(Destination, Box<dyn cloud::target::CloudTarget>), String> {
     let dest = Destinations::new(data_dir).get(id).ok_or("That destination no longer exists.")?;
     let secret = if dest.needs_secret() { Keychain.get(id)? } else { None };
     let target = cloud::target::open(&dest, secret.as_deref())?;
@@ -414,7 +522,7 @@ fn cloud_start(state: Shared, destination_id: String, selection: cloud::Selectio
     }
     let (dest, target) = open_destination(&st.data_dir, &destination_id)?;
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
-    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), Box::new(target), cloud_queue_file(&st.data_dir), Some(ledger));
+    let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
     st.upload = Some(up);
     Ok(snap)
@@ -431,7 +539,7 @@ fn cloud_resume_interrupted(state: Shared) -> Result<Value, String> {
     let batch = Batch::load_unfinished(&cloud_queue_file(&st.data_dir)).ok_or("There is no unfinished upload.")?;
     let (_, target) = open_destination(&st.data_dir, &batch.destination_id)?;
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
-    let up = Uploader::start(batch, Box::new(target), cloud_queue_file(&st.data_dir), Some(ledger));
+    let up = Uploader::start(batch, target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
     st.upload = Some(up);
     Ok(snap)
@@ -475,13 +583,21 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
-            app.manage(Mutex::new(AppState { job: None, places, data_dir, upload: None }));
+            app.manage(Mutex::new(AppState { job: None, places, data_dir: data_dir.clone(), upload: None }));
+            // Re-check a saved paid plan at launch and then once a day.
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    recheck_license(&data_dir).await;
+                    tokio::time::sleep(LICENSE_RECHECK).await;
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_version,
             free_space,
             capabilities,
+            supported_cameras,
             scan,
             open_bluetooth_settings,
             quit_app,
@@ -495,6 +611,7 @@ pub fn run() {
             resume,
             settings,
             set_destination,
+            set_secondary_destination,
             set_sorting,
             set_sort_mode,
             set_verify_copies,
@@ -503,6 +620,7 @@ pub fn run() {
             cloud_save_destination,
             cloud_remove_destination,
             cloud_test_destination,
+            cloud_google_sign_in,
             cloud_start,
             cloud_resume_interrupted,
             cloud_pause,

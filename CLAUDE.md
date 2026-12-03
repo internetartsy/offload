@@ -1,14 +1,17 @@
 # Offload — guide for Claude
 
 Offload 2.0 is the Tauri app in `desktop/` (Rust engine + Svelte screens).
-The Python desktop app it replaced is on the `python` branch; don't revive it
+The Python desktop app it replaced is kept as the tag `v1.1.1-python`; don't revive it
 on `main`. Work inside one folder at a time; read that folder's `CLAUDE.md`.
+The product site used to be `website/` here and now lives in its own repo,
+`internetartsy/offload-site`.
 
 | Folder | Read |
 | --- | --- |
 | `desktop/` — Offload (Tauri 2, Rust, Svelte 5) | `desktop/CLAUDE.md`, skill `offload-desktop` |
-| `phone/` — V2 phone apps + the Python receiver | `phone/CLAUDE.md`, skill `offload-phone` |
-| `website/` — product site (Svelte 5) | `website/src/lib/content.js` holds all copy |
+| the product site | its own repo, [`offload-site`](https://github.com/internetartsy/offload-site) |
+
+Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/PLATFORMS.md).
 
 ## Rules
 
@@ -25,11 +28,33 @@ on `main`. Work inside one folder at a time; read that folder's `CLAUDE.md`.
    and empties `~/Library/Application Support/app.offload.desktop` (settings,
    pairing identity, licence, logs). Replace the installed app in place
    (`rsync -a --delete` into its contents) and keep backups as zips
-   (`ditto -c -k --keepParent`), never as a second `.app`.
+   (`ditto -c -k --keepParent`), never as a second `.app`, and never in
+   `~/Library/Caches`: clean-up tools empty it along with the app's data.
    `desktop/scripts/update-local.sh` (`npm run update:local`) does all of this.
 6. **Captured camera data lives once**, in `desktop/src-tauri/fixtures/osmosis/`.
 
+## Memory between sessions
+
+[`DECISIONS.md`](DECISIONS.md) holds the decisions that outlive a task: traps
+found, fixes rejected, conventions settled, and why. **Read it before changing
+the app**, and append to it when you settle something a later session would
+otherwise get wrong. It is in git and reviewed like code, so it survives
+whatever any tooling does or doesn't remember.
+
+It is not a progress log and not a changelog. If the code says it plainly, it
+does not belong there.
+
 ## Commits
 
-Work on a branch; end commit messages with the attribution line the session
-asks for. `main` holds released code; merge work in when it is tested.
+Three levels of branch:
+
+| Branch | Holds | Merges into |
+| --- | --- | --- |
+| `main` | Released code: what's tagged and shipped | (release tags are cut from here) |
+| `master` | Work that's been reviewed, tested together before a release | `main`, by a PR, once the combined build has copied from a real camera |
+| `feat/…`, `fix/…`, `ui/…`, `docs/…` | One piece of work | `master`, by a PR |
+
+Branch new work off `master`, open its PR against `master`. A branch that builds on
+another open one may target that branch (a stack) until the lower one lands.
+An urgent fix for a release goes `fix/…` → `main`, then `main` is merged back
+into `master`. End commit messages with the attribution line the session asks for.

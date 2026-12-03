@@ -3,14 +3,16 @@
   import { ModeWatcher } from "mode-watcher";
   import { toast } from "svelte-sonner";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
-  import { api, appVersion, inTauri, OUTSIDE_APP } from "$lib/native.js";
+  import { api, appVersion, followOffload, inTauri, OUTSIDE_APP } from "$lib/native.js";
   import AppHeader from "$lib/components/offload/AppHeader.svelte";
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
   import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
   import SettingsPanel from "$lib/components/offload/SettingsPanel.svelte";
+  import FeedbackDialog from "$lib/components/offload/FeedbackDialog.svelte";
   import UpdateBanner from "$lib/components/offload/UpdateBanner.svelte";
   import { checkForUpdate } from "$lib/updates.js";
+  import { viewport } from "$lib/layout.svelte.js";
 
   const TERMINAL = new Set(["done", "error", "cancelled"]);
 
@@ -22,6 +24,15 @@
   let cancelling = $state(false);
   let asking = $state(null); // the camera whose save folder is being chosen
   let tab = $state("transfer"); // "transfer" | "settings"
+  let showFeedback = $state(false);
+
+  // Cmd+, (macOS) or Ctrl+, (Windows/Linux) flips to the Settings tab and back.
+  function handleKeydown(e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+      e.preventDefault();
+      tab = tab === "settings" ? "transfer" : "settings";
+    }
+  }
 
   appVersion().then((v) => (version = v)).catch(() => {});
 
@@ -32,7 +43,7 @@
     checking = true;
     try {
       update = await checkForUpdate();
-      if (byHand && !update) toast.success(`Offload ${version} is the latest version.`);
+      if (byHand && !update) toast.success("Offload is up to date.");
     } catch (e) {
       if (byHand) toast.error("Couldn't check for updates. Check the internet connection and try again.");
     } finally {
@@ -76,19 +87,19 @@
   }
   poll();
 
-  // The engine says when a step or the phase changes, so pair → join → list
-  // shows at once instead of on the next 400 ms poll. The timer below still
-  // runs while a copy is going, for the progress bar.
-  if (inTauri) {
-    import("@tauri-apps/api/event").then(({ listen }) => listen("offload-changed", () => poll()));
-  }
-
-  // Poll while a job runs; stop once it reaches done / error / cancelled.
+  // The engine sends each change of a running job (no polling); `poll` is
+  // only for the first read and right after our own commands.
   $effect(() => {
-    const running = offload.phase !== "idle" && !TERMINAL.has(offload.phase);
-    if (!running) return;
-    const t = setTimeout(poll, 400);
-    return () => clearTimeout(t);
+    let stop = () => {};
+    let gone = false;
+    followOffload((snapshot) => (offload = snapshot)).then((unlisten) => {
+      if (gone) unlisten();
+      else stop = unlisten;
+    });
+    return () => {
+      gone = true;
+      stop();
+    };
   });
 
   const busy = $derived(offload.phase !== "idle" && !TERMINAL.has(offload.phase));
@@ -129,23 +140,27 @@
   }
 </script>
 
+<svelte:window onkeydown={handleKeydown} />
 <ModeWatcher />
 <Toaster position="bottom-center" offset={48} />
 
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
 <div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
-  <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
+  <!-- The red sky is the Transfer screen's; Settings reads better on plain ground. -->
+  {#if tab === "transfer"}
+    <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
+  {/if}
   <AppHeader {busy} bind:tab />
 
   <main class="pane relative min-h-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
     {#if tab === "settings"}
-      <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8">
+      <div class="safe-x mx-auto w-full py-6 sm:py-8" style="--gutter: 1.25rem; max-width: {viewport.columnMax}px">
         <SettingsPanel {busy} />
       </div>
     {/if}
     <!-- Hidden, not removed, on the Settings tab so a running copy's screen keeps its place. -->
-    <div class="mx-auto w-full max-w-3xl px-5 py-6 sm:py-8" id="panel-transfer" role="tabpanel" aria-labelledby="tab-transfer" hidden={tab !== "transfer"}>
+    <div class="safe-x mx-auto w-full py-6 sm:py-8" style="--gutter: 1.25rem; max-width: {viewport.columnMax}px" id="panel-transfer" role="tabpanel" aria-labelledby="tab-transfer" hidden={tab !== "transfer"}>
     {#if showOffload}
       <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
     {:else}
@@ -164,10 +179,18 @@
     <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => (asking = null)} />
   {/if}
 
-  <footer class="relative flex items-center gap-2 border-t bg-background/85 px-4 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" data-tauri-drag-region>
-    <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>copy only. your camera's clips stay untouched ✌️</span>
-    <button title={version ? `Offload ${version}` : undefined} class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
-      {checking ? "Checking…" : version ? `v${version}` : "Check for updates"}
+  {#if showFeedback}
+    <FeedbackDialog {capabilities} {version} onClose={() => (showFeedback = false)} />
+  {/if}
+
+  <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
+    <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>Copy only: your camera's clips stay untouched.</span>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showFeedback = true)}>
+      Feedback
+    </button>
+    <span>•</span>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>
+      {checking ? "Checking…" : "Check for updates"}
     </button>
   </footer>
 </div>

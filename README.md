@@ -15,17 +15,18 @@ paired, joined the camera's Wi-Fi, listed 112 files and copied clips at about
 | Folder | What | Stack |
 | --- | --- | --- |
 | [`desktop/`](desktop/) | **Offload**, camera → computer | Tauri 2, Rust, Svelte 5, Tailwind, shadcn-svelte |
-| [`phone/`](phone/) | V2 Phone: iPhone/Android apps and the receiver they send to | Swift, Kotlin, Python |
-| [`website/`](website/) | Product site (Vercel) and the download-email service | Svelte 5, Cloudflare Worker |
 
-The previous Python desktop app (1.x) is on the [`python`](../../tree/python)
-branch and the `v1.1.0-python` tag.
+The product site and the download-email and checkout Workers are in their own
+repo, [`offload-site`](https://github.com/internetartsy/offload-site); they were `website/` here until the split.
+
+The previous Python desktop app (1.x) is kept as the tags
+[`v1.1.1-python`](../../tree/v1.1.1-python) and `v1.1.0-python`.
 
 ## Cameras
 
 Osmo Pocket 3, Pocket 4 and Pocket 4 Pro; Osmo Action 4, Action 5 Pro and
 Action 6; Osmo Nano. The full list is in
-`desktop/src-tauri/src/camera/models.rs`.
+`desktop/src-tauri/core/src/camera/models.rs`.
 
 ## Quick start (developers)
 
@@ -57,7 +58,7 @@ only to the packaged app.
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How a copy works, from Bluetooth to file, and the decisions behind it |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Signing, publishing and rolling back a release |
 | [`desktop/CLAUDE.md`](desktop/CLAUDE.md) | Code map, commands and live-camera troubleshooting |
-| [`website/api/README.md`](website/api/README.md) | The download-email service API |
+| [`offload-site`](https://github.com/internetartsy/offload-site) | The product site, and `api/README.md` there for the download-email and checkout Workers |
 
 Each folder also has a `CLAUDE.md` and a skill under `.claude/skills/` for
 Claude Code.
