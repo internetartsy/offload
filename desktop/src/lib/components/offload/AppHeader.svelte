@@ -60,14 +60,14 @@
      macOS's room for the window buttons is padding on the logo, not the bar.
      `safe-top` keeps the bar clear of a tablet's status bar, and min-h lets
      that inset grow the bar instead of squashing what is in it. -->
-<header class="safe-top relative z-20 grid min-h-[52px] grid-cols-[1fr_auto_1fr] items-center gap-1 border-b border-black/5 bg-background/75 px-3 backdrop-blur-xl dark:border-white/10" data-tauri-drag-region>
-  <div class={["flex items-center gap-2", mac ? "pl-[84px]" : "pl-1"]} data-tauri-drag-region>
-    <span class="relative size-6 rounded-md bg-primary" aria-hidden="true">
-      <span class="absolute right-1 top-1 size-1.5 rounded-full bg-rec"></span>
+<header class="safe-top relative z-20 grid min-h-[56px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 border-b border-black/[0.04] bg-background/70 px-3 backdrop-blur-xl sm:grid-cols-[1fr_auto_1fr] dark:border-white/[0.07]" data-tauri-drag-region>
+  <div class={["flex items-center gap-2.5", mac ? "pl-[84px]" : "pl-1"]} data-tauri-drag-region>
+    <span class="relative size-7 rounded-[10px] bg-primary" aria-hidden="true">
+      <span class="absolute right-[5px] top-[5px] size-1.5 rounded-full bg-rec"></span>
     </span>
-    <span class="text-[14px] font-semibold tracking-tight" data-tauri-drag-region>Offload</span>
+    <span class="hidden text-[15px] font-semibold tracking-tight sm:inline" data-tauri-drag-region>Offload</span>
   </div>
-  <div class="flex items-center gap-0.5 rounded-lg bg-black/[0.06] p-[3px] dark:bg-white/[0.08]" role="tablist" aria-label="Offload">
+  <div class="flex items-center justify-self-center gap-0.5 rounded-full bg-black/[0.05] p-[3px] dark:bg-white/[0.08]" role="tablist" aria-label="Offload">
     {#each TABS as t (t.id)}
       <button
         type="button"
@@ -76,8 +76,10 @@
         aria-selected={tab === t.id}
         aria-controls={`panel-${t.id}`}
         class={[
-          "rounded-md px-3.5 py-1 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-          tab === t.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+          "rounded-full px-2 py-1.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 sm:px-4",
+          tab === t.id
+            ? "bg-white text-foreground shadow-[0_1px_3px_rgb(60_30_20/0.12)] dark:bg-white/15"
+            : "text-muted-foreground hover:text-foreground",
         ]}
         onclick={() => (tab = t.id)}
       >

@@ -9,6 +9,13 @@ decision is made that outlives the task: a trap found, a fix rejected, a
 convention settled. Do not record what the code already says plainly, and do
 not record task progress — that is what PRs are for.
 
+## 2026-12-07
+
+- **Settings is a curated camera list, not the entire engine catalogue.**
+  It shows the nine requested DJI Osmo bodies and five GoPros (coming soon).
+  Filter the engine's entries for presentation; do not remove detection or
+  unsupported-camera explanations just to hide a model from Settings.
+
 ## 2026-11-07
 
 - **`test = true` under `[lib]` does nothing. Don't add it back.** It was once

@@ -145,14 +145,16 @@
 <Toaster position="bottom-center" offset={48} />
 
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
-<div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
-  <!-- The red sky is the Transfer screen's; Settings reads better on plain ground. -->
+<div class="relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
+  <!-- The hero's light is the Transfer screen's; Settings keeps a plain surface. -->
   {#if tab === "transfer"}
-    <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
+    <!-- -z-10: the wash is the bottom layer. Above it the stills keep their own
+         colour; anything that lights them would read as a dull photo. -->
+    <div class="hero-sky pointer-events-none absolute inset-0 -z-10" aria-hidden="true"></div>
   {/if}
   <AppHeader {busy} bind:tab />
 
-  <main class="pane relative min-h-0">
+  <main class="pane relative min-h-0 min-w-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
     {#if tab === "settings"}
       <div class="safe-x mx-auto w-full py-6 sm:py-8" style="--gutter: 1.25rem; max-width: {viewport.columnMax}px">
@@ -165,10 +167,10 @@
       <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
     {:else}
       {#if leaving && busy}
-        <div class="mb-4 text-center text-[13px] text-white/85" role="status">Stopping the last connection…</div>
+        <div class="mb-4 text-center text-[13px] text-muted-foreground" role="status">Stopping the last connection…</div>
       {/if}
       {#if !inTauri}
-        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900" role="alert">{OUTSIDE_APP}</div>
+        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200" role="alert">{OUTSIDE_APP}</div>
       {/if}
       <CameraPicker {capabilities} onConnect={(cam) => (asking = cam)} onScanned={refreshCapabilities} {busy} />
     {/if}
