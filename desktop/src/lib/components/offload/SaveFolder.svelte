@@ -31,11 +31,11 @@
 </script>
 
 {#if places}
-  <div class="tap-row flex items-center gap-3 rounded-xl bg-card p-3 sm:p-4">
+  <div class="tap-row flex flex-wrap items-center gap-3 rounded-xl bg-card p-3 sm:p-4">
     <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background">
       <Folder class="size-[18px]" />
     </span>
-    <div class="min-w-0 flex-1">
+    <div class="min-w-20 flex-1">
       <div class="text-[12px] text-muted-foreground">Save to</div>
       <div class="truncate font-mono text-[13px]" title={places.destination}>{places.display}</div>
     </div>
