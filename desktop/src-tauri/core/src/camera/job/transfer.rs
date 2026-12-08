@@ -15,6 +15,19 @@ impl Offload {
         loop {
             self.check()?;
             self.wait_while_paused(None)?;
+            // Free plan: stop before starting another file once the month's
+            // cap is reached. A copy already running is never interrupted —
+            // the cap is only ever checked here, between files.
+            if let Some(fc) = &self.inner.env.free_cap {
+                let (at_cap, more_queued) = {
+                    let st = self.state();
+                    (st.copied_this_month >= fc.cap, st.files.iter().any(|f| f.status == Status::Queued))
+                };
+                if at_cap && more_queued {
+                    self.reach_free_cap(fc.cap);
+                    break;
+                }
+            }
             // Re-read the queue each time: files can be stopped or resumed meanwhile.
             let next = {
                 let mut st = self.state();
@@ -37,6 +50,14 @@ impl Offload {
             let name = self.state().files[index].media.name();
             self.step("copy", "active", &format!("{} of {} · {name}", done_so_far + 1, done_so_far + remaining));
             self.download(index)?;
+            // Count a genuine new copy toward the month (a skip or resume is
+            // not Queued and never reaches here as Done from a fresh fetch).
+            if let Some(fc) = &self.inner.env.free_cap {
+                if self.state().files[index].status == Status::Done {
+                    let counted = crate::usage::bump(&fc.dir, crate::license::now());
+                    self.state().copied_this_month = counted;
+                }
+            }
         }
         let (copied, failed, stopped) = {
             let st = self.state();
@@ -65,6 +86,22 @@ impl Offload {
             self.step("copy", "done", &format!("{detail} to {}", self.inner.env.destination.display()));
         }
         Ok(())
+    }
+
+    /// The free monthly cap is reached: mark every still-queued file stopped
+    /// (with why) and flag the job capped, so the snapshot shows the limit and
+    /// the window can offer a plan. The copy's summary step is written by the
+    /// normal end-of-loop code, counting these as stopped.
+    fn reach_free_cap(&self, cap: u32) {
+        let mut st = self.state();
+        st.capped = true;
+        for f in st.files.iter_mut() {
+            if f.status == Status::Queued {
+                f.status = Status::Stopped;
+                f.error = Some(format!("Not copied — the free plan covers {cap} clips a month"));
+            }
+        }
+        st.queue_closed = true;
     }
 
     /// Block while the job is paused. With a file index, a Stop on that file ends the wait.

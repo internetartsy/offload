@@ -67,6 +67,8 @@ const native = {
   cloudCancel: () => invoke("cloud_cancel"),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),
+  /** What the plan buys: { unlimited, cap, used, features:{…}, license }. For the usage meter and Settings lock badges. */
+  planState: () => invoke("plan_state"),
 };
 
 const engine = native;

@@ -3,7 +3,7 @@
 //! (`app.py` in the `v1.1.1-python` tag), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
-pub use offload_core::{camera, cloud, license, redact};
+pub use offload_core::{camera, cloud, license, redact, usage};
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -123,7 +123,13 @@ fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model:
     };
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     env.mirror = st.places.secondary_destination();
-    env.verify_checksum = st.places.verify_copies();
+    // Paid features. "Check each copy" is one now, so on the free plan it is
+    // forced off whatever the setting says; the free plan also copies only up
+    // to the monthly cap (`usage`), enforced in the job between files.
+    env.verify_checksum = st.places.verify_copies() && license::allows(&st.data_dir, license::Feature::Verify);
+    if !license::allows(&st.data_dir, license::Feature::UnlimitedCopy) {
+        env.free_cap = Some(camera::job::FreeCap { cap: usage::FREE_CLIPS_PER_MONTH, dir: st.data_dir.clone() });
+    }
     let job = Offload::new(&id, &label, camera_model, env);
     follow(app, job.clone());
     job.start();
@@ -316,6 +322,37 @@ fn license_view(data_dir: &std::path::Path) -> Value {
 #[tauri::command]
 fn license_state(state: Shared) -> Value {
     license_view(&state.lock().unwrap().data_dir)
+}
+
+/// What the current plan buys, for the usage meter and the Settings lock
+/// badges. `unlimited` is false on the free plan, which then reports the
+/// monthly cap and how much of it this month has used; `features` says which
+/// paid switches are unlocked. A development build unlocks everything (via
+/// `license::allows`), matching the running app.
+#[tauri::command]
+fn plan_state(state: Shared) -> Value {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    let allows = |f| license::allows(&data_dir, f);
+    let unlimited = allows(license::Feature::UnlimitedCopy);
+    let (cap, used) = if unlimited {
+        (Value::Null, Value::Null)
+    } else {
+        let cap = usage::FREE_CLIPS_PER_MONTH;
+        let used = usage::count(&data_dir, license::now());
+        (json!(cap), json!(used.min(cap)))
+    };
+    json!({
+        "unlimited": unlimited,
+        "cap": cap,
+        "used": used,
+        "features": {
+            "unlimited_copy": unlimited,
+            "verify": allows(license::Feature::Verify),
+            "cleanup": allows(license::Feature::Cleanup),
+            "cloud": allows(license::Feature::Cloud),
+        },
+        "license": license_view(&data_dir),
+    })
 }
 
 /// Turn on a paid plan: a license key (`OFFL-…`, swapped for a token at the
@@ -583,7 +620,8 @@ pub fn run() {
             cloud_resume,
             cloud_cancel,
             license_state,
-            license_activate
+            license_activate,
+            plan_state
         ])
         .run(tauri::generate_context!())
         .expect("error while running Offload");
