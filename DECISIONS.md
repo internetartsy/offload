@@ -9,6 +9,36 @@ decision is made that outlives the task: a trap found, a fix rejected, a
 convention settled. Do not record what the code already says plainly, and do
 not record task progress — that is what PRs are for.
 
+## 2026-12-09
+
+- **The login gate is off by default (`require_login`, hand-set), and stays off
+  until the auth Worker exists.** A session can only be issued by the Worker
+  (`api/auth` in offload-site, not built yet), so a default-on gate would lock
+  everyone out of a build where sign-in cannot complete. Turn it on by hand in
+  settings.json, exactly like `experimental_gopro`. Don't make it default-on,
+  and don't add an in-app switch, until Google sign-in is live end to end.
+- **The session token reuses the licence scheme, not a new one.** Same Ed25519
+  key as the checkout Worker (`license::PUBLIC_KEY`), same
+  `base64url(payload).base64url(sig)` shape, verified offline (`account.rs`).
+  One Worker key signs both licences and sessions; they never collide because
+  each is checked on its own route. The 30-day offline grace *is* the token's
+  own `expires_at`, so an offload in the field needs no connection. Don't invent
+  a second key or a server round-trip to keep someone signed in.
+- **Account login's backend is specced here, built in offload-site.** The whole
+  `/auth/google` + `/auth/apple` contract is in `docs/ACCOUNT-LOGIN.md`; the app
+  only *verifies* a Worker-signed session. Don't add an auth server to this
+  repo — the Worker half belongs with the checkout Worker in offload-site.
+- **Apple sign-in is a deliberate "coming soon" stub, blocked on setup, not
+  code.** It needs an Apple Developer account, a Services ID, an HTTPS return
+  URL (Apple forbids a loopback/localhost redirect — unlike Google), and the
+  signing entitlement the self-signed local build can't carry. Don't try to
+  wire it against localhost; it can't work.
+- **Debug builds sign in a local "dev" account so the gate is usable before the
+  Worker.** `account_sign_in_google` in a debug build writes a `{"dev": …}`
+  marker to `session.json`; a release build reports sign-in isn't set up. The
+  dev path is `#[cfg(debug_assertions)]` only — never reachable in a release
+  build, which requires a real Worker-signed token. Don't widen it.
+
 ## 2026-12-07
 
 - **Settings is a curated camera list, not the entire engine catalogue.**

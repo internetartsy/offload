@@ -67,6 +67,12 @@ const native = {
   cloudCancel: () => invoke("cloud_cancel"),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),
+  // App sign-in (account). `accountState` also says whether the app is gated
+  // (`require_login`), so the window only shows the login screen when it is.
+  accountState: () => invoke("account_state"),
+  accountSignInGoogle: () => invoke("account_sign_in_google"),
+  accountSignInApple: () => invoke("account_sign_in_apple"),
+  accountSignOut: () => invoke("account_sign_out"),
 };
 
 const engine = native;

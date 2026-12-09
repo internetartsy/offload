@@ -5,6 +5,7 @@
   import { Toaster } from "$lib/components/ui/sonner/index.js";
   import { api, appVersion, followOffload, inTauri, OUTSIDE_APP } from "$lib/native.js";
   import AppHeader from "$lib/components/offload/AppHeader.svelte";
+  import LoginScreen from "$lib/components/offload/LoginScreen.svelte";
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
   import OffloadView from "$lib/components/offload/OffloadView.svelte";
   import SaveDialog from "$lib/components/offload/SaveDialog.svelte";
@@ -25,6 +26,24 @@
   let asking = $state(null); // the camera whose save folder is being chosen
   let tab = $state("transfer"); // "transfer" | "settings"
   let showFeedback = $state(false);
+
+  // Sign-in gate. `account` is null until the first read, so the window never
+  // flashes before we know whether to show it. Gated only when the engine says
+  // `require_login` and nobody is signed in; outside the app it stays open.
+  let account = $state(null);
+  async function refreshAccount() {
+    if (!inTauri) {
+      account = { require_login: false, signed_in: false };
+      return;
+    }
+    try {
+      account = await api.accountState();
+    } catch {
+      account = { require_login: false, signed_in: false };
+    }
+  }
+  refreshAccount();
+  const locked = $derived(!!account?.require_login && !account?.signed_in);
 
   // Cmd+, (macOS) or Ctrl+, (Windows/Linux) flips to the Settings tab and back.
   function handleKeydown(e) {
@@ -144,6 +163,12 @@
 <ModeWatcher />
 <Toaster position="bottom-center" offset={48} />
 
+{#if account === null}
+  <!-- Resolving sign-in state: blank, so the window never flashes before the gate. -->
+  <div class="h-full" data-tauri-drag-region></div>
+{:else if locked}
+  <LoginScreen onSignedIn={refreshAccount} />
+{:else}
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
 <div class="relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
   <!-- The hero's light is the Transfer screen's; Settings keeps a plain surface. -->
@@ -196,3 +221,4 @@
     </button>
   </footer>
 </div>
+{/if}
