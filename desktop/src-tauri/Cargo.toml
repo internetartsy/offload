@@ -29,6 +29,12 @@ tauri-plugin-opener = "~2.7"
 # In-app updates: signed bundles from the public releases repo; process relaunches after.
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["native-tls", "zip"] }
 tauri-plugin-process = "~2.4"
+# offload:// links: a license key in an email opens the app with the key filled
+# in (never redeemed until the person presses Activate). Rust side only.
+tauri-plugin-deep-link = "~2.6"
+# Copy text from Rust (the `copy_text` command), which works in every webview,
+# unlike navigator.clipboard on Linux. Rust side only, no npm package.
+tauri-plugin-clipboard-manager = "~2.5"
 # The engine: camera, cloud backup, licences (core/, no Tauri).
 offload-core = { path = "core" }
 serde = { version = "1", features = ["derive"] }
