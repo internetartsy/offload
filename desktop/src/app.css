@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* LayerChart (the copy-history chart) in the app's own colours. */
+@import "layerchart/shadcn-svelte.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

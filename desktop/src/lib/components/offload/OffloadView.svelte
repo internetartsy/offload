@@ -1,4 +1,5 @@
 <script>
+  import NumberFlow from "@number-flow/svelte";
   import { fileManager, wifiHint } from "$lib/platform.js";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Camera from "@lucide/svelte/icons/camera";
@@ -9,7 +10,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Progress } from "$lib/components/ui/progress/index.js";
-  import { api } from "$lib/native.js";
+  import { api, copyText } from "$lib/native.js";
   import { bytes, duration, rate } from "$lib/format.js";
   import Stepper from "./Stepper.svelte";
   import FileList from "./FileList.svelte";
@@ -72,7 +73,7 @@
   let pathCopied = $state(false);
   async function copyPath() {
     try {
-      await navigator.clipboard.writeText(job.destination);
+      await copyText(job.destination);
       pathCopied = true;
       setTimeout(() => (pathCopied = false), 1500);
     } catch {
@@ -84,7 +85,7 @@
   let logCopied = $state(false);
   async function copyLog() {
     try {
-      await navigator.clipboard.writeText(job.log.join("\n"));
+      await copyText(job.log.join("\n"));
       logCopied = true;
       setTimeout(() => (logCopied = false), 1500);
     } catch {
@@ -184,7 +185,7 @@
       <div class="mt-5 rounded-lg bg-background p-4">
         <div class="flex items-baseline justify-between gap-3">
           <div class="text-sm font-medium tabular-nums">
-            {totals.copied} of {totals.new} chosen files
+            <NumberFlow value={totals.copied} /> of {totals.new} chosen files
             {#if totals.skipped}<span class="font-normal text-muted-foreground"> · {totals.skipped} already here</span>{/if}
             {#if totals.stopped}<span class="font-normal text-muted-foreground"> · {totals.stopped} stopped</span>{/if}
           </div>

@@ -67,6 +67,11 @@ const native = {
   cloudCancel: () => invoke("cloud_cancel"),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),
+  /** Motion (gyro) and GPS data in a saved clip; null when it carries none. */
+  clipTelemetry: (path) => invoke("clip_telemetry", { path }),
+  /** A license key an offload:// link brought, once (null when none). */
+  takeLinkKey: () => invoke("take_link_key"),
+  saveSupportBundle: (path) => invoke("save_support_bundle", { path }),
 };
 
 const engine = native;
@@ -107,6 +112,20 @@ export const api = {
     await revealItemInDir(target);
   },
 
+  /**
+   * Save a support file (.zip): the last connection log with passwords, keys,
+   * emails and home folders removed, plus the app version. Resolves to the
+   * path, or null when the person cancelled the save dialog. Nothing is sent.
+   */
+  async saveSupportBundle() {
+    if (!inTauri) throw new Error(OUTSIDE_APP);
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const path = await save({ title: "Save a support file", defaultPath: "offload-support.zip", filters: [{ name: "Zip", extensions: ["zip"] }] });
+    if (!path) return null;
+    await engine.saveSupportBundle(String(path));
+    return String(path);
+  },
+
   /** Open a URL in the system browser. */
   async openUrl(url) {
     if (!inTauri) throw new Error(OUTSIDE_APP);
@@ -123,4 +142,31 @@ export async function freeSpace(path) {
 /** The app's version from Cargo.toml. */
 export async function appVersion() {
   return invoke("app_version");
+}
+
+/**
+ * Put text on the clipboard. Inside the app it goes through Rust (the
+ * clipboard plugin), which works in every webview; navigator.clipboard is
+ * unreliable in WebKitGTK on Linux.
+ */
+export async function copyText(text) {
+  if (inTauri) return invoke("copy_text", { text });
+  await navigator.clipboard.writeText(text);
+}
+
+/**
+ * A license key from an offload:// link: `onKey` gets the one that opened
+ * the app (if any) and each one that arrives while it runs. The key is only
+ * filled in; the person still presses Activate. Returns a stop function.
+ * @param {(key: string) => void} onKey
+ */
+export async function followLinkKeys(onKey) {
+  if (!inTauri) return () => {};
+  const waiting = await native.takeLinkKey().catch(() => null);
+  if (waiting) onKey(waiting);
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://link", async () => {
+    const key = await native.takeLinkKey().catch(() => null);
+    if (key) onKey(key);
+  });
 }
