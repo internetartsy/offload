@@ -662,7 +662,8 @@ pub fn run() {
         builder
             .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
             .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED).build())
-            .plugin(tauri_plugin_autostart::Builder::new().app_name("Offload").macos_launcher(tauri_plugin_autostart::MacosLauncher::LaunchAgent).build())
+            // macOS uses a LaunchAgent, the plugin's default (its setter only exists on macOS).
+            .plugin(tauri_plugin_autostart::Builder::new().app_name("Offload").build())
     };
     builder
         .plugin(tauri_plugin_notification::init())
