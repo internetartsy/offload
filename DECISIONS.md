@@ -9,6 +9,19 @@ decision is made that outlives the task: a trap found, a fix rejected, a
 convention settled. Do not record what the code already says plainly, and do
 not record task progress — that is what PRs are for.
 
+## 2026-12-20
+
+- **Cloud destinations take plain http:// only on this network.** WebDAV
+  sends its password with every request, so http:// to a server on the
+  internet would put the password and the footage on the wire unencrypted.
+  `endpoint_ok` in `cloud/config.rs` allows http:// for localhost, `.local`,
+  `.lan`, `.home.arpa`, `.internal`, dotless names and private/link-local
+  addresses, and `open_opendal` re-checks, so a destination saved by an older
+  version is refused too. An address with `user:password@` is refused: the
+  destinations file is plain JSON and the password belongs in the keychain.
+  Don't loosen this to "any http://" for a NAS reached by a public name; that
+  NAS can use https://.
+
 ## 2026-12-07
 
 - **Settings is a curated camera list, not the entire engine catalogue.**

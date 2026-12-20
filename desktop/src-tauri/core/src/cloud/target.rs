@@ -45,6 +45,10 @@ pub fn open(dest: &Destination, secret: Option<&str>) -> Result<Box<dyn CloudTar
 
 /// The opendal-backed destinations: WebDAV, S3 and a folder.
 pub fn open_opendal(dest: &Destination, secret: Option<&str>) -> Result<OpendalTarget, String> {
+    // Checked again here, not only when saving: a destination saved by an
+    // older version may point plain http:// at a server on the internet,
+    // and its password must not go out unencrypted.
+    dest.validate()?;
     let secret = || secret.filter(|s| !s.is_empty()).ok_or_else(|| "No password saved for this destination. Edit it and enter the password again.".to_string());
     let op = match &dest.kind {
         Kind::Webdav { endpoint, username, root } => {
@@ -204,6 +208,8 @@ mod tests {
             kind: Kind::Webdav { endpoint: "https://nas.local/dav".into(), username: "mic".into(), root: String::new() },
         };
         assert!(open(&dest, None).err().unwrap().contains("No password saved"));
+        let public = Destination { kind: Kind::Webdav { endpoint: "http://dav.example.com/dav".into(), username: "mic".into(), root: String::new() }, ..dest };
+        assert!(open(&public, Some("pw")).err().unwrap().contains("https://"));
         assert_eq!(root_or_default(""), "/");
         assert_eq!(root_or_default("Offload/"), "/Offload");
     }
