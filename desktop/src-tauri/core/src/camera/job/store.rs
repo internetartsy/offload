@@ -4,9 +4,17 @@
 
 use super::*;
 
+/// Hashes of a copy that was checked end to end: the stream from the camera
+/// and the file on disk matched under BLAKE3, and `sha256` is the stream's
+/// SHA-256 for cloud backup.
+pub(super) struct Digests {
+    pub sha256: String,
+    pub blake3: String,
+}
+
 /// Whether a finished file may be deleted from the camera card. Only when the
 /// person turned cleanup on **and** the saved file was proved identical to
-/// what the camera sent (a whole-file SHA-256, read back from disk). With
+/// what the camera sent (a whole-file BLAKE3, read back from disk). With
 /// verification off, or a resumed copy that could not be hashed whole, the
 /// card keeps the file: an unverified copy is never the only copy.
 pub fn may_remove_from_card(cleanup_on: bool, whole_file_digest: Option<&str>) -> bool {
@@ -113,13 +121,12 @@ impl Offload {
         }
     }
 
-    /// SHA-256 of a file on disk, streamed so a 4 GB clip costs one buffer.
+    /// BLAKE3 of a file on disk, streamed so a 4 GB clip costs one buffer.
     /// Returns None if the file cannot be read; the copy still counts as done
     /// (the size check already passed), it is just not marked verified.
-    pub(super) fn sha256_of(path: &Path) -> Option<String> {
-        use sha2::{Digest, Sha256};
+    pub(super) fn blake3_of(path: &Path) -> Option<String> {
         let mut file = fs::File::open(path).ok()?;
-        let mut hasher = Sha256::new();
+        let mut hasher = blake3::Hasher::new();
         let mut buf = vec![0u8; 1 << 20];
         loop {
             let n = std::io::Read::read(&mut file, &mut buf).ok()?;
@@ -128,7 +135,7 @@ impl Offload {
             }
             hasher.update(&buf[..n]);
         }
-        Some(format!("{:x}", hasher.finalize()))
+        Some(hasher.finalize().to_hex().to_string())
     }
 
     /// Delete one file from the camera card. Only ever called from the
@@ -144,10 +151,15 @@ impl Offload {
         }
     }
 
-    pub(super) fn remember(&self, media: &MediaFile, local: &Path, size: u64, checksum: Option<&str>) {
+    /// Ledger entries: `{"local", "bytes", "sha256"?, "blake3"?}`. Entries
+    /// written before BLAKE3 have only `sha256`; both are read the same way.
+    /// `blake3` marks an entry whose copy was checked with BLAKE3, and
+    /// `sha256` stays because cloud backup keys its uploads on it.
+    pub(super) fn remember(&self, media: &MediaFile, local: &Path, size: u64, checksum: Option<&Digests>) {
         let mut entry = json!({"local": local.to_string_lossy(), "bytes": size});
-        if let Some(sum) = checksum {
-            entry["sha256"] = json!(sum);
+        if let Some(d) = checksum {
+            entry["sha256"] = json!(d.sha256);
+            entry["blake3"] = json!(d.blake3);
         }
         let key = self.ledger_key(media);
         let mut cache = self.inner.ledger.lock().unwrap();
