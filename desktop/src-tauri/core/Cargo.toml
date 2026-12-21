@@ -21,6 +21,21 @@ uuid = { version = "1", features = ["v4"] }
 rand = "0.8"
 sha2 = "0.10"
 sha1_smol = "1"
+# Copy check: the stream and the saved file are compared with BLAKE3, which
+# re-reads a 4 GB clip several times faster than SHA-256. SHA-256 is still
+# taken from the stream, because cloud backup keys its uploads on it.
+blake3 = "~1.8"
+# Motion and GPS data in a saved clip (core/src/camera/telemetry.rs), the
+# library behind Gyroflow. Read only.
+telemetry-parser = "~0.4.0"
+# Writes a clip's GPS route as a .gpx file beside it (new file only, never overwrites).
+gpx = "~0.10"
+# The point and timestamp types gpx's API takes (already pulled in by gpx).
+geo-types = "0.7"
+time = "0.3"
+# Support bundle: the redacted log and app facts in one .zip the person saves
+# (core/src/bundle.rs). Deflate only; the version the updater already uses.
+zip = { version = "~9.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Cloud backup: one upload path for WebDAV (Nextcloud, your own server), S3
 # (AWS, R2, MinIO) and a mounted folder; secrets live in the OS keychain.
 opendal = { version = "~0.59.4", default-features = false, features = ["services-webdav", "services-s3", "services-fs", "services-memory", "http-transport-reqwest-native-tls", "executors-tokio", "layers-retry"] }
@@ -35,9 +50,14 @@ reqwest = { version = "0.13", default-features = false, features = ["native-tls"
 # claim rather than trust it; `shasum` is not available on Windows runners.
 # Log redaction before a support report leaves the computer (core/src/redact.rs).
 regex = "1.13.1"
+# Clip metadata (record time, length, size, GPS) read from the saved MP4/MOV, no ffmpeg (camera/clip_info.rs).
+nom-exif = "~3.8"
 
 [dev-dependencies]
 sha2 = "0.10"
+# Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).
+proptest = { version = "~1.12", default-features = false, features = ["std"] }
+insta = "~1.49"
 
 # Read Apple's Bluetooth permission without triggering the prompt (already in
 # the tree via btleplug). The same CBManager class property serves iPadOS.

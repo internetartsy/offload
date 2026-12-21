@@ -4,6 +4,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { freeSpace } from "$lib/native.js";
   import { bytes } from "$lib/format.js";
+  import { IsDocumentVisible } from "runed";
 
   /**
    * After connecting: what is on the card, what is chosen, and whether it fits
@@ -13,7 +14,11 @@
   const RESERVE = 1e9;
 
   let free = $state(null);
+  // While the window is hidden the free space isn't on screen, so it isn't
+  // read; it is read again the moment the window comes back.
+  const visible = new IsDocumentVisible();
   $effect(() => {
+    if (!visible.current) return;
     let alive = true;
     let timer;
     async function read() {

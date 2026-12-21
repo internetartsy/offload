@@ -8,8 +8,10 @@
   import Check from "@lucide/svelte/icons/check";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import { m } from "$lib/paraglide/messages.js";
   import { toast } from "svelte-sonner";
-  import { inTauri } from "$lib/native.js";
+  import { api, copyText, inTauri } from "$lib/native.js";
+  import FileArchive from "@lucide/svelte/icons/file-archive";
 
   let { onClose, version = "", capabilities = null } = $props();
 
@@ -49,14 +51,25 @@ ${message.trim() || "(No additional details provided)"}
   async function copyDiagnostics() {
     const text = getDiagnostics();
     try {
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(text);
-      }
+      await copyText(text);
       copied = true;
       toast.success("Feedback & diagnostics copied to clipboard!");
       setTimeout(() => (copied = false), 2500);
     } catch {
       toast.error("Could not copy to clipboard");
+    }
+  }
+
+  let saving = $state(false);
+  async function saveBundle() {
+    saving = true;
+    try {
+      const path = await api.saveSupportBundle();
+      if (path) toast.success(m.support_file_saved());
+    } catch (e) {
+      toast.error(e?.message ?? m.support_file_failed());
+    } finally {
+      saving = false;
     }
   }
 
@@ -152,6 +165,18 @@ ${message.trim() || "(No additional details provided)"}
         <div class="font-medium text-foreground">Included with your message</div>
         <p>App version, system and Bluetooth permission. Nothing else: no file names, no footage.</p>
       </div>
+
+      {#if inTauri}
+        <div class="flex items-start gap-3 rounded-xl border p-3 text-[11.5px] text-muted-foreground">
+          <p class="flex-1">
+            <span class="block font-medium text-foreground">{m.support_file_title()}</span>
+            {m.support_file_body()}
+          </p>
+          <Button size="sm" variant="outline" onclick={saveBundle} disabled={saving} class="shrink-0 gap-1.5 text-[12px]">
+            <FileArchive class="size-3.5" /> {m.support_file_save()}
+          </Button>
+        </div>
+      {/if}
     </div>
 
     <div class="px-6 py-3.5 border-t bg-muted/30 flex items-center justify-between gap-2">

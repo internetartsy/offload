@@ -23,12 +23,32 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "~2.12", features = ["tray-icon"] }
+tauri = { version = "~2.12", features = ["tray-icon", "protocol-asset"] }
 tauri-plugin-dialog = "~2.8"
 tauri-plugin-opener = "~2.7"
 # In-app updates: signed bundles from the public releases repo; process relaunches after.
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["native-tls", "zip"] }
 tauri-plugin-process = "~2.4"
+# offload:// links: a license key in an email opens the app with the key filled
+# in (never redeemed until the person presses Activate). Rust side only.
+tauri-plugin-deep-link = "~2.6"
+# Copy text from Rust (the `copy_text` command), which works in every webview,
+# unlike navigator.clipboard on Linux. Rust side only, no npm package.
+tauri-plugin-clipboard-manager = "~2.5"
+# A finished or failed copy tells you so while Offload is in the background.
+tauri-plugin-notification = "~2.8"
+# Rotating log files in the app's logs folder, with the libraries' own warnings
+# (Bluetooth, uploads) next to last-connection.log, for support.
+tauri-plugin-log = "~2.10"
+log = "0.4"
+# Exact OS name, version and CPU for the support zip (Rust side only, no npm package).
+tauri-plugin-os = "~2.4"
+# Turns off browser shortcuts in the shipped app (reload, find, print, save page).
+# 6.0.1: 6.0.2 needs Rust 1.95 and the floor is 1.90.
+tauri-plugin-prevent-default = "=6.0.1"
+# Watches the save folder so History notices footage moved or deleted outside Offload.
+# 8.2: 9.x needs Rust 1.91 and the floor is 1.90.
+notify = { version = "~8.2", default-features = false, features = ["macos_fsevent"] }
 # The engine: camera, cloud backup, licences (core/, no Tauri).
 offload-core = { path = "core" }
 serde = { version = "1", features = ["derive"] }
@@ -37,6 +57,19 @@ fs4 = "1.1"
 uuid = { version = "1", features = ["v4"] }
 # The daily licence re-check's sleep (already in the tree through the engine).
 tokio = { version = "1", features = ["time"] }
+
+# Desktop-only plugins (none of them builds for iPadOS or Android).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Opening Offload again brings up the window already open, so two copies never
+# fight over the camera's Bluetooth and Wi-Fi.
+tauri-plugin-single-instance = "~2.5"
+# Reopen at the size and place the window was left. Pinned: 2.5.1 needs Rust
+# 1.94 and this crate's floor is 1.90.
+tauri-plugin-window-state = "=2.5.0"
+# Open at login, only when the person turns it on in Settings.
+tauri-plugin-autostart = "~2.7"
+# Keep the computer from idle-sleeping while a copy runs (the display may still sleep).
+keepawake = "~0.6"
 
 [profile.release]
 codegen-units = 1

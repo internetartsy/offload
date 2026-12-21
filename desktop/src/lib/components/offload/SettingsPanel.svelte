@@ -16,9 +16,13 @@
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import FolderTree from "@lucide/svelte/icons/folder-tree";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import LogIn from "@lucide/svelte/icons/log-in";
+  import Info from "@lucide/svelte/icons/info";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { platform } from "$lib/platform.js";
 
   /** Settings tab: where copies go and how they are filed. `busy` locks both while a copy runs. */
-  let { busy = false } = $props();
+  let { busy = false, onShowGuide, onShowLicences } = $props();
 
   // The page's groups, in order: the jump bar and the headings read this.
   const GROUPS = [
@@ -26,6 +30,7 @@
     { id: "settings-how", label: "How they're copied" },
     { id: "settings-cameras", label: "Cameras" },
     { id: "settings-cloud", label: "Cloud" },
+    { id: "settings-about", label: "About" },
   ];
   // Scroll, don't navigate: the window has no routes, and a #hash would stay behind.
   function jump(e, id) {
@@ -71,6 +76,30 @@
       settings = await api.setVerifyCopies(on);
     } catch (e) {
       settings = before;
+      toast.error(e.message);
+    }
+  }
+
+  // Open at login: desktop only, and off until the person turns it on.
+  const desktop = platform !== "ipad" && platform !== "android";
+  let atLogin = $state(null);
+  async function loadLogin() {
+    if (!inTauri || !desktop) return;
+    try {
+      atLogin = await api.launchAtLogin();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
+  loadLogin();
+
+  async function setLogin(on) {
+    const before = atLogin;
+    atLogin = on;
+    try {
+      atLogin = await api.setLaunchAtLogin(on);
+    } catch (e) {
+      atLogin = before;
       toast.error(e.message);
     }
   }
@@ -183,12 +212,38 @@
     </SectionHead>
   </section>
 
+  {#if desktop}
+    <section class="rounded-2xl border bg-card p-5 shadow-sm">
+      <SectionHead icon={LogIn} title="Open at login" id="login-label" helpId="login-help">
+        Offload opens when you log in, ready for the next camera.
+        {#snippet aside()}
+          <Switch
+            aria-labelledby="login-label"
+            aria-describedby="login-help"
+            checked={atLogin === true}
+            disabled={atLogin === null}
+            onCheckedChange={setLogin}
+          />
+        {/snippet}
+      </SectionHead>
+    </section>
+  {/if}
+
   {@render group("settings-cameras")}
   <CameraList />
   <HistoryPanel />
 
   {@render group("settings-cloud")}
   <CloudSettings />
+
+  {@render group("settings-about")}
+  <section class="rounded-2xl border bg-card p-5 shadow-sm">
+    <SectionHead icon={Info} title="Help and licences">The short tour of the start screen, and the open-source libraries Offload is built on.</SectionHead>
+    <div class="mt-3 flex flex-wrap gap-2">
+      <Button variant="outline" size="sm" onclick={() => onShowGuide?.()}>Show the guide again</Button>
+      <Button variant="outline" size="sm" onclick={() => onShowLicences?.()}>Open-source licences</Button>
+    </div>
+  </section>
 
   {#if busy}
     <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder and filing can change once it finishes.</p>

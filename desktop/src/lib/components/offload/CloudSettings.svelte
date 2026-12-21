@@ -5,7 +5,7 @@
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { api, inTauri } from "$lib/native.js";
+  import { api, followLinkKeys, inTauri } from "$lib/native.js";
   import { PRICING_URL } from "$lib/plans.js";
   import CloudDestinations from "./CloudDestinations.svelte";
 
@@ -21,6 +21,20 @@
    */
   let cloud = $state(null);
   let code = $state("");
+  // An offload://license?key=… link fills the key in; Activate stays the
+  // person's step, so a link never turns a plan on by itself.
+  $effect(() => {
+    let stop = () => {};
+    let gone = false;
+    followLinkKeys((key) => {
+      code = key;
+      toast.info("License key filled in from the link. Press Activate to use it.");
+    }).then((s) => (gone ? s() : (stop = s)));
+    return () => {
+      gone = true;
+      stop();
+    };
+  });
   let busy = $state(false);
 
   const paid = $derived(Boolean(cloud?.plan?.cloud_backup));

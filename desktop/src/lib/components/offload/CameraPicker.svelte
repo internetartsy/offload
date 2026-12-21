@@ -1,6 +1,5 @@
 <script>
   import { bluetoothHint } from "$lib/platform.js";
-  import Bluetooth from "@lucide/svelte/icons/bluetooth";
   import Camera from "@lucide/svelte/icons/camera";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -129,7 +128,7 @@
       cable, no phone, no cloud.
     </p>
     <div class="rise-in relative mt-5 flex justify-center [animation-delay:180ms]">
-      <Button size="lg" class="press min-w-44 shadow-[0_12px_24px_-14px_rgb(0_0_0/0.8)]" onclick={scan} disabled={busy || scanning} aria-describedby="scan-status">
+      <Button size="lg" data-guide="find-camera" class="press min-w-44 shadow-[0_12px_24px_-14px_rgb(0_0_0/0.8)]" onclick={scan} disabled={busy || scanning} aria-describedby="scan-status">
         {#if scanning}<Loader class="animate-spin" />{:else}<Wifi />{/if}
         {scanning ? "Searching…" : cameras ? "Search again" : "Find my camera"}
       </Button>
