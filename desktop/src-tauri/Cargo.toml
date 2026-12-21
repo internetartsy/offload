@@ -35,6 +35,12 @@ tauri-plugin-deep-link = "~2.6"
 # Copy text from Rust (the `copy_text` command), which works in every webview,
 # unlike navigator.clipboard on Linux. Rust side only, no npm package.
 tauri-plugin-clipboard-manager = "~2.5"
+# A finished or failed copy tells you so while Offload is in the background.
+tauri-plugin-notification = "~2.8"
+# Rotating log files in the app's logs folder, with the libraries' own warnings
+# (Bluetooth, uploads) next to last-connection.log, for support.
+tauri-plugin-log = "~2.10"
+log = "0.4"
 # The engine: camera, cloud backup, licences (core/, no Tauri).
 offload-core = { path = "core" }
 serde = { version = "1", features = ["derive"] }
@@ -43,6 +49,19 @@ fs4 = "1.1"
 uuid = { version = "1", features = ["v4"] }
 # The daily licence re-check's sleep (already in the tree through the engine).
 tokio = { version = "1", features = ["time"] }
+
+# Desktop-only plugins (none of them builds for iPadOS or Android).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Opening Offload again brings up the window already open, so two copies never
+# fight over the camera's Bluetooth and Wi-Fi.
+tauri-plugin-single-instance = "~2.5"
+# Reopen at the size and place the window was left. Pinned: 2.5.1 needs Rust
+# 1.94 and this crate's floor is 1.90.
+tauri-plugin-window-state = "=2.5.0"
+# Open at login, only when the person turns it on in Settings.
+tauri-plugin-autostart = "~2.7"
+# Keep the computer from idle-sleeping while a copy runs (the display may still sleep).
+keepawake = "~0.6"
 
 [profile.release]
 codegen-units = 1

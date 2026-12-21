@@ -51,6 +51,11 @@ const native = {
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
   copyHistory: () => invoke("copy_history"),
+  /** A saved clip's record time, length, frame size and GPS (when the camera wrote it). */
+  clipInfo: (path) => invoke("clip_info", { path }),
+  /** Whether Offload opens at login (Mac, Windows, Ubuntu); off unless turned on. */
+  launchAtLogin: () => invoke("launch_at_login"),
+  setLaunchAtLogin: (enabled) => invoke("set_launch_at_login", { enabled }),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
   quit: () => invoke("quit_app"),
   // Cloud backup (paid plans): sends finished copies on to the person's cloud.

@@ -155,6 +155,10 @@ fn follow(app: AppHandle, job: Offload) {
         let _ = changed.try_send(());
     }));
     std::thread::spawn(move || {
+        // Held for the whole job (choosing included): a computer that
+        // idle-sleeps drops the camera's Wi-Fi and the copy with it.
+        #[cfg(desktop)]
+        let _awake = stay_awake(&job);
         let mut last = Value::Null;
         loop {
             // The timeout is only a backstop for the end of the job.
@@ -170,10 +174,124 @@ fn follow(app: AppHandle, job: Offload) {
                 if snap != last {
                     let _ = app.emit(OFFLOAD_EVENT, &snap);
                 }
+                log::info!("copy from {} ended: {}", snap["camera"]["model"].as_str().unwrap_or("a camera"), snap["phase"].as_str().unwrap_or("?"));
+                notify_finish(&app, &snap);
                 break;
             }
         }
     });
+}
+
+/// Keep the computer from idle-sleeping until the guard drops. Failing to get
+/// it is logged and the copy carries on: it only matters on a long copy.
+#[cfg(desktop)]
+fn stay_awake(job: &Offload) -> Option<keepawake::KeepAwake> {
+    match keepawake::Builder::default()
+        .idle(true)
+        .reason("Copying footage from a camera")
+        .app_name("Offload")
+        .app_reverse_domain("app.offload.desktop")
+        .create()
+    {
+        Ok(guard) => Some(guard),
+        Err(e) => {
+            job.log(&format!("keep awake: unavailable ({e})"));
+            None
+        }
+    }
+}
+
+/// The system notification for a finished job: a title and one line, or
+/// `None` when there is nothing to say (a copy the person cancelled). Never
+/// carries the error text or file names: a notification can show on a
+/// locked screen.
+fn finish_notice(snap: &Value) -> Option<(String, String)> {
+    let camera = snap["camera"]["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("the camera");
+    let count = |key: &str| snap["totals"][key].as_u64().unwrap_or(0);
+    let clips = |n: u64| if n == 1 { "1 clip".to_string() } else { format!("{n} clips") };
+    let (copied, failed) = (count("copied"), count("failed"));
+    match snap["phase"].as_str()? {
+        "done" if failed > 0 => Some(("Copy finished with problems".into(), format!("{} copied from {camera}; {} couldn't be copied.", clips(copied), clips(failed)))),
+        "done" if copied == 0 => Some(("Nothing new to copy".into(), format!("Everything on {camera} is already copied."))),
+        "done" => Some(("Copy finished".into(), format!("{} copied from {camera}.", clips(copied)))),
+        "error" => Some(("Copy stopped".into(), format!("The copy from {camera} stopped. Open Offload to see why."))),
+        _ => None,
+    }
+}
+
+/// Show [`finish_notice`] unless the window already has the person's
+/// attention: a notification on top of the screen they're looking at is noise.
+fn notify_finish(app: &AppHandle, snap: &Value) {
+    use tauri_plugin_notification::NotificationExt;
+    let focused = app.get_webview_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false);
+    let Some((title, body)) = finish_notice(snap).filter(|_| !focused) else { return };
+    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+        log::warn!("notification: {e}");
+    }
+}
+
+/// Bring the open window forward: what a second launch does instead of
+/// starting another copy of the app.
+#[cfg(desktop)]
+fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Whether Offload opens at login (Settings). Off unless the person turned it on.
+#[tauri::command]
+fn launch_at_login(app: AppHandle) -> Result<bool, String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        app.autolaunch().is_enabled().map_err(|e| format!("can't read the login setting: {e}"))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+fn set_launch_at_login(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        let launcher = app.autolaunch();
+        let done = if enabled { launcher.enable() } else { launcher.disable() };
+        done.map_err(|e| format!("can't change the login setting: {e}"))?;
+        launcher.is_enabled().map_err(|e| format!("can't read the login setting: {e}"))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, enabled);
+        Err("opening at login is only on Mac, Windows and Ubuntu".into())
+    }
+}
+
+/// The app's own log file, `logs/offload.log` beside `last-connection.log`:
+/// warnings from the libraries (Bluetooth, uploads, updates) plus a line per
+/// copy. Rotates at 2 MB, keeping three files. Every line goes through
+/// [`redact::redact`] before it is written, so nothing on disk needs cleaning
+/// again before support sees it.
+fn app_log(logs: PathBuf) -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
+    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).ok();
+    tauri_plugin_log::Builder::new()
+        .clear_targets()
+        .target(Target::new(TargetKind::Folder { path: logs, file_name: Some("offload".into()) }))
+        .level(log::LevelFilter::Info)
+        .max_file_size(2_000_000)
+        .rotation_strategy(RotationStrategy::KeepSome(3))
+        .format(move |out, message, record| {
+            let line = format!("{} {} {}: {message}", TimezoneStrategy::UseLocal.get_now(), record.level(), record.target());
+            out.finish(format_args!("{}", redact::redact(&line, home.as_deref(), &[])))
+        })
+        .build()
 }
 
 fn running(state: &Shared) -> Result<Offload, String> {
@@ -279,6 +397,13 @@ fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
 /// How much Offload has copied, per camera, per save folder and per shoot
 /// month, from the ledger in the current and recent save folders. A folder
 /// on a drive that is not connected is reported, not skipped.
+/// A saved clip's own metadata (record time, length, frame size, GPS when the
+/// camera wrote standard location tags). Read-only.
+#[tauri::command]
+fn clip_info(path: String) -> Result<camera::clip_info::ClipInfo, String> {
+    camera::clip_info::read(std::path::Path::new(&path))
+}
+
 #[tauri::command]
 fn copy_history(state: Shared) -> Value {
     let folders = state.lock().unwrap().places.history_folders();
@@ -601,7 +726,20 @@ fn take_links(app: &AppHandle, urls: Vec<tauri::Url>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Desktop only. Single-instance goes first, so a second launch hands over
+    // before anything else starts (Bluetooth above all).
+    #[cfg(desktop)]
+    let builder = {
+        use tauri_plugin_window_state::StateFlags;
+        builder
+            .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+            .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED).build())
+            // macOS uses a LaunchAgent, the plugin's default (its setter only exists on macOS).
+            .plugin(tauri_plugin_autostart::Builder::new().app_name("Offload").build())
+    };
+    builder
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -611,6 +749,8 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
+            app.handle().plugin(app_log(data_dir.join("logs")))?;
+            log::info!("Offload {} on {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
@@ -654,6 +794,9 @@ pub fn run() {
             set_sort_mode,
             set_verify_copies,
             copy_history,
+            clip_info,
+            launch_at_login,
+            set_launch_at_login,
             cloud_state,
             cloud_save_destination,
             cloud_remove_destination,
@@ -691,6 +834,28 @@ mod tests {
     #[test]
     fn version_comes_from_cargo() {
         assert_eq!(super::app_version(), env!("CARGO_PKG_VERSION"));
+    }
+
+    fn snap(phase: &str, copied: u64, failed: u64) -> serde_json::Value {
+        serde_json::json!({"phase": phase, "error": "Wi-Fi password hunter2 refused", "camera": {"name": "Osmo Pocket 3"}, "totals": {"copied": copied, "failed": failed}})
+    }
+
+    #[test]
+    fn finish_notice_says_what_happened_in_one_line() {
+        let say = |s| super::finish_notice(&s).map(|(t, b)| format!("{t}: {b}"));
+        assert_eq!(say(snap("done", 12, 0)).unwrap(), "Copy finished: 12 clips copied from Osmo Pocket 3.");
+        assert_eq!(say(snap("done", 1, 0)).unwrap(), "Copy finished: 1 clip copied from Osmo Pocket 3.");
+        assert_eq!(say(snap("done", 3, 1)).unwrap(), "Copy finished with problems: 3 clips copied from Osmo Pocket 3; 1 clip couldn't be copied.");
+        assert_eq!(say(snap("done", 0, 0)).unwrap(), "Nothing new to copy: Everything on Osmo Pocket 3 is already copied.");
+        assert_eq!(say(snap("cancelled", 2, 0)), None);
+        assert_eq!(say(snap("copying", 2, 0)), None);
+    }
+
+    #[test]
+    fn finish_notice_never_shows_the_error_text() {
+        let (_, body) = super::finish_notice(&snap("error", 0, 0)).unwrap();
+        assert!(!body.contains("hunter2"), "{body}");
+        assert!(body.contains("Osmo Pocket 3"));
     }
 
     #[test]
