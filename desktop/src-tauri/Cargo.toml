@@ -69,6 +69,13 @@ tauri-plugin-single-instance = "~2.5"
 tauri-plugin-window-state = "=2.5.0"
 # Open at login, only when the person turns it on in Settings.
 tauri-plugin-autostart = "~2.7"
+# Drag a copied clip out of Offload into Finder, Explorer or an editor's bin.
+# The crate behind tauri-plugin-drag, used through our own `drag_out` command
+# so the window can only drag files in a save folder. 2.2 needs Tauri 2.13.
+drag = "~2.1.1"
+# Settings → General: a key anywhere on the computer that brings Offload
+# forward and looks for the camera (off unless turned on).
+tauri-plugin-global-shortcut = "~2.3"
 # Keep the computer from idle-sleeping while a copy runs (the display may still sleep).
 keepawake = "~0.6"
 

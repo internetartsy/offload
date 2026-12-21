@@ -410,6 +410,49 @@ fn set_share_usage(state: Shared, enabled: bool) -> Result<Value, String> {
     Ok(st.places.view())
 }
 
+/// The key that brings Offload forward and looks for the camera.
+#[cfg(desktop)]
+const FIND_KEY: &str = "CommandOrControl+Shift+O";
+
+/// Register or drop the find-my-camera key. Fails when another app already
+/// holds that combination; the setting is then left off.
+#[cfg(desktop)]
+fn apply_find_shortcut(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+    let keys = app.global_shortcut();
+    if !enabled {
+        return if keys.is_registered(FIND_KEY) { keys.unregister(FIND_KEY).map_err(|e| e.to_string()) } else { Ok(()) };
+    }
+    if keys.is_registered(FIND_KEY) {
+        return Ok(());
+    }
+    keys.on_shortcut(FIND_KEY, |app, _key, event| {
+        if event.state == ShortcutState::Pressed {
+            show_main(app);
+            let _ = app.emit("offload://find-camera", ());
+        }
+    })
+    .map_err(|_| "Another app already uses that key combination, so the shortcut is off.".to_string())
+}
+
+/// Settings → General: the find-my-camera key on or off. Saved only once
+/// the key is actually registered (or dropped).
+#[tauri::command]
+fn set_find_shortcut(app: AppHandle, state: Shared, enabled: bool) -> Result<Value, String> {
+    #[cfg(desktop)]
+    apply_find_shortcut(&app, enabled)?;
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        if enabled {
+            return Err("The shortcut is only on Mac, Windows and Ubuntu.".into());
+        }
+    }
+    let st = state.lock().unwrap();
+    st.places.set_find_shortcut(enabled)?;
+    Ok(st.places.view())
+}
+
 /// Settings → Notifications: the "copy finished" notification on or off.
 #[tauri::command]
 fn set_notifications(state: Shared, enabled: bool) -> Result<Value, String> {
@@ -879,6 +922,39 @@ fn allow_photos(app: AppHandle, state: Shared, paths: Vec<String>) -> Vec<String
         .collect()
 }
 
+/// Drag a copied clip or photo out of Offload into Finder, Explorer or an
+/// editor. Called as the mouse goes down on a row's handle; the operating
+/// system then copies the file where it is dropped (never moves it).
+#[tauri::command]
+fn drag_out(app: AppHandle, window: tauri::Window, state: Shared, path: String) -> Result<(), String> {
+    let file = camera::saved::saved_media(&save_folders(&state.lock().unwrap()), std::path::Path::new(&path))?;
+    #[cfg(desktop)]
+    {
+        let icon = include_bytes!("../icons/64x64.png").to_vec();
+        app.run_on_main_thread(move || {
+            #[cfg(target_os = "linux")]
+            let handle = window.gtk_window();
+            #[cfg(not(target_os = "linux"))]
+            let handle: tauri::Result<tauri::Window> = Ok(window.clone());
+            let options = drag::Options { skip_animatation_on_cancel_or_failure: false, mode: drag::DragMode::Copy };
+            match handle {
+                Ok(h) => {
+                    if let Err(e) = drag::start_drag(&h, drag::DragItem::Files(vec![file]), drag::Image::Raw(icon), |_, _| {}, options) {
+                        log::warn!("drag out: {e}");
+                    }
+                }
+                Err(e) => log::warn!("drag out: {e}"),
+            }
+        })
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, window, file);
+        Err("dragging files out is only on Mac, Windows and Ubuntu".into())
+    }
+}
+
 /// The license key an offload:// link brought, once: the window fills it in
 /// and the person still presses Activate.
 #[tauri::command]
@@ -919,6 +995,7 @@ pub fn run() {
             .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED).build())
             // macOS uses a LaunchAgent, the plugin's default (its setter only exists on macOS).
             .plugin(tauri_plugin_autostart::Builder::new().app_name("Offload").build())
+            .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     };
     builder
         .plugin(tauri_plugin_notification::init())
@@ -946,6 +1023,12 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
+            // The find-my-camera key, if the person turned it on. If another
+            // app took the combination since, the switch goes back to off.
+            #[cfg(desktop)]
+            if places.find_shortcut() && apply_find_shortcut(app.handle(), true).is_err() {
+                let _ = places.set_find_shortcut(false);
+            }
             let st = AppState { job: None, places, data_dir: data_dir.clone(), upload: None, link_key: None };
             rewatch(app.handle(), &st);
             app.manage(Mutex::new(st));
@@ -989,6 +1072,7 @@ pub fn run() {
             set_verify_copies,
             set_name,
             set_share_usage,
+            set_find_shortcut,
             set_notifications,
             export_to_editor,
             copy_history,
@@ -1020,7 +1104,8 @@ pub fn run() {
             save_clip_gpx,
             allow_preview,
             clip_waveform,
-            allow_photos
+            allow_photos,
+            drag_out
         ])
         .build(tauri::generate_context!())
         .expect("error while running Offload")
