@@ -29,7 +29,8 @@
     "lint": "eslint .",
     "test:components": "vitest run",
     "deny": "cd src-tauri && cargo deny check licenses bans sources",
-    "machete": "cd src-tauri && cargo machete"
+    "machete": "cd src-tauri && cargo machete",
+    "deps": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",
@@ -53,6 +54,7 @@
     "@testing-library/svelte": "5.4.2",
     "bits-ui": "2.19.3",
     "clsx": "2.1.1",
+    "dependency-cruiser": "18.9.1",
     "dompurify": "3.5.2",
     "driver.js": "1.14.0",
     "eslint": "10.17.0",

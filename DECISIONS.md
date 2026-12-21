@@ -11,6 +11,10 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Screens never import the engine, scripts or test files, and have no
+  import cycles** (dependency-cruiser, `npm run deps`). The shadcn `dialog`
+  and `scroll-area` parts imported their own `index.js`; they now import the
+  sibling file directly. Keep it that way when regenerating shadcn parts.
 - **cargo-deny checks licences and crate sources; cargo-audit keeps the
   advisories.** `deny.toml` repeats `about.toml`'s licence list, so change
   both together. CI runs `cargo deny check licenses bans sources` only: a
