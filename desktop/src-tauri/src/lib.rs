@@ -857,6 +857,28 @@ fn allow_preview(app: AppHandle, state: Shared, path: String) -> Result<String, 
     Ok(clip.to_string_lossy().into_owned())
 }
 
+/// The peaks of a saved clip's audio for the preview's waveform. Read after
+/// the copy, only when the preview opens; an error means no waveform.
+#[tauri::command]
+async fn clip_waveform(state: Shared<'_>, path: String) -> Result<camera::waveform::Waveform, String> {
+    let clip = camera::saved::saved_clip(&save_folders(&state.lock().unwrap()), std::path::Path::new(&path))?;
+    tauri::async_runtime::spawn_blocking(move || camera::waveform::of(&clip)).await.map_err(|e| e.to_string())?
+}
+
+/// Let the window show saved photos in the viewer: each is checked the same
+/// way as a clip for the preview, then opened up to the asset protocol.
+/// Returns the paths to load, in the same order; one that fails is left out.
+#[tauri::command]
+fn allow_photos(app: AppHandle, state: Shared, paths: Vec<String>) -> Vec<String> {
+    let folders = save_folders(&state.lock().unwrap());
+    paths
+        .iter()
+        .filter_map(|p| camera::saved::saved_photo(&folders, std::path::Path::new(p)).ok())
+        .filter(|photo| app.asset_protocol_scope().allow_file(photo).is_ok())
+        .map(|photo| photo.to_string_lossy().into_owned())
+        .collect()
+}
+
 /// The license key an offload:// link brought, once: the window fills it in
 /// and the person still presses Activate.
 #[tauri::command]
@@ -996,7 +1018,9 @@ pub fn run() {
             take_link_key,
             clip_route,
             save_clip_gpx,
-            allow_preview
+            allow_preview,
+            clip_waveform,
+            allow_photos
         ])
         .build(tauri::generate_context!())
         .expect("error while running Offload")

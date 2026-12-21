@@ -50,6 +50,9 @@ keyring = { version = "~3.6", features = ["apple-native", "windows-native", "lin
 # activation asks the Worker over HTTPS (system TLS, same as cloud backup).
 ed25519-dalek = "=2.1.1"
 base64 = "0.22"
+# The clip preview's waveform: the clip's own audio (AAC or PCM in MP4/MOV),
+# read in Rust so the window never decodes a 4K file (camera/waveform.rs).
+symphonia = { version = "~0.6.1", default-features = false, features = ["isomp4", "aac", "pcm"] }
 # Google Drive sign-in: PKCE, the state check and the code swap from a tested
 # library rather than by hand (cloud/gdrive.rs). Its own HTTP clients are off;
 # requests go through the reqwest Offload already uses.

@@ -34,3 +34,4 @@ pub mod gpx_file;
 pub mod saved;
 pub mod wifi;
 pub mod wifi_cam;
+pub mod waveform;

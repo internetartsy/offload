@@ -1,7 +1,8 @@
-//! Checks a path the window hands back before the app reads a saved clip:
-//! it must be a finished video file inside one of the person's save folders.
-//! Used for the clip preview (the only files the window may load) and for
-//! saving a .gpx beside a clip.
+//! Checks a path the window hands back before the app reads a saved file:
+//! it must be a finished video (or, for the photo viewer, a photo the window
+//! can show) inside one of the person's save folders. Used for the clip
+//! preview and photo viewer (the only files the window may load), the
+//! waveform, and saving a .gpx beside a clip.
 
 use std::path::{Path, PathBuf};
 
@@ -10,13 +11,27 @@ use super::telemetry::VIDEO;
 /// The canonical path of `path` if it is a finished video file inside one of
 /// `folders`; an error saying why not otherwise. Reads nothing but metadata.
 pub fn saved_clip(folders: &[PathBuf], path: &Path) -> Result<PathBuf, String> {
+    saved_file(folders, path, &VIDEO, "Only video clips can be opened here.")
+}
+
+/// Photo types every webview can show. DNG and HEIC are left to the
+/// person's own photo app.
+pub const VIEWABLE_PHOTO: [&str; 3] = ["jpg", "jpeg", "png"];
+
+/// The canonical path of `path` if it is a JPEG or PNG inside one of
+/// `folders`, for the photo viewer.
+pub fn saved_photo(folders: &[PathBuf], path: &Path) -> Result<PathBuf, String> {
+    saved_file(folders, path, &VIEWABLE_PHOTO, "Only JPEG and PNG photos can be opened here.")
+}
+
+fn saved_file(folders: &[PathBuf], path: &Path, exts: &[&str], wrong_kind: &str) -> Result<PathBuf, String> {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     if name.ends_with(".part") || name.starts_with('.') {
         return Err("That file is still being copied.".into());
     }
     let ext = path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase());
-    if !ext.as_deref().is_some_and(|e| VIDEO.contains(&e)) {
-        return Err("Only video clips can be opened here.".into());
+    if !ext.as_deref().is_some_and(|e| exts.contains(&e)) {
+        return Err(wrong_kind.into());
     }
     let real = std::fs::canonicalize(path).map_err(|_| format!("{} is no longer there.", path.display()))?;
     if !real.is_file() {
@@ -24,7 +39,7 @@ pub fn saved_clip(folders: &[PathBuf], path: &Path) -> Result<PathBuf, String> {
     }
     let inside = folders.iter().filter_map(|f| std::fs::canonicalize(f).ok()).any(|f| real.starts_with(&f) && real != f);
     if !inside {
-        return Err("Only clips in your save folders can be opened here.".into());
+        return Err("Only files in your save folders can be opened here.".into());
     }
     Ok(real)
 }
@@ -71,6 +86,23 @@ mod tests {
             assert!(saved_clip(&[save.clone()], &p).is_err(), "{name}");
         }
         assert!(saved_clip(&[save.clone()], &save.join("missing.mp4")).is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_photo_viewer_takes_jpeg_and_png_from_a_save_folder_only() {
+        let (root, save) = tree("photos");
+        let jpg = save.join("2026-12-20").join("DJI_0004.JPG");
+        std::fs::write(&jpg, b"x").unwrap();
+        assert_eq!(saved_photo(&[save.clone()], &jpg).unwrap(), std::fs::canonicalize(&jpg).unwrap());
+        for name in ["DJI_0005.DNG", "DJI_0006.MP4", "DJI_0007.JPG.part"] {
+            let p = save.join(name);
+            std::fs::write(&p, b"x").unwrap();
+            assert!(saved_photo(&[save.clone()], &p).is_err(), "{name}");
+        }
+        let outside = root.join("Elsewhere.jpg");
+        std::fs::write(&outside, b"x").unwrap();
+        assert!(saved_photo(&[save], &outside).is_err());
         let _ = std::fs::remove_dir_all(root);
     }
 }
