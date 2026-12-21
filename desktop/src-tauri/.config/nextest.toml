@@ -1,0 +1,7 @@
+# cargo-nextest: runs each Rust test in its own process, many at a time.
+# `npm run test:rust` from desktop/. `cargo test` still works the same.
+[profile.default]
+# The camera job tests copy through a stand-in camera and take a while;
+# flag one as slow only past 60 s, and stop a stuck one at 5 minutes.
+slow-timeout = { period = "60s", terminate-after = 5 }
+fail-fast = false
