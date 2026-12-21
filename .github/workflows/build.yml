@@ -322,7 +322,8 @@ jobs:
   # The screens: svelte-check fails on names, imports, properties or engine
   # calls that don't exist (desktop/scripts/check-ui.mjs), ESLint finds
   # mistakes, dependency-cruiser checks imports
-  # stay inside src/ (no engine or test files, no cycles), Knip finds unused files, exports and packages, the layout and component tests run, then the screens must build. The website is its own repo with its
+  # stay inside src/ (no engine or test files, no cycles), Knip finds unused files, exports and packages, the layout and component tests run, then the screens must build and stay
+  # under the sizes in desktop/.size-limit.json. The website is its own repo with its
   # own checks. The Tauri matrix above builds the screens too, but this
   # answers in a minute instead of after the installers.
   ui-checks:
@@ -344,6 +345,7 @@ jobs:
           npm run test:ui
           npm run test:components
           npm run build
+          npm run size
 
   release:
     name: publish installers

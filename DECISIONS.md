@@ -11,6 +11,10 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **The screens have size limits** (`desktop/.size-limit.json`): first
+  screen 185 kB, styles 31 kB, all code 655 kB, brotli, set about 10% above
+  their size on this date. Raising a limit is fine when a change is worth
+  it; say why in the PR.
 - **Screens never import the engine, scripts or test files, and have no
   import cycles** (dependency-cruiser, `npm run deps`). The shadcn `dialog`
   and `scroll-area` parts imported their own `index.js`; they now import the
