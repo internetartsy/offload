@@ -5,11 +5,14 @@
 
 pub use offload_core::{bundle, camera, cloud, license, redact};
 
+mod watch;
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_prevent_default::Flags;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -356,16 +359,18 @@ fn settings(state: Shared) -> Value {
 }
 
 #[tauri::command]
-fn set_destination(state: Shared, path: String) -> Result<Value, String> {
+fn set_destination(app: AppHandle, state: Shared, path: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_destination(&path)?;
+    rewatch(&app, &st);
     Ok(st.places.view())
 }
 
 #[tauri::command]
-fn set_secondary_destination(state: Shared, path: Option<String>) -> Result<Value, String> {
+fn set_secondary_destination(app: AppHandle, state: Shared, path: Option<String>) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_secondary_destination(path.as_deref())?;
+    rewatch(&app, &st);
     Ok(st.places.view())
 }
 
@@ -690,11 +695,59 @@ fn save_support_bundle(state: Shared, path: String) -> Result<(), String> {
     let about = json!({
         "app": "Offload",
         "version": env!("CARGO_PKG_VERSION"),
-        "os": std::env::consts::OS,
-        "arch": std::env::consts::ARCH,
+        "os": tauri_plugin_os::platform(),
+        "os_type": tauri_plugin_os::type_().to_string(),
+        "os_version": tauri_plugin_os::version().to_string(),
+        "family": tauri_plugin_os::family(),
+        "arch": tauri_plugin_os::arch(),
+        "locale": tauri_plugin_os::locale(),
     });
     let refs: Vec<&str> = secrets.iter().map(String::as_str).collect();
     bundle::write(std::path::Path::new(&path), &log, &about, home.as_deref(), &refs)
+}
+
+/// Every folder the person saves to: those History reads (current and
+/// recent) plus the backup copy folder.
+fn save_folders(st: &AppState) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = st.places.history_folders().into_iter().filter(|(_, ok)| *ok).map(|(p, _)| PathBuf::from(p)).collect();
+    folders.extend(st.places.secondary_destination());
+    folders
+}
+
+fn rewatch(app: &AppHandle, st: &AppState) {
+    if let Some(watch) = app.try_state::<watch::FolderWatch>() {
+        watch.watch(app, save_folders(st));
+    }
+}
+
+/// A saved clip's GPS route, for the map. Read only.
+#[tauri::command]
+async fn clip_route(state: Shared<'_>, path: String) -> Result<Value, String> {
+    let clip = camera::saved::saved_clip(&save_folders(&state.lock().unwrap()), std::path::Path::new(&path))?;
+    tauri::async_runtime::spawn_blocking(move || camera::telemetry::route(&clip)).await.map_err(|e| e.to_string())?.map(|r| json!(r))
+}
+
+/// Save a clip's GPS route as a new .gpx file beside it. Never replaces a
+/// file; returns the new file's path.
+#[tauri::command]
+async fn save_clip_gpx(state: Shared<'_>, path: String) -> Result<String, String> {
+    let clip = camera::saved::saved_clip(&save_folders(&state.lock().unwrap()), std::path::Path::new(&path))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let route = camera::telemetry::route(&clip)?;
+        camera::gpx_file::write_beside(&clip, &route).map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Let the window play one saved clip: only that file is opened up to the
+/// asset protocol (whose scope starts empty), and only after checking it is
+/// a finished video in a save folder. Returns the path to load.
+#[tauri::command]
+fn allow_preview(app: AppHandle, state: Shared, path: String) -> Result<String, String> {
+    let clip = camera::saved::saved_clip(&save_folders(&state.lock().unwrap()), std::path::Path::new(&path))?;
+    app.asset_protocol_scope().allow_file(&clip).map_err(|e| e.to_string())?;
+    Ok(clip.to_string_lossy().into_owned())
 }
 
 /// The license key an offload:// link brought, once: the window fills it in
@@ -746,6 +799,16 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        // Browser shortcuts (reload, print, view source…) do nothing in the
+        // shipped app; reload and devtools still work in a debug build.
+        // Shift+Tab and Ctrl+F are left alone: keyboard users need the first
+        // and the file search takes the second.
+        .plugin(
+            tauri_plugin_prevent_default::Builder::new()
+                .with_flags(Flags::debug().difference(Flags::FOCUS_MOVE | Flags::FIND))
+                .build(),
+        )
+        .manage(watch::FolderWatch::default())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -754,7 +817,9 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
-            app.manage(Mutex::new(AppState { job: None, places, data_dir: data_dir.clone(), upload: None, link_key: None }));
+            let st = AppState { job: None, places, data_dir: data_dir.clone(), upload: None, link_key: None };
+            rewatch(app.handle(), &st);
+            app.manage(Mutex::new(st));
             // A link that launched the app (Windows, Linux), then any that
             // arrive while it runs (macOS hands them over here).
             let handle = app.handle().clone();
@@ -812,7 +877,10 @@ pub fn run() {
             clip_telemetry,
             copy_text,
             save_support_bundle,
-            take_link_key
+            take_link_key,
+            clip_route,
+            save_clip_gpx,
+            allow_preview
         ])
         .run(tauri::generate_context!())
         .expect("error while running Offload");

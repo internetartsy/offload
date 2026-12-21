@@ -9,6 +9,26 @@ decision is made that outlives the task: a trap found, a fix rejected, a
 convention settled. Do not record what the code already says plainly, and do
 not record task progress — that is what PRs are for.
 
+## 2026-12-21
+
+- **The window can only load clips Rust has checked.** The asset protocol
+  is on with an empty scope; `allow_preview` adds one file at a time, and only
+  a finished video (`camera::saved::saved_clip`) inside a save folder. Do not
+  give the scope a folder or a glob.
+- **The clip map is the one screen that reaches the internet on its own.**
+  Tiles and fonts come from OpenFreeMap (`tiles.openfreemap.org`, no key) and
+  only once the map is opened. The route is drawn from the clip locally and is
+  never sent. A new tile host needs a matching `connect-src` entry in the CSP.
+- **A .gpx is only ever a new file** (`create_new`). If one with that name is
+  there, nothing is written; never switch it to overwrite.
+- **The folder watcher only listens for removes and renames.** Offload's own
+  copies create files, and the window already hears about those.
+- **`tauri-plugin-os` and `tauri-plugin-prevent-default` are used from Rust
+  only**, so there is no npm package to keep in step with the crate. Keep
+  Shift+Tab (keyboard users) and Ctrl+F (file search) out of the blocked
+  shortcuts. `prevent-default` is pinned to 6.0.1 and `notify` to 8.2 because
+  newer releases need a newer Rust than the 1.90 floor.
+
 ## 2026-12-20
 
 - **Cloud destinations take plain http:// only on this network.** WebDAV

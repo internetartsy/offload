@@ -25,5 +25,7 @@ pub mod places;
 pub mod probe;
 pub mod support;
 pub mod telemetry;
+pub mod gpx_file;
+pub mod saved;
 pub mod wifi;
 pub mod wifi_cam;
