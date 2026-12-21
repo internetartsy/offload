@@ -57,6 +57,10 @@ nom-exif = "~3.8"
 # (already in the tree through opendal). Only its delay iterator is used.
 backon = { version = "~1.6", default-features = false }
 
+# A bigger receive buffer on the camera's UDP link, so a burst isn't dropped
+# (already in the tree through tokio).
+socket2 = "0.6"
+
 [dev-dependencies]
 sha2 = "0.10"
 # Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).
