@@ -1,0 +1,110 @@
+//! What motion and location data a saved clip carries, read with
+//! telemetry-parser (the library behind Gyroflow). Read only: the clip is
+//! opened, its header and footer are read, and nothing is written.
+//!
+//! What it finds depends on the camera. GoPro, Insta360 and CAMM clips can
+//! carry GPS; DJI Osmo Action clips carry gyro and accelerometer data (what
+//! Gyroflow stabilises with) but telemetry-parser reads no GPS from them.
+
+use serde::Serialize;
+use std::path::Path;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+use telemetry_parser::tags_impl::{GroupId, TagId, TagValue};
+use telemetry_parser::{Input, InputOptions};
+
+/// Video files this reads. Anything else is refused before it is opened.
+const VIDEO: [&str; 4] = ["mp4", "mov", "insv", "360"];
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Telemetry {
+    /// The maker as telemetry-parser names it, e.g. "GoPro" or "DJI".
+    pub camera: String,
+    pub model: Option<String>,
+    /// Gyroscope samples are present, so Gyroflow can stabilise the clip.
+    pub has_gyro: bool,
+    /// GPS fixes found in the part that was read (a probe reads the start).
+    pub gps_points: usize,
+    /// The first GPS fix the camera had locked, as (latitude, longitude).
+    pub first_fix: Option<(f64, f64)>,
+}
+
+/// Read a clip's telemetry. `Ok(None)` when the file is a video but carries
+/// none that telemetry-parser knows; `Err` when it is not a video or cannot
+/// be opened.
+pub fn read(path: &Path) -> Result<Option<Telemetry>, String> {
+    let ext = path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase());
+    if !ext.as_deref().is_some_and(|e| VIDEO.contains(&e)) {
+        return Err("Only video files can be read for motion and GPS data.".into());
+    }
+    let meta = std::fs::metadata(path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
+    if !meta.is_file() {
+        return Err(format!("{} is not a file.", path.display()));
+    }
+    let mut file = std::fs::File::open(path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
+    // Probe: stop at the first metadata frame and first gyro sample, so a 4 GB
+    // clip costs a header read, not a full parse.
+    let options = InputOptions { probe_only: true, dont_look_for_sidecar_files: true, ..Default::default() };
+    let input = match Input::from_stream_with_options(&mut file, meta.len(), path, |_| {}, Arc::new(AtomicBool::new(false)), options) {
+        Ok(input) => input,
+        // Not a format it knows: a plain video with no telemetry.
+        Err(_) => return Ok(None),
+    };
+    let mut out = Telemetry {
+        camera: input.camera_type(),
+        model: input.camera_model().cloned(),
+        has_gyro: false,
+        gps_points: 0,
+        first_fix: None,
+    };
+    for sample in input.samples.iter().flatten() {
+        let Some(map) = &sample.tag_map else { continue };
+        if map.get(&GroupId::Gyroscope).is_some_and(|g| g.contains_key(&TagId::Data)) {
+            out.has_gyro = true;
+        }
+        if let Some(gps) = map.get(&GroupId::GPS) {
+            if let Some(TagValue::Vec_GpsData(v)) = gps.get(&TagId::Data).map(|t| &t.value) {
+                for fix in v.get() {
+                    out.gps_points += 1;
+                    if out.first_fix.is_none() && fix.is_acquired {
+                        out.first_fix = Some((fix.lat, fix.lon));
+                    }
+                }
+            }
+        }
+    }
+    Ok(Some(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str, bytes: &[u8]) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("offload-telemetry-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join(name);
+        std::fs::write(&p, bytes).unwrap();
+        p
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_video_is_refused_unopened() {
+        let p = temp("notes.txt", b"hello");
+        assert!(read(&p).is_err());
+        let _ = std::fs::remove_file(p);
+    }
+
+    #[test]
+    fn a_missing_clip_is_an_error_not_a_crash() {
+        let p = std::env::temp_dir().join("offload-telemetry-missing.mp4");
+        assert!(read(&p).is_err());
+    }
+
+    #[test]
+    fn a_video_with_no_telemetry_reads_as_none() {
+        let p = temp("plain.mp4", &[0u8; 4096]);
+        assert_eq!(read(&p), Ok(None));
+        let _ = std::fs::remove_file(p);
+    }
+}

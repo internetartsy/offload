@@ -3,13 +3,15 @@
 //! (`app.py` in the `v1.1.1-python` tag), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
-pub use offload_core::{camera, cloud, license, redact};
+pub use offload_core::{bundle, camera, cloud, license, redact};
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_deep_link::DeepLinkExt;
 
 use camera::job::{real_environment, Offload};
 use camera::models::{self, find_model, resolve};
@@ -23,6 +25,9 @@ struct AppState {
     data_dir: PathBuf,
     /// The cloud backup batch running (or finished) in this session.
     upload: Option<Uploader>,
+    /// A license key from an offload:// link, waiting for the window to take
+    /// it (a link can arrive before the window has loaded).
+    link_key: Option<String>,
 }
 
 type Shared<'a> = State<'a, Mutex<AppState>>;
@@ -651,6 +656,74 @@ fn cloud_cancel(state: Shared) -> Result<Value, String> {
     Ok(json!({"cancelling": true}))
 }
 
+/// What motion and GPS data a saved clip carries (telemetry-parser). Read only.
+#[tauri::command]
+async fn clip_telemetry(path: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || camera::telemetry::read(std::path::Path::new(&path)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|t| json!(t))
+}
+
+/// Put text on the system clipboard.
+#[tauri::command]
+fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
+    app.clipboard().write_text(text).map_err(|e| e.to_string())
+}
+
+/// Save a support bundle (.zip) where the person chose: the last connection
+/// log, redacted, and the app's version and system. Nothing is sent.
+#[tauri::command]
+fn save_support_bundle(state: Shared, path: String) -> Result<(), String> {
+    let st = state.lock().unwrap();
+    let log = std::fs::read_to_string(st.data_dir.join("logs").join("last-connection.log")).unwrap_or_default();
+    let mut secrets: Vec<String> = Vec::new();
+    if let Some(job) = &st.job {
+        if let Some(pw) = job.snapshot()["wifi"]["password"].as_str() {
+            secrets.push(pw.to_string());
+        }
+    }
+    if let Some(key) = license::saved_key(&st.data_dir, license::PUBLIC_KEY) {
+        secrets.push(key);
+    }
+    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).ok();
+    let about = json!({
+        "app": "Offload",
+        "version": env!("CARGO_PKG_VERSION"),
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+    });
+    let refs: Vec<&str> = secrets.iter().map(String::as_str).collect();
+    bundle::write(std::path::Path::new(&path), &log, &about, home.as_deref(), &refs)
+}
+
+/// The license key an offload:// link brought, once: the window fills it in
+/// and the person still presses Activate.
+#[tauri::command]
+fn take_link_key(state: Shared) -> Option<String> {
+    state.lock().unwrap().link_key.take()
+}
+
+/// `offload://license?key=OFFL-…` → the key, when it is shaped like one.
+/// Anything else in a link is ignored: a link never starts a copy, changes
+/// a setting or redeems a key.
+fn license_key_from_link(url: &tauri::Url) -> Option<String> {
+    if url.scheme() != "offload" || url.host_str() != Some("license") {
+        return None;
+    }
+    let key = url.query_pairs().find(|(k, _)| k == "key")?.1.trim().to_ascii_uppercase();
+    let shaped = key.starts_with("OFFL-") && key.len() <= 64 && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    shaped.then_some(key)
+}
+
+fn take_links(app: &AppHandle, urls: Vec<tauri::Url>) {
+    let Some(key) = urls.iter().find_map(license_key_from_link) else { return };
+    if let Some(state) = app.try_state::<Mutex<AppState>>() {
+        state.lock().unwrap().link_key = Some(key.clone());
+    }
+    let _ = app.emit("offload://link", json!({"license_key": key}));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -671,6 +744,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -679,7 +754,14 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
-            app.manage(Mutex::new(AppState { job: None, places, data_dir: data_dir.clone(), upload: None }));
+            app.manage(Mutex::new(AppState { job: None, places, data_dir: data_dir.clone(), upload: None, link_key: None }));
+            // A link that launched the app (Windows, Linux), then any that
+            // arrive while it runs (macOS hands them over here).
+            let handle = app.handle().clone();
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                take_links(&handle, urls);
+            }
+            app.deep_link().on_open_url(move |event| take_links(&handle, event.urls()));
             // Re-check a saved paid plan at launch and then once a day.
             tauri::async_runtime::spawn(async move {
                 loop {
@@ -726,7 +808,11 @@ pub fn run() {
             cloud_resume,
             cloud_cancel,
             license_state,
-            license_activate
+            license_activate,
+            clip_telemetry,
+            copy_text,
+            save_support_bundle,
+            take_link_key
         ])
         .run(tauri::generate_context!())
         .expect("error while running Offload");
@@ -734,6 +820,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_link_only_ever_yields_a_license_shaped_key() {
+        let key = |u: &str| super::license_key_from_link(&tauri::Url::parse(u).unwrap());
+        assert_eq!(key("offload://license?key=offl-ab12-cd34-ef56-gh78").as_deref(), Some("OFFL-AB12-CD34-EF56-GH78"));
+        assert_eq!(key("offload://license?key=OFFL-AB12&key=other").as_deref(), Some("OFFL-AB12"));
+        assert_eq!(key("offload://license?key=not-a-key"), None, "not shaped like a key");
+        assert_eq!(key("offload://license?key=OFFL-AB12%3Cscript%3E"), None, "only letters, digits and dashes");
+        assert_eq!(key("offload://start?key=OFFL-AB12"), None, "only the license link does anything");
+        assert_eq!(key("https://license?key=OFFL-AB12"), None, "only offload:// links");
+    }
+
     #[test]
     fn version_comes_from_cargo() {
         assert_eq!(super::app_version(), env!("CARGO_PKG_VERSION"));

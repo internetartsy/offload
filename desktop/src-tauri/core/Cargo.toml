@@ -21,6 +21,16 @@ uuid = { version = "1", features = ["v4"] }
 rand = "0.8"
 sha2 = "0.10"
 sha1_smol = "1"
+# Copy check: the stream and the saved file are compared with BLAKE3, which
+# re-reads a 4 GB clip several times faster than SHA-256. SHA-256 is still
+# taken from the stream, because cloud backup keys its uploads on it.
+blake3 = "~1.8"
+# Motion and GPS data in a saved clip (core/src/camera/telemetry.rs), the
+# library behind Gyroflow. Read only.
+telemetry-parser = "~0.4.0"
+# Support bundle: the redacted log and app facts in one .zip the person saves
+# (core/src/bundle.rs). Deflate only; the version the updater already uses.
+zip = { version = "~9.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Cloud backup: one upload path for WebDAV (Nextcloud, your own server), S3
 # (AWS, R2, MinIO) and a mounted folder; secrets live in the OS keychain.
 opendal = { version = "~0.59.4", default-features = false, features = ["services-webdav", "services-s3", "services-fs", "services-memory", "http-transport-reqwest-native-tls", "executors-tokio", "layers-retry"] }

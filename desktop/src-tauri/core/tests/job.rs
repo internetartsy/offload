@@ -21,6 +21,11 @@ fn sha256_hex(path: &Path) -> String {
     format!("{:x}", sha2::Sha256::digest(&bytes))
 }
 
+fn blake3_hex(path: &Path) -> String {
+    let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    blake3::hash(&bytes).to_hex().to_string()
+}
+
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("offload-job-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -340,6 +345,10 @@ fn checksum_pass_marks_files_verified_and_records_the_hash() {
         let sum = entry["sha256"].as_str().unwrap_or_else(|| panic!("{key} has no sha256"));
         let saved = entry["local"].as_str().unwrap();
         assert_eq!(sum, &sha256_hex(Path::new(saved)), "{key}: the ledger hash is not the file's hash");
+        // The BLAKE3 marker says this copy was checked with BLAKE3, and it too
+        // must be the real hash of the saved file.
+        let b3 = entry["blake3"].as_str().unwrap_or_else(|| panic!("{key} has no blake3"));
+        assert_eq!(b3, &blake3_hex(Path::new(saved)), "{key}: the ledger blake3 is not the file's hash");
     }
     std::fs::remove_dir_all(&dest).unwrap();
 }
@@ -353,7 +362,7 @@ fn without_the_checksum_pass_nothing_is_marked_verified() {
     let files = snap["files"].as_array().unwrap();
     assert!(files.iter().all(|f| f["verified"] == false));
     let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
-    assert!(ledger.as_object().unwrap().values().all(|e| e["sha256"].is_null()));
+    assert!(ledger.as_object().unwrap().values().all(|e| e["sha256"].is_null() && e["blake3"].is_null()));
     std::fs::remove_dir_all(&dest).unwrap();
 }
 

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "support_file_title": "Support file",
+  "support_file_body": "For a problem connecting: a .zip with the last connection log and the app version. Wi-Fi passwords, license keys, email addresses and your user name are taken out first. It is saved where you choose and sent nowhere.",
+  "support_file_save": "Save .zip",
+  "support_file_saved": "Support file saved",
+  "support_file_failed": "Could not save the support file"
+}
