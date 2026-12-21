@@ -245,6 +245,44 @@ impl Places {
         self.save(data)
     }
 
+    /// The name the person gave in Settings → General, trimmed; empty when
+    /// none. Only shown in the app; never sent anywhere.
+    pub fn name(&self) -> String {
+        self.load().get("name").and_then(Value::as_str).unwrap_or("").to_string()
+    }
+
+    /// At most 60 characters, so a pasted paragraph can't land in settings.
+    pub fn set_name(&self, name: &str) -> Result<(), String> {
+        let name: String = name.trim().chars().take(60).collect();
+        let mut data = self.load();
+        data.insert("name".into(), json!(name));
+        self.save(data)
+    }
+
+    /// "Share usage data": off until the person turns it on, and only ever by
+    /// their own switch (Settings → General → Help us improve).
+    pub fn share_usage(&self) -> bool {
+        self.load().get("share_usage").and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_share_usage(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("share_usage".into(), json!(enabled));
+        self.save(data)
+    }
+
+    /// The "copy finished" system notification. On unless turned off; the
+    /// system's own permission still applies on top.
+    pub fn notifications(&self) -> bool {
+        self.load().get("notifications").and_then(Value::as_bool).unwrap_or(true)
+    }
+
+    pub fn set_notifications(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("notifications".into(), json!(enabled));
+        self.save(data)
+    }
+
     /// How copies are foldered. Newer setting; when it is absent the older
     /// `sort_by_quality` switch still decides, so an existing install keeps
     /// the behaviour it had. Only an install with neither key — a fresh one,
@@ -301,6 +339,9 @@ impl Places {
             "can_choose": super::host::current().save_to == super::host::SaveTo::AnyFolder,
             "sort_by_quality": self.sort_by_quality(),
             "verify_copies": self.verify_copies(),
+            "name": self.name(),
+            "share_usage": self.share_usage(),
+            "notifications": self.notifications(),
             "sort_mode": match self.sort_mode() {
                 SortMode::Flat => "flat",
                 SortMode::ByQuality => "by_quality",
@@ -314,6 +355,23 @@ impl Places {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn name_usage_and_notifications_start_blank_off_and_on() {
+        let dir = std::env::temp_dir().join(format!("offload-general-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let places = Places::new(dir.join("settings.json"));
+        assert_eq!((places.name(), places.share_usage(), places.notifications()), (String::new(), false, true));
+        places.set_name("  Hari  ").unwrap();
+        places.set_share_usage(true).unwrap();
+        places.set_notifications(false).unwrap();
+        let again = Places::new(dir.join("settings.json"));
+        assert_eq!((again.name(), again.share_usage(), again.notifications()), ("Hari".to_string(), true, false));
+        assert_eq!(again.view()["share_usage"], true);
+        again.set_name(&"x".repeat(200)).unwrap();
+        assert_eq!(again.name().chars().count(), 60, "a pasted paragraph is cut");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn each_platform_defaults_to_its_own_video_folder() {
