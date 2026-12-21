@@ -29,6 +29,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Rust crates listed but never used (needs `cargo install cargo-machete --locked --version 0.9.1`; also in CI) | `npm run machete` |
 | Imports: screens import only from `src/` and npm, no test files, no cycles (`.dependency-cruiser.cjs`; also in CI) | `npm run deps` |
 | Which screen code the component tests run (report in `coverage/`, no minimum yet) | `npm run coverage` |
+| Unused files, exports and npm packages (Knip, `knip.json`; shadcn parts in `components/ui/` are skipped; mark an export kept on purpose `@public`; also in CI) | `npm run knip` |
 | Check the screens (undefined names, missing engine calls; also in CI) | `npm run check` |
 | Update the installed app on this Mac (keeps all settings; zips the app and its data folder to `~/.offload/backups` first; refuses while Offload runs) | `npm run update:local` |
 | Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |
