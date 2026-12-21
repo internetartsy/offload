@@ -12,6 +12,8 @@
   import { createVirtualizer } from "@tanstack/svelte-virtual";
   import NumberFlow from "@number-flow/svelte";
   import { telemetryOf, telemetryTags } from "$lib/telemetry.js";
+  import { matchFiles, typingIn } from "$lib/search.js";
+  import { tinykeys } from "tinykeys";
 
   /**
    * The camera's files. While choosing: tick what to download. While copying:
@@ -46,14 +48,17 @@
     uniq("resolution_label").sort((a, b) => (RES_ORDER.indexOf(a) + 1 || 99) - (RES_ORDER.indexOf(b) + 1 || 99)),
   );
   const rates = $derived(uniq("fps").sort((a, b) => a - b));
+  let query = $state("");
+  let searchBox = $state(null);
+  const found = $derived(matchFiles(files, query));
   const counts = $derived({
-    all: files.length,
-    new: files.filter((f) => f.status !== "skipped").length,
-    done: files.filter((f) => f.status === "done").length,
-    skipped: files.filter((f) => f.status === "skipped").length,
+    all: found.length,
+    new: found.filter((f) => f.status !== "skipped").length,
+    done: found.filter((f) => f.status === "done").length,
+    skipped: found.filter((f) => f.status === "skipped").length,
   });
   const shown = $derived(
-    files.filter(
+    found.filter(
       (f) =>
         (filter === "all" ? true : filter === "new" ? f.status !== "skipped" : f.status === filter) &&
         (resolution == null || f.resolution_label === resolution) &&
@@ -124,6 +129,37 @@
     }
   }
 
+  // A copied clip opens in a player or on a map; both load only when asked.
+  let preview = $state(null);
+  let mapped = $state(null);
+
+  // Keyboard: Ctrl/Cmd+F (or /) searches, Ctrl/Cmd+A ticks every file shown,
+  // Ctrl/Cmd+Enter starts the download. None of them fire while typing.
+  $effect(() => {
+    const unless = (fn) => (e) => {
+      if (typingIn(e.target)) return;
+      e.preventDefault();
+      fn();
+    };
+    return tinykeys(window, {
+      "$mod+f": (e) => {
+        e.preventDefault();
+        searchBox?.focus();
+      },
+      "/": unless(() => searchBox?.focus()),
+      "$mod+a": (e) => {
+        if (!choosing || typingIn(e.target)) return;
+        e.preventDefault();
+        pickShown(true);
+      },
+      "$mod+Enter": (e) => {
+        if (!choosing || !pickedFiles.length || sending) return;
+        e.preventDefault();
+        download();
+      },
+    });
+  });
+
   // A card can hold thousands of clips. Past VIRTUAL_FROM rows only the rows
   // in view are in the page (TanStack Virtual); below it the list renders as
   // before, with the shoot-day headers pinned while scrolling.
@@ -160,6 +196,20 @@
       chosenCount={choosing ? pickedFiles.length : remaining.length}
     />
   {/if}
+  <div class="flex items-center gap-2 border-b px-3 py-2">
+    <input
+      bind:this={searchBox}
+      bind:value={query}
+      type="search"
+      placeholder="Search by name or day"
+      aria-label="Search files by name or shoot day"
+      class="h-8 min-w-0 flex-1 rounded-md border bg-background px-2.5 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      onkeydown={(e) => e.key === "Escape" && (query = "")}
+    />
+    {#if query}
+      <span class="whitespace-nowrap text-[12px] tabular-nums text-muted-foreground">{found.length} found</span>
+    {/if}
+  </div>
   <div class="flex items-center gap-1 overflow-x-auto border-b px-2 py-1.5">
     {#each FILTERS as [key, label] (key)}
       <button
@@ -262,7 +312,11 @@
               {#each telemetryTags(t) as tag (tag)}
                 <Badge variant="muted" class="hidden md:inline-flex" title={tag === "Gyro" ? "Has motion data, so Gyroflow can stabilise it" : "Has GPS positions"}>{tag}</Badge>
               {/each}
+              {#if t?.gps_points > 0}
+                <Button variant="ghost" size="xs" onclick={() => (mapped = f)} title="Show the route of {f.name} on a map">Map</Button>
+              {/if}
             {/await}
+            <Button variant="ghost" size="xs" onclick={() => (preview = f)} title="Play {f.name}">Play</Button>
           {/if}
           <Badge variant={tone} class="justify-center sm:w-[88px]">{label}</Badge>
           {#if canStop}
@@ -324,3 +378,14 @@
     </div>
   {/if}
 </div>
+
+{#if preview}
+  {#await import("./ClipPreview.svelte") then { default: ClipPreview }}
+    <ClipPreview path={preview.local} name={preview.name} onClose={() => (preview = null)} />
+  {/await}
+{/if}
+{#if mapped}
+  {#await import("./ClipMap.svelte") then { default: ClipMap }}
+    <ClipMap path={mapped.local} name={mapped.name} onClose={() => (mapped = null)} />
+  {/await}
+{/if}

@@ -72,6 +72,12 @@ const native = {
   /** A license key an offload:// link brought, once (null when none). */
   takeLinkKey: () => invoke("take_link_key"),
   saveSupportBundle: (path) => invoke("save_support_bundle", { path }),
+  /** A saved clip's GPS route: [{lat, lon, alt, unix}], empty when it has none. */
+  clipRoute: (path) => invoke("clip_route", { path }),
+  /** Save the route as a new .gpx beside the clip; resolves to its path. Never replaces a file. */
+  saveClipGpx: (path) => invoke("save_clip_gpx", { path }),
+  /** Let the window play one saved clip; resolves to the checked path. */
+  allowPreview: (path) => invoke("allow_preview", { path }),
 };
 
 const engine = native;
@@ -169,4 +175,26 @@ export async function followLinkKeys(onKey) {
     const key = await native.takeLinkKey().catch(() => null);
     if (key) onKey(key);
   });
+}
+
+/**
+ * A URL the window can play a saved clip from. Rust checks the clip is a
+ * finished video in a save folder and opens just that file to the window.
+ */
+export async function previewUrl(path) {
+  if (!inTauri) throw new Error(OUTSIDE_APP);
+  const checked = await native.allowPreview(path);
+  const { convertFileSrc } = await import("@tauri-apps/api/core");
+  return convertFileSrc(checked);
+}
+
+/**
+ * Footage moved, renamed or deleted in a save folder outside Offload:
+ * `onChange` runs once per burst. Returns a stop function.
+ * @param {() => void} onChange
+ */
+export async function followFolderChanges(onChange) {
+  if (!inTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://folder-changed", () => onChange());
 }

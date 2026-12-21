@@ -1,6 +1,6 @@
 <script>
   import { animateList } from "$lib/animate.js";
-  import { api, inTauri } from "$lib/native.js";
+  import { api, followFolderChanges, inTauri } from "$lib/native.js";
   import { bytes } from "$lib/format.js";
   import { fileManager } from "$lib/platform.js";
   import { toast } from "svelte-sonner";
@@ -24,6 +24,12 @@
     }
   }
   if (inTauri) load();
+  // Footage moved or deleted outside Offload (or a save folder's drive
+  // unplugged): read the record again. Totals still count what was copied.
+  $effect(() => {
+    const stop = followFolderChanges(load);
+    return () => stop.then((f) => f());
+  });
 
   const largest = $derived(Math.max(1, ...(history?.cameras ?? []).map((c) => c.bytes)));
   const clips = (n) => `${n} ${n === 1 ? "clip" : "clips"}`;
