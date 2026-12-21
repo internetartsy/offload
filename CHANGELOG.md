@@ -11,6 +11,12 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-21 — Clip sound as a waveform, and a photo viewer (PR number below)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
+- The clip preview shows the clip's sound as a waveform under the video; click or drag on it to jump. The engine reads the audio (symphonia), so the window never decodes the whole 4K file. A clip with no readable sound shows no waveform.
+- Copied JPEG and PNG photos get a View button: a full-screen viewer (PhotoSwipe) that swipes between every photo in the list, with zoom. DNG and HEIC still open in your photo app.
+- Left out from the catalogue's group D: openh264 thumbnails (H.264 only; most 4K clips are H.265), embla-carousel (no tablet layout yet, and the photo viewer already swipes), kamadak-exif (nom-exif already reads EXIF).
+
 ### 2026-12-21 — Cloud backup to an SFTP server, and a tested Google sign-in (#85)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - Cloud backup gains SFTP (SSH): back up to a NAS or server with your SSH key. macOS and Linux only; the server must already be known to your computer (connect once with `ssh` in Terminal), so a look-alike server is refused.

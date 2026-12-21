@@ -77,7 +77,9 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   message saying so. There is no stand-in data in the app.
 - `src/lib/components/offload/` — the screens: AppHeader (Transfer / Settings
   tabs, appearance, quit), CameraPicker + SaveFolder, SaveDialog, OffloadView
-  + Stepper, FileList + StorageSummary, CloudPanel (paid cloud backup under a
+  + Stepper, FileList + StorageSummary (Play opens ClipPreview, with the
+  sound's waveform from `clip_waveform` / `camera/waveform.rs`; View opens
+  PhotoViewer for copied JPEG/PNG, over `allow_photos`), CloudPanel (paid cloud backup under a
   finished copy), SettingsPanel +
   GeneralSettings (name, open at login, usage-data opt-in), ConnectedApps (FCPXML for Final Cut Pro and
   DaVinci Resolve; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices), HistorySearch (Find a clip, over `search_history`),
