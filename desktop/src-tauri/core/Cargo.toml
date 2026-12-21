@@ -67,6 +67,10 @@ filetime = "0.2"
 # The local clock, for DJI's shoot time in a file name (already in the tree).
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 
+# Near-instant second copy when both folders are on one APFS, Btrfs or ReFS
+# drive; falls back to a normal copy everywhere else. Young (0.1.x).
+reflink-copy = "~0.1.29"
+
 [dev-dependencies]
 sha2 = "0.10"
 # Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).

@@ -215,7 +215,10 @@ impl Offload {
                 target = unique(&target).map_err(std::io::Error::other)?; // never overwrite what is already on the drive
             }
             let part = part_path(&target);
-            fs::copy(saved, &part)?;
+            // On one APFS, Btrfs or ReFS drive this shares the saved file's
+            // blocks (near instant, no extra space until either changes);
+            // anywhere else it is a normal copy.
+            reflink_copy::reflink_or_copy(saved, &part)?;
             // Same shoot time as the saved file (a plain copy gets "now").
             if let Ok(meta) = fs::metadata(saved) {
                 let _ = filetime::set_file_mtime(&part, filetime::FileTime::from_last_modification_time(&meta));
