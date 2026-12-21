@@ -11,6 +11,13 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-21 — A search box for every action, and confetti on a clean copy (PR number below)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
+- ⌘K on a Mac, Ctrl+K on Windows and Ubuntu, or Search in the footer, opens one search box for every action (Find my camera, Find a clip, Check for updates, Send feedback, the guide, licences) and every Settings group. It uses bits-ui's Command, already in the app, so no new package.
+- When a card is done and every clip copied, a short burst of confetti (canvas-confetti). Never with reduced motion, never for a copy with problems or with nothing new, and loaded only then.
+- Left out from the catalogue's group G: barcode-scanner (Offload gets the camera's Wi-Fi details over Bluetooth, and no camera it supports shows them as a QR code), haptics and vaul-svelte (the tablet app can't copy yet: joining the camera's Wi-Fi and Android Bluetooth are still to build, and this workspace can't build the tablet app to test them; vaul-svelte has had no release since March 2025).
+- Left out from group H: paneforge (the clip preview opens over the list, not beside it), @tanstack/table-core (Find a clip is a short list of matches, not a table), valibot (the screens only read Offload's own engine, whose answers Rust's types already shape, and there is no settings import), comlink (the file list already draws only the rows on screen and history search runs in the engine), @neodrag/svelte (the order of cloud destinations changes nothing: every file goes to each one).
+
 ### 2026-12-21 — Drag a clip out, and a key to find the camera (#88)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - A copied clip or photo has a grip at the start of its row: drag it into Finder, Explorer or an editor's media bin to copy it there. Offload checks the file is in a save folder first, and the drag always copies, never moves.

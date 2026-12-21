@@ -11,6 +11,24 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **The command palette's actions are plain data in `$lib/commands.js`.**
+  The palette (bits-ui Command, lazy-loaded on ⌘K / Ctrl+K) only lists and
+  filters; App.svelte's `runCommand` does the work, so a new action is one
+  line in the list and one branch there. "Find my camera" reaches
+  CameraPicker as a window event (`offload:find-camera`), the same path as
+  the global key's engine event, and is left out while a copy runs.
+
+- **Confetti runs without a worker.** canvas-confetti's default uses a
+  blob: Web Worker, which the window's CSP doesn't allow and shouldn't, so
+  `celebrate` makes its own instance with `useWorker: false`. It fires only
+  on a clean finish with something copied, never with reduced motion.
+
+- **No tablet-only plugins until the tablet app can copy.** Group G
+  (barcode-scanner, haptics, vaul-svelte) waits: the tablet build still
+  lacks joining the camera's Wi-Fi and Android Bluetooth start-up, and the
+  cloud workspace has no Android or iOS tools to build it. Revisit when the
+  tablet app copies a real card.
+
 - **Dragging a file out goes through our own `drag_out` command, copy only.**
   It uses the `drag` crate (the one behind tauri-plugin-drag) rather than the
   plugin, so the window can't start a drag of any path: the engine first
