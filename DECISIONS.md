@@ -11,6 +11,21 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Tests and CI (groups I and J of the open-source catalogue).** Engine
+  error types derive their messages with thiserror; the words are unchanged
+  because the screens and the logs show them. The timing log reads sizes as
+  SI units and times with humantime. Dependabot proposes cargo and npm updates
+  monthly into dev, one PR per ecosystem, after a 7-day cooldown. cargo-nextest,
+  cargo-llvm-cov and cargo-mutants are local commands only (`npm run test:rust`,
+  `coverage:rust`, `mutants`): Actions jobs don't start while billing blocks
+  them, and a full mutants run takes hours (about 1150 mutants with the config,
+  20 to 40 s each). cargo-auditable runs only on the macOS and Linux release
+  builds because Tauri's runner flag needs a shell script that Windows can't
+  run. Left out on purpose: Playwright with tauri-driver (no WebDriver on
+  macOS), Prettier (the first run reformats most files and clashes with open
+  PRs #67 and #69) and lefthook (it installs a git hook on every developer's
+  computer at npm install).
+
 - **Copying and the camera link (group A of the open-source catalogue).**
   Dropped-file retries wait 1, 2, 4, 8, 8, 8 s (backon). The camera socket
   asks for a 4 MB receive buffer and carries on if the system gives less
