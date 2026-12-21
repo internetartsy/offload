@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-21 — Clip sound as a waveform, and a photo viewer (PR number below)
+### 2026-12-21 — Clip sound as a waveform, and a photo viewer (#86)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - The clip preview shows the clip's sound as a waveform under the video; click or drag on it to jump. The engine reads the audio (symphonia), so the window never decodes the whole 4K file. A clip with no readable sound shows no waveform.
 - Copied JPEG and PNG photos get a View button: a full-screen viewer (PhotoSwipe) that swipes between every photo in the list, with zoom. DNG and HEIC still open in your photo app.
