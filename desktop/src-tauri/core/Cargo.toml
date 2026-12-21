@@ -53,6 +53,10 @@ regex = "1.13.1"
 # Clip metadata (record time, length, size, GPS) read from the saved MP4/MOV, no ffmpeg (camera/clip_info.rs).
 nom-exif = "~3.8"
 
+# The wait between retries when the camera's Wi-Fi drops a file mid-copy
+# (already in the tree through opendal). Only its delay iterator is used.
+backon = { version = "~1.6", default-features = false }
+
 [dev-dependencies]
 sha2 = "0.10"
 # Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).

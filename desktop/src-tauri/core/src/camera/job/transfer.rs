@@ -3,6 +3,24 @@
 use super::*;
 use super::store::Digests;
 
+/// How many times a file may fail without any new bytes before it is given up.
+const STALL_RETRIES: usize = 6;
+/// The longest wait between two of those tries.
+const STALL_WAIT_MAX: Duration = Duration::from_secs(8);
+
+/// The waits between tries when the camera's Wi-Fi drops a file and nothing
+/// new arrived: 1 s, 2 s, 4 s, then 8 s. A cut that did bring new bytes
+/// resumes at once and doesn't use one up.
+fn stall_waits() -> impl Iterator<Item = Duration> {
+    use backon::BackoffBuilder;
+    backon::ExponentialBuilder::default()
+        .with_min_delay(Duration::from_secs(1))
+        .with_factor(2.0)
+        .with_max_delay(STALL_WAIT_MAX)
+        .with_max_times(STALL_RETRIES)
+        .build()
+}
+
 impl Offload {
     pub(super) fn copy(&self) -> Result<(), Stop> {
         self.set_phase("copying");
@@ -121,8 +139,9 @@ impl Offload {
             job.log(&format!("{display_name}: stopped at {received} bytes; resume picks up from there"));
             Ok(())
         };
-        let attempts = 6;
+        let attempts = STALL_RETRIES;
         let mut stalls = 0;
+        let mut waits = stall_waits();
         let log = self.logger();
         while stalls < attempts {
             self.check()?;
@@ -286,7 +305,7 @@ impl Offload {
                     } else {
                         stalls += 1;
                         self.log(&format!("{}: attempt failed ({e}); retry {stalls} of {attempts}", media.name()));
-                        self.sleep(Duration::from_secs_f64((0.5 * 2f64.powi(stalls)).min(8.0)))?;
+                        self.sleep(waits.next().unwrap_or(STALL_WAIT_MAX))?;
                     }
                 }
             }
@@ -312,5 +331,16 @@ impl Offload {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waits_double_up_to_eight_seconds_and_stop_after_six_tries() {
+        let secs: Vec<u64> = stall_waits().map(|d| d.as_secs()).collect();
+        assert_eq!(secs, [1, 2, 4, 8, 8, 8]);
     }
 }
