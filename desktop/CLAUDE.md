@@ -22,7 +22,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
 | Layout tests | `npm run test:ui` (`node --test`, nothing to install) |
-| Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`) | `npm run test:components` |
+| Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`; `a11y.spec.js` runs axe-core accessibility checks, colour contrast aside) | `npm run test:components` |
 | Lint (ESLint with eslint-plugin-svelte; also in CI) | `npm run lint` |
 | Rebuild the Rust licence list (`public/licenses/rust.txt`, needs `cargo install cargo-about --locked --features cli`) | `npm run licenses` |
 | Rust licences, wildcard versions and crate sources (`deny.toml`; needs `cargo install cargo-deny --locked`; also in CI) | `npm run deny` |
