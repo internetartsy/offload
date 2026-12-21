@@ -77,6 +77,9 @@ rayon = "~1.11"
 # Caps cloud upload speed, so a backup doesn't slow the home internet.
 governor = { version = "~0.10", default-features = false, features = ["std"] }
 
+# The Wi-Fi adapter and router, for the connection log (camera/netinfo.rs).
+netdev = "~0.48"
+
 [dev-dependencies]
 sha2 = "0.10"
 # Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).

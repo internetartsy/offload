@@ -20,6 +20,7 @@ pub mod http;
 pub mod job;
 pub mod manifest;
 pub mod models;
+pub mod netinfo;
 pub mod pairing;
 pub mod places;
 pub mod probe;
