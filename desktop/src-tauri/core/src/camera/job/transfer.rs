@@ -99,7 +99,7 @@ impl Offload {
         for f in st.files.iter_mut() {
             if f.status == Status::Queued {
                 f.status = Status::Stopped;
-                f.error = Some(format!("Not copied — the free plan covers {cap} clips a month"));
+                f.error = Some(format!("Not copied — after the free month, the free plan covers {cap} clips a month"));
             }
         }
         st.queue_closed = true;

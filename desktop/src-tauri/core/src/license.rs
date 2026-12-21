@@ -129,12 +129,16 @@ pub fn current(data_dir: &Path, public_key_b64: &str, now: i64) -> Result<Licens
     result
 }
 
-/// A feature a paid plan unlocks. The free plan has none of these: it copies
-/// up to [`crate::usage::FREE_CLIPS_PER_MONTH`] clips a month, sorted, with
-/// pause and resume. (See `DECISIONS.md`, the pricing entry.)
+/// A feature a paid plan unlocks. The free plan has none of these, apart from
+/// its first month: copying is unlimited for [`crate::usage::TRIAL_DAYS`] days
+/// from the first offload, then up to [`crate::usage::FREE_CLIPS_PER_MONTH`]
+/// clips a month, sorted, with pause and resume. When a paid licence reaches
+/// its end date it stops unlocking these by itself, offline, and the install
+/// is back on the free plan. (See `DECISIONS.md`, the pricing entries.)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Feature {
-    /// Copy without the free monthly cap.
+    /// Copy without the free monthly cap (also true during the free trial,
+    /// which `usage` decides, not the licence).
     UnlimitedCopy,
     /// Read each saved clip back and checksum it ("Check each copy").
     Verify,

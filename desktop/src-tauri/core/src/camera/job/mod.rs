@@ -167,6 +167,21 @@ pub struct FreeCap {
     pub dir: PathBuf,
 }
 
+impl FreeCap {
+    /// The cap for one offload, decided on this machine with no network. A
+    /// paid (or development) install has none. Otherwise this offload counts
+    /// toward the free trial (`crate::usage::begin_trial`, which starts it the
+    /// first time): while the trial runs there is no cap either, and after it
+    /// the cap is [`crate::usage::FREE_CLIPS_PER_MONTH`] clips a month.
+    pub fn for_offload(paid: bool, data_dir: &Path, now: i64) -> Option<Self> {
+        if paid || crate::usage::begin_trial(data_dir, now).active {
+            None
+        } else {
+            Some(Self { cap: crate::usage::FREE_CLIPS_PER_MONTH, dir: data_dir.to_path_buf() })
+        }
+    }
+}
+
 pub fn disk_free(path: &Path) -> u64 {
     let mut dir = path.to_path_buf();
     while !dir.exists() && dir.pop() {}

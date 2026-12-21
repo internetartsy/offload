@@ -1,8 +1,9 @@
-//! The free plan's monthly copy cap, end to end against the stand-in camera.
-//! The counting and reset logic is unit-tested in `usage.rs`, and the paid vs
-//! free entitlement in `license.rs`; here the cap is driven through the real
-//! transfer job, which must stop before the next file and leave the rest
-//! stopped rather than half-written.
+//! The free plan, end to end against the stand-in camera: a first month with
+//! no limit, then a monthly copy cap. The counting, trial and reset logic is
+//! unit-tested in `usage.rs`, and the paid vs free entitlement in
+//! `license.rs`; here both are driven through the real transfer job, which
+//! must stop before the next file and leave the rest stopped rather than
+//! half-written. Nothing here touches the network.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -113,4 +114,57 @@ fn an_unlimited_plan_copies_everything_and_shows_no_limit() {
     assert_eq!(snap["totals"]["copied"], 45);
     assert_eq!(snap["totals"]["stopped"], 0);
     assert_eq!(snap["limit"], Value::Null);
+}
+
+const DAY: i64 = 86_400;
+
+fn env_for_offload(cam: &Arc<FakeCamera>, dest: &Path, data_dir: &Path, paid: bool, now: i64) -> Environment {
+    let mut e = demo_environment(cam, dest.to_path_buf(), false, false, Duration::from_millis(50));
+    e.free_cap = FreeCap::for_offload(paid, data_dir, now);
+    e
+}
+
+/// A new, unpaid install: the first offload starts the free month, and during
+/// it every clip copies, with no limit shown and nothing counted.
+#[test]
+fn the_free_month_copies_everything() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("trial-dest");
+    let data = temp("trial-data");
+    let now = license::now();
+    let snap = run(env_for_offload(&cam, &dest, &data, false, now));
+
+    assert_eq!(snap["totals"]["copied"], 45, "no limit in the free month");
+    assert_eq!(snap["limit"], Value::Null);
+    assert_eq!(usage::count(&data, now), 0, "trial copies don't use up the monthly allowance");
+    let trial = usage::trial(&data, now);
+    assert_eq!(trial.started_at, Some(now), "the first offload started the trial");
+    assert!(trial.active);
+}
+
+/// After the free month an unpaid install is held to the monthly cap.
+#[test]
+fn after_the_free_month_the_monthly_cap_applies() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("after-dest");
+    let data = temp("after-data");
+    let now = license::now();
+    usage::begin_trial(&data, now - (usage::TRIAL_DAYS + 1) * DAY);
+    let env = env_for_offload(&cam, &dest, &data, false, now);
+    assert_eq!(env.free_cap.as_ref().map(|c| c.cap), Some(usage::FREE_CLIPS_PER_MONTH));
+    let snap = run(env);
+
+    assert_eq!(snap["totals"]["copied"], usage::FREE_CLIPS_PER_MONTH as u64);
+    assert_eq!(snap["totals"]["stopped"], 45 - usage::FREE_CLIPS_PER_MONTH as u64);
+    assert_eq!(snap["limit"]["reached"], true);
+}
+
+/// A paid install never starts or uses the trial and has no cap.
+#[test]
+fn a_paid_install_skips_the_trial_and_the_cap() {
+    let data = temp("paid-data");
+    let now = license::now();
+    usage::begin_trial(&data, now - 90 * DAY);
+    assert!(FreeCap::for_offload(true, &data, now).is_none());
+    assert!(FreeCap::for_offload(false, &data, now).is_some(), "the same install unpaid is capped");
 }

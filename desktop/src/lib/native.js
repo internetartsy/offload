@@ -72,7 +72,7 @@ const native = {
   cloudCancel: () => invoke("cloud_cancel"),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),
-  /** What the plan buys: { unlimited, cap, used, features:{…}, license }. For the usage meter and Settings lock badges. */
+  /** What the plan buys: { paid, unlimited, trial:{active, days_left, …}|null, cap, used, features:{…}, license }. For the trial and usage notes and Settings lock badges. */
   planState: () => invoke("plan_state"),
   /** Motion (gyro) and GPS data in a saved clip; null when it carries none. */
   clipTelemetry: (path) => invoke("clip_telemetry", { path }),

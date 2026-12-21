@@ -58,6 +58,33 @@ not record task progress — that is what PRs are for.
   Don't loosen this to "any http://" for a NAS reached by a public name; that
   NAS can use https://.
 
+## 2026-12-21
+
+- **The free plan starts with a one-month free trial with unlimited clips;
+  after it, an unpaid install copies `usage::FREE_CLIPS_PER_MONTH` (**30**)
+  clips a calendar month.** Paid stays unlimited. This replaces "30 a month from
+  day one" in the 2026-12-09 entry below; the paid feature set is unchanged
+  (Check each copy, card cleanup and cloud backup stay paid during the trial).
+  The trial lasts `usage::TRIAL_DAYS` (30) days from the **first offload**, not
+  from install, so someone who installs and connects a camera weeks later still
+  gets the whole month. Clips copied during the trial don't count toward the
+  month's 30. The decision is one function, `FreeCap::for_offload`, so the
+  engine still only sees "a cap or no cap" and the trial is tested end to end
+  in `core/tests/plan_gating.rs`.
+- **Trial, monthly limit and auto-lock all work with no internet.** The trial
+  start and the monthly count live in `<data>/usage.json`; the paid licence is
+  the existing offline Ed25519 token, which stops unlocking by itself at its end
+  date, putting the install back on the free plan (the trial already used, so
+  30 a month). *Clock guard:* `usage.json` also keeps the latest time the
+  install has recorded, and the free-plan checks use whichever is later, that
+  or the clock, so setting the clock back gives back neither trial days nor
+  clips. *Trade-offs, accepted for an offline design:* deleting the data folder
+  (or `usage.json`) starts a new trial; a clock set wrongly far ahead ends the
+  trial early and sticks; and the paid licence's end-date check still reads the
+  raw clock, so setting the clock back keeps an expired licence working offline
+  (the guard is deliberately not applied there, so a wrong future clock can
+  never lock out someone who paid).
+
 ## 2026-12-09
 
 - **What a paid plan buys changed: the free plan now has a monthly copy cap,
