@@ -80,7 +80,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   + Stepper, FileList + StorageSummary, CloudPanel (paid cloud backup under a
   finished copy), SettingsPanel +
   GeneralSettings (name, open at login, usage-data opt-in), ConnectedApps (FCPXML for Final Cut Pro and
-  DaVinci Resolve; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices),
+  DaVinci Resolve; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices), HistorySearch (Find a clip, over `search_history`),
   CloudSettings. CameraList shows the whole `support.rs` table by route, with a search box. Settings is grouped (General, Notifications, Where copies go with Save folder / Second copy / Copy by the folders as tabs, Cloud backup, Connected apps, Billing, Storage, About) and every card starts with `SectionHead` (icon tile, title, help, optional control); the red sky shows on Transfer only. The app shows no version number (footer: "Check for updates"); only Feedback's copied details carry it, for support. CloudDestinations holds the destination list and add form
   that CloudPanel and CloudSettings share, so the two can't drift apart.
   The two tabs live in `App.svelte`; the Transfer panel is hidden rather than
@@ -98,7 +98,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   join and goes back to it when a job ends and when the app quits), `datalink` (UDP session, paged list, keep-alive),
   `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
   `connect`, `plan`, `transfer`, `pieces` (a big fresh file as 3 byte ranges
-  at once, falling back to one stream), `store`, plus `dji`; `fcpxml` (an FCPXML 1.10 of a folder's clips, written beside them,
+  at once, falling back to one stream), `store`, plus `dji`; `index` (a redb cache of every save folder's ledger, `history.redb`, for
+  Find a clip; keeps an unplugged drive's rows), `fcpxml` (an FCPXML 1.10 of a folder's clips, written beside them,
   never over an older one); ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
   (settings.json in the app data folder), `netinfo` (adapter line for the
