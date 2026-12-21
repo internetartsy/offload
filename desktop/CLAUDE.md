@@ -25,6 +25,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`) | `npm run test:components` |
 | Lint (ESLint with eslint-plugin-svelte; also in CI) | `npm run lint` |
 | Rebuild the Rust licence list (`public/licenses/rust.txt`, needs `cargo install cargo-about --locked --features cli`) | `npm run licenses` |
+| Rust licences, wildcard versions and crate sources (`deny.toml`; needs `cargo install cargo-deny --locked`; also in CI) | `npm run deny` |
 | Check the screens (undefined names, missing engine calls; also in CI) | `npm run check` |
 | Update the installed app on this Mac (keeps all settings; zips the app and its data folder to `~/.offload/backups` first; refuses while Offload runs) | `npm run update:local` |
 | Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |

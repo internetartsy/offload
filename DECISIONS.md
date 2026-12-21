@@ -11,6 +11,11 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **cargo-deny checks licences and crate sources; cargo-audit keeps the
+  advisories.** `deny.toml` repeats `about.toml`'s licence list, so change
+  both together. CI runs `cargo deny check licenses bans sources` only: a
+  second advisories list would drift from `.cargo/audit.toml`. The app crate
+  is `publish = false` so its path dependency on the engine is allowed.
 - **Release notes are shown through `releaseNotes` only** (marked, then
   DOMPurify with a short tag list and no attributes). Links and pictures are
   dropped on purpose: a note must never send someone to a page or load

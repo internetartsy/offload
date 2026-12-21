@@ -27,7 +27,8 @@
     "test:js": "node --test \"src/lib/**/*.test.js\"",
     "licenses": "sh scripts/licenses.sh",
     "lint": "eslint .",
-    "test:components": "vitest run"
+    "test:components": "vitest run",
+    "deny": "cd src-tauri && cargo deny check licenses bans sources"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",

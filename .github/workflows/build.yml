@@ -281,6 +281,22 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo audit
 
+      # cargo-deny checks every crate's licence against the list in
+      # desktop/src-tauri/deny.toml (kept in step with about.toml), and that
+      # every crate comes from crates.io. Advisories stay with cargo-audit.
+      - name: Cache cargo-deny
+        id: deny-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ runner.os }}-0.22.3
+      - name: Install cargo-deny
+        if: steps.deny-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: Rust licences and sources
+        working-directory: desktop/src-tauri
+        run: cargo deny check licenses bans sources
+
       # The screens bundle a few npm packages (marked, DOMPurify, driver.js);
       # everything else is build toolchain, which still matters because a dev
       # server runs on a developer's own machine.

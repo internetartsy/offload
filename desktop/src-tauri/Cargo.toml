@@ -11,6 +11,8 @@ description = "Copy footage from DJI Osmo cameras to your computer over Wi-Fi"
 edition = "2021"
 rust-version = "1.90"
 license = "MIT"
+# Never published to crates.io (lets cargo-deny accept path dependencies).
+publish = false
 
 [lib]
 # The _lib suffix avoids a name clash with the binary on Windows.
