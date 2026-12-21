@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-21 — Settings redesign (PR number below)
+### 2026-12-21 — Settings redesign (#83)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
 - Settings has eight groups: General, Notifications, Where copies go, Cloud backup, Connected apps, Billing, Storage, About.
 - General: your name, open at login, and "Help us improve" with a Share usage data switch, off until turned on (three events, app version and kind of computer; never clips, file names, cameras or names).
