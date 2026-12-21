@@ -28,7 +28,8 @@
     "licenses": "sh scripts/licenses.sh",
     "lint": "eslint .",
     "test:components": "vitest run",
-    "deny": "cd src-tauri && cargo deny check licenses bans sources"
+    "deny": "cd src-tauri && cargo deny check licenses bans sources",
+    "machete": "cd src-tauri && cargo machete"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",

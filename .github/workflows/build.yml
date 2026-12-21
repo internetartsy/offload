@@ -297,6 +297,21 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo deny check licenses bans sources
 
+      # cargo-machete fails on a crate listed in Cargo.toml but never used.
+      # 0.9.1 is pinned: 0.10.1 uses a library feature stable Rust doesn't have.
+      - name: Cache cargo-machete
+        id: machete-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-machete
+          key: cargo-machete-${{ runner.os }}-0.9.1
+      - name: Install cargo-machete
+        if: steps.machete-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-machete --locked --version 0.9.1
+      - name: Unused Rust crates
+        working-directory: desktop/src-tauri
+        run: cargo machete
+
       # The screens bundle a few npm packages (marked, DOMPurify, driver.js);
       # everything else is build toolchain, which still matters because a dev
       # server runs on a developer's own machine.
