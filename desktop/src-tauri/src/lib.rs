@@ -922,8 +922,15 @@ pub fn run() {
             save_clip_gpx,
             allow_preview
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Offload");
+        .build(tauri::generate_context!())
+        .expect("error while running Offload")
+        .run(|_app, event| {
+            // Quitting mid-copy, or right after one, must not leave the
+            // computer on the camera's network.
+            if let tauri::RunEvent::Exit = event {
+                offload_core::camera::wifi::go_back_to_previous(&|m| log::info!("{m}"));
+            }
+        });
 }
 
 #[cfg(test)]
