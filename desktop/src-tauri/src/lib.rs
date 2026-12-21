@@ -4,6 +4,7 @@
 //! and `resume` are new.
 
 pub use offload_core::{camera, cloud, license, redact};
+pub mod feedback;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -253,19 +254,19 @@ fn set_sorting(state: Shared, enabled: bool) -> Result<Value, String> {
     Ok(st.places.view())
 }
 
-/// Turn the check of each copy on or off (Settings → Files).
-#[tauri::command]
-fn set_verify_copies(state: Shared, enabled: bool) -> Result<Value, String> {
-    let st = state.lock().unwrap();
-    st.places.set_verify_copies(enabled)?;
-    Ok(st.places.view())
-}
-
 /// Pick a folder layout: `flat`, `by_quality`, `by_date` or `by_date_and_quality`.
 #[tauri::command]
 fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_sort_mode(&mode)?;
+    Ok(st.places.view())
+}
+
+/// Check every copy against what the camera sent. Applies from the next copy.
+#[tauri::command]
+fn set_verify_copies(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_verify_copies(enabled)?;
     Ok(st.places.view())
 }
 
@@ -333,6 +334,49 @@ async fn license_activate(state: Shared<'_>, code: String) -> Result<Value, Stri
     license::verify(&token, license::PUBLIC_KEY, license::now()).map_err(|e| e.message())?;
     license::save(&data_dir, &token)?;
     Ok(license_view(&data_dir))
+}
+
+// ---- feedback -----------------------------------------------------------------
+
+/// The report `feedback_preview` shows and `feedback_send` sends: one helper,
+/// so what the person reviewed is exactly what goes.
+fn feedback_body(st: &AppState, message: &str, email: &str, include_log: bool) -> Result<Value, String> {
+    // Secrets the app holds, removed from the log wherever they appear.
+    let wifi_password = st.job.as_ref().and_then(|j| j.snapshot()["wifi"]["password"].as_str().map(str::to_string));
+    let licence_key = license::current(&st.data_dir, license::PUBLIC_KEY, license::now()).ok().map(|l| l.key);
+    let licence_token = license::saved_token(&st.data_dir);
+    let owned: Vec<String> = [wifi_password, licence_key, licence_token].into_iter().flatten().collect();
+    let secrets: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).ok();
+    let log = if include_log {
+        Some(std::fs::read_to_string(st.data_dir.join("logs").join("last-connection.log")).unwrap_or_else(|_| "(no connection log yet)".into()))
+    } else {
+        None
+    };
+    let install = feedback::install_id(&st.data_dir);
+    feedback::build(
+        &feedback::Report { message, email, log: log.as_deref() },
+        &feedback::Context { install: &install, app_version: app_version(), os: std::env::consts::OS, home: home.as_deref(), secrets: &secrets },
+    )
+}
+
+/// Whether reports can be sent from this build (the feedback Worker is set).
+#[tauri::command]
+fn feedback_state() -> Value {
+    json!({ "configured": feedback::FEEDBACK_ENDPOINT.is_some() })
+}
+
+/// Exactly what Send would send, for the person to read first.
+#[tauri::command]
+fn feedback_preview(state: Shared, message: String, email: String, include_log: bool) -> Result<Value, String> {
+    feedback_body(&state.lock().unwrap(), &message, &email, include_log)
+}
+
+#[tauri::command]
+async fn feedback_send(state: Shared<'_>, message: String, email: String, include_log: bool) -> Result<(), String> {
+    let endpoint = feedback::FEEDBACK_ENDPOINT.ok_or("Feedback can't be sent from this version yet.")?;
+    let body = feedback_body(&state.lock().unwrap(), &message, &email, include_log)?;
+    feedback::send(endpoint, &body).await
 }
 
 // ---- cloud backup (paid plans) ---------------------------------------------
@@ -583,7 +627,10 @@ pub fn run() {
             cloud_resume,
             cloud_cancel,
             license_state,
-            license_activate
+            license_activate,
+            feedback_state,
+            feedback_preview,
+            feedback_send
         ])
         .run(tauri::generate_context!())
         .expect("error while running Offload");

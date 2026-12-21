@@ -50,6 +50,10 @@ const native = {
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
+  feedbackState: () => invoke("feedback_state"),
+  // Tauri maps includeLog to the command's include_log.
+  feedbackPreview: (message, email, includeLog) => invoke("feedback_preview", { message, email, includeLog }),
+  feedbackSend: (message, email, includeLog) => invoke("feedback_send", { message, email, includeLog }),
   copyHistory: () => invoke("copy_history"),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
   quit: () => invoke("quit_app"),

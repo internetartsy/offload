@@ -6,6 +6,7 @@
   import SecondCopy from "./SecondCopy.svelte";
   import CloudSettings from "./CloudSettings.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
+  import FeedbackPanel from "./FeedbackPanel.svelte";
   import CameraList from "./CameraList.svelte";
   import SectionHead from "./SectionHead.svelte";
   import LandingPath from "./LandingPath.svelte";
@@ -176,7 +177,9 @@
   {@render group("settings-cloud")}
   <CloudSettings />
 
+  <FeedbackPanel />
+
   {#if busy}
-    <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder and filing can change once it finishes.</p>
+    <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder, filing and checking can change once it finishes.</p>
   {/if}
 </div>
