@@ -11,6 +11,21 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Settings in eight groups; usage data opt-in; FCPXML for editors.** The
+  order is General, Notifications, Where copies go, Cloud backup, Connected
+  apps, Billing, Storage, About, as the owner set it. Usage data goes to Umami
+  and is off by default (`share_usage` false); only the three events in
+  `usage.js` are sent, with the app version and OS, never paths, clip names,
+  camera names or the person's name, and nothing is sent until `UMAMI_HOST`,
+  `UMAMI_SITE` and the CSP `connect-src` are filled in. Final Cut Pro and
+  DaVinci Resolve take FCPXML 1.10 (one file, written beside the clips with
+  `create_new`, so an older export is never replaced); CapCut and Edits have
+  no import format Offload can write, so they get the folder. The licence key
+  moved from Cloud backup to Billing so it lives in one place. Billing shows no
+  price until just before launch (root CLAUDE.md working rule 4). When #67
+  (plan gating) lands, Billing reads its `plan_state` for the free month and
+  clips left; until then it shows the licence alone.
+
 - **Big files in pieces, and no AWDL pause.** A fresh file of 64 MB or more
   is fetched as 3 byte ranges at once, sized from the camera's HEAD answer
   (not the listing), and only while the camera answers each range with 206 and

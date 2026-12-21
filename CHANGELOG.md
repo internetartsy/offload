@@ -11,6 +11,16 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-21 — Settings redesign (PR number below)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- Settings has eight groups: General, Notifications, Where copies go, Cloud backup, Connected apps, Billing, Storage, About.
+- General: your name, open at login, and "Help us improve" with a Share usage data switch, off until turned on (three events, app version and kind of computer; never clips, file names, cameras or names).
+- Notifications: one switch for the "copy finished" notification.
+- Where copies go: Save folder, Second copy and Copy by the folders as three tabs in one card, then Check each copy.
+- Connected apps: Final Cut Pro and DaVinci Resolve get an FCPXML of the save folder's clips; CapCut and Edits open the folder.
+- Billing: the plan (free month, clips left, paid until), the licence key (moved here from Cloud backup) and Supported cameras. No prices.
+- Usage data sends nothing yet: the Umami host and site id are empty until set up.
+
 ### 2026-12-21 — Repo rules, CHANGELOG and a shorter README (#82)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `chore`, `documentation`
 - `CLAUDE.md` gains the working rules: one stacked PR per change into `dev`, nothing merged without the owner's word, checks run locally, no prices shown before launch, a CHANGELOG entry and labels on every PR.
