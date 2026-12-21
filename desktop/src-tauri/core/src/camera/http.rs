@@ -31,10 +31,14 @@ fn connect(host: &str, port: u16) -> std::io::Result<TcpStream> {
 }
 
 pub fn request(method: &str, host: &str, port: u16, path: &str, offset: u64) -> std::io::Result<Response> {
+    request_range(method, host, port, path, (offset > 0).then(|| format!("{offset}-")))
+}
+
+fn request_range(method: &str, host: &str, port: u16, path: &str, range: Option<String>) -> std::io::Result<Response> {
     let mut stream = connect(host, port)?;
     let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nUser-Agent: Offload\r\n");
-    if offset > 0 {
-        head.push_str(&format!("Range: bytes={offset}-\r\n"));
+    if let Some(range) = range {
+        head.push_str(&format!("Range: bytes={range}\r\n"));
     }
     head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
@@ -72,8 +76,21 @@ pub fn get(host: &str, port: u16, path: &str, offset: u64) -> std::io::Result<Re
     request("GET", host, port, path, offset)
 }
 
+/// GET bytes `first..=last` of a file. A server that honours it answers 206
+/// with exactly that many bytes; one that ignores ranges answers 200 with the
+/// whole file, and the caller should fall back to one stream.
+pub fn get_piece(host: &str, port: u16, path: &str, first: u64, last: u64) -> std::io::Result<Response> {
+    request_range("GET", host, port, path, Some(format!("{first}-{last}")))
+}
+
 pub fn head(host: &str, port: u16, path: &str) -> std::io::Result<u16> {
     Ok(request("HEAD", host, port, path, 0)?.status)
+}
+
+/// HEAD's status and the file size it reports.
+pub fn head_size(host: &str, port: u16, path: &str) -> std::io::Result<(u16, Option<u64>)> {
+    let resp = request("HEAD", host, port, path, 0)?;
+    Ok((resp.status, resp.content_length))
 }
 
 /// A whole small body (a JSON listing), capped so a bad server can't exhaust memory.
@@ -124,6 +141,14 @@ mod tests {
         let request = server.join().unwrap();
         assert!(request.starts_with("GET /v2?storage=1&path=DCIM/a.MP4 HTTP/1.1\r\n"));
         assert!(request.contains("Range: bytes=100-\r\n"));
+    }
+
+    #[test]
+    fn a_piece_asks_for_a_closed_range_even_from_byte_zero() {
+        let (port, server) = serve_once(b"HTTP/1.1 206 Partial Content\r\nContent-Length: 3\r\n\r\nabc");
+        let resp = get_piece("127.0.0.1", port, "/v2", 0, 2).unwrap();
+        assert_eq!((resp.status, resp.content_length), (206, Some(3)));
+        assert!(server.join().unwrap().contains("Range: bytes=0-2\r\n"));
     }
 
     #[test]
