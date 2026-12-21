@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-21 — A search box for every action, and confetti on a clean copy (PR number below)
+### 2026-12-21 — A search box for every action, and confetti on a clean copy (#89)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - ⌘K on a Mac, Ctrl+K on Windows and Ubuntu, or Search in the footer, opens one search box for every action (Find my camera, Find a clip, Check for updates, Send feedback, the guide, licences) and every Settings group. It uses bits-ui's Command, already in the app, so no new package.
 - When a card is done and every clip copied, a short burst of confetti (canvas-confetti). Never with reduced motion, never for a copy with problems or with nothing new, and loaded only then.
