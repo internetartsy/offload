@@ -251,6 +251,8 @@ pub struct FileState {
     /// `Some(true)` once the second copy is saved, `Some(false)` if it failed;
     /// `None` when there is no second folder.
     pub mirrored: Option<bool>,
+    /// Where the second copy landed, for the check after the last file.
+    pub mirror_local: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize)]

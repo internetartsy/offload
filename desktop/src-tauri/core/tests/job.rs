@@ -495,6 +495,23 @@ fn second_folder_gets_its_own_copy_and_never_overwrites() {
 }
 
 #[test]
+fn with_checks_on_every_second_copy_is_read_back() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let (dest, ssd) = (temp("mirror-check-main"), temp("mirror-check-ssd"));
+    let mut e = env_with(&cam, &dest, SortMode::Flat, true);
+    e.mirror = Some(ssd.clone());
+    let job = job(e);
+    job.join();
+    let snap = job.snapshot();
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert!(snap["files"].as_array().unwrap().iter().all(|f| f["mirrored"] == true));
+    let log: Vec<String> = snap["log"].as_array().unwrap().iter().map(|l| l.as_str().unwrap_or_default().to_string()).collect();
+    assert!(log.iter().any(|l| l.contains("second copies checked: 45 of 45 match")), "{log:#?}");
+    std::fs::remove_dir_all(&dest).unwrap();
+    std::fs::remove_dir_all(&ssd).unwrap();
+}
+
+#[test]
 fn unplugged_second_drive_is_reported_and_not_recreated() {
     let cam = FakeCamera::start(40_000, None).unwrap();
     let dest = temp("mirror-gone");

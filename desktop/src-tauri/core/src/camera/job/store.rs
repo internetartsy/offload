@@ -197,13 +197,13 @@ impl Offload {
     /// Save a second copy of a finished file in the mirror folder, at the same
     /// place relative to the destination. Written to `.part` first and renamed,
     /// so a pulled drive never leaves a file that looks whole.
-    pub(super) fn mirror_one(&self, saved: &Path) -> bool {
-        let Some(root) = &self.inner.env.mirror else { return false };
+    pub(super) fn mirror_one(&self, saved: &Path) -> Option<PathBuf> {
+        let Some(root) = &self.inner.env.mirror else { return None };
         // An unplugged drive leaves its mount point behind (or nothing); never
         // create the root, or the "backup" would land on the internal disk.
         if !root.is_dir() {
             self.log(&format!("second copy skipped: {} isn't connected", root.display()));
-            return false;
+            return None;
         }
         let relative = saved.strip_prefix(&self.inner.env.destination).unwrap_or_else(|_| Path::new(saved.file_name().unwrap_or_default()));
         let mut target = root.join(relative);
@@ -229,13 +229,89 @@ impl Offload {
         match result {
             Ok(path) => {
                 self.log(&format!("second copy saved to {}", path.display()));
-                true
+                Some(path)
             }
             Err(e) => {
                 let _ = fs::remove_file(part_path(&target));
                 self.log(&format!("second copy of {} failed: {e}", saved.display()));
-                false
+                None
             }
         }
+    }
+
+    /// With "check copies" on, read back every second copy made in this job
+    /// and compare it with the saved file, several clips at once (rayon), so
+    /// a drive that wrote bad blocks is caught while the card still has the
+    /// clip. A copy that doesn't match is kept on the drive (never deleted)
+    /// and counted as not copied, so the next connect can try again.
+    pub(super) fn check_mirrors(&self, handled: &[usize]) {
+        if !self.inner.env.verify_checksum {
+            return;
+        }
+        let pairs: Vec<(usize, PathBuf, PathBuf)> = {
+            let st = self.state();
+            handled
+                .iter()
+                .filter_map(|&i| {
+                    let f = &st.files[i];
+                    match (f.status == Status::Done, f.mirrored, &f.local, &f.mirror_local) {
+                        (true, Some(true), Some(local), Some(copy)) => Some((i, PathBuf::from(local), copy.clone())),
+                        _ => None,
+                    }
+                })
+                .collect()
+        };
+        if pairs.is_empty() {
+            return;
+        }
+        let started = Instant::now();
+        let results: Vec<(usize, PathBuf, bool)> = {
+            use rayon::prelude::*;
+            pairs.into_par_iter().map(|(i, saved, copy)| {
+                let same = same_bytes(&saved, &copy);
+                (i, copy, same)
+            }).collect()
+        };
+        let bad: Vec<&(usize, PathBuf, bool)> = results.iter().filter(|r| !r.2).collect();
+        for (i, copy, _) in &bad {
+            self.state().files[*i].mirrored = Some(false);
+            self.log(&format!("second copy {} doesn't match the saved file; kept it, connect again to copy it once more", copy.display()));
+        }
+        self.log(&format!(
+            "second copies checked: {} of {} match ({:.2}s)",
+            results.len() - bad.len(),
+            results.len(),
+            started.elapsed().as_secs_f64()
+        ));
+    }
+}
+
+/// Whether two files hold the same bytes (BLAKE3 of each, streamed). A file
+/// that can't be read counts as different.
+pub(super) fn same_bytes(a: &Path, b: &Path) -> bool {
+    match (Offload::blake3_of(a), Offload::blake3_of(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn same_bytes_tells_a_good_second_copy_from_a_bad_one() {
+        let dir = std::env::temp_dir().join(format!("offload-same-bytes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b, c) = (dir.join("a.mp4"), dir.join("b.mp4"), dir.join("c.mp4"));
+        std::fs::write(&a, vec![7u8; 300_000]).unwrap();
+        std::fs::write(&b, vec![7u8; 300_000]).unwrap();
+        let mut flipped = vec![7u8; 300_000];
+        flipped[150_000] = 8;
+        std::fs::write(&c, flipped).unwrap();
+        assert!(same_bytes(&a, &b));
+        assert!(!same_bytes(&a, &c));
+        assert!(!same_bytes(&a, &dir.join("missing.mp4")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

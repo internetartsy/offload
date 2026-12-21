@@ -57,6 +57,7 @@ impl Offload {
             self.step("copy", "active", &format!("{} of {} · {name}", done_so_far + 1, done_so_far + remaining));
             self.download(index)?;
         }
+        self.check_mirrors(&handled);
         let (copied, failed, stopped) = {
             let st = self.state();
             let count = |s: Status| handled.iter().filter(|&&i| st.files[i].status == s).count();
@@ -291,8 +292,10 @@ impl Offload {
                     }
                     self.remember(&media, &final_path, received, whole_file_digest.as_ref());
                     if self.inner.env.mirror.is_some() {
-                        let ok = self.mirror_one(&final_path);
-                        self.state().files[index].mirrored = Some(ok);
+                        let copy = self.mirror_one(&final_path);
+                        let mut st = self.state();
+                        st.files[index].mirrored = Some(copy.is_some());
+                        st.files[index].mirror_local = copy;
                     }
                     if may_remove_from_card(self.inner.env.cleanup_after_copy, whole_file_digest.as_ref().map(|d| d.blake3.as_str())) {
                         self.cleanup_on_camera(&media);
