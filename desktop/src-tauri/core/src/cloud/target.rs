@@ -63,10 +63,30 @@ pub fn open_opendal(dest: &Destination, secret: Option<&str>) -> Result<OpendalT
             Operator::new(b)
         }
         Kind::Folder { path } => Operator::new(services::Fs::default().root(path)),
+        Kind::Sftp { endpoint, user, key, root } => sftp(endpoint, user, key, root),
         Kind::GoogleDrive { .. } => return Err("Google Drive isn't an opendal destination.".into()),
     }
     .map_err(|e| format!("Couldn't set up {}: {e}", dest.label()))?;
     OpendalTarget::new(op)
+}
+
+/// SFTP through the system `ssh`, with known_hosts checked strictly: a
+/// server Offload has never seen is refused rather than trusted blindly, so
+/// the person connects once with `ssh` in Terminal first.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn sftp(endpoint: &str, user: &str, key: &str, root: &str) -> opendal::Result<Operator> {
+    let host = endpoint.trim();
+    let address = if host.starts_with("ssh://") { host.to_string() } else { format!("ssh://{host}") };
+    let mut b = services::Sftp::default().endpoint(&address).user(user.trim()).root(&root_or_default(root)).known_hosts_strategy("strict");
+    if !key.trim().is_empty() {
+        b = b.key(key.trim());
+    }
+    Operator::new(b)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn sftp(_: &str, _: &str, _: &str, _: &str) -> opendal::Result<Operator> {
+    Err(opendal::Error::new(opendal::ErrorKind::Unsupported, "SFTP backup works on macOS and Linux"))
 }
 
 fn root_or_default(root: &str) -> String {
