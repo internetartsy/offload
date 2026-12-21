@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-21 — Drag a clip out, and a key to find the camera (PR number below)
+### 2026-12-21 — Drag a clip out, and a key to find the camera (#88)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - A copied clip or photo has a grip at the start of its row: drag it into Finder, Explorer or an editor's media bin to copy it there. Offload checks the file is in a save folder first, and the drag always copies, never moves.
 - Settings → General gains Find my camera key: ⌘⇧O on a Mac, Ctrl+Shift+O on Windows and Ubuntu, brings Offload forward and looks for the camera from any app. Off until you turn it on; if another app already uses that key, the switch stays off and says so.
