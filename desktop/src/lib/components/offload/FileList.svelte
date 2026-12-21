@@ -75,6 +75,7 @@
   });
   function toggle(path) {
     touched = true;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a fresh Set is assigned whole; it is never changed in place
     const next = new Set(picked);
     next.has(path) ? next.delete(path) : next.add(path);
     picked = next;
@@ -83,6 +84,7 @@
   const allShownPicked = $derived(shownChoosable.length > 0 && shownChoosable.every((f) => picked.has(f.path)));
   function pickShown(on) {
     touched = true;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a fresh Set is assigned whole; it is never changed in place
     const next = new Set(picked);
     shownChoosable.forEach((f) => (on ? next.add(f.path) : next.delete(f.path)));
     picked = next;
@@ -93,6 +95,7 @@
   const dayAllPicked = (g) => dayChoosable(g).length > 0 && dayChoosable(g).every((f) => picked.has(f.path));
   function pickDay(g, on) {
     touched = true;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a fresh Set is assigned whole; it is never changed in place
     const next = new Set(picked);
     dayChoosable(g).forEach((f) => (on ? next.add(f.path) : next.delete(f.path)));
     picked = next;

@@ -13,7 +13,7 @@ async function invoke(command, args) {
   try {
     return await tauriInvoke(command, args);
   } catch (e) {
-    throw new Error(typeof e === "string" ? e : e?.message || String(e)); // Rust errors arrive as strings
+    throw new Error(typeof e === "string" ? e : e?.message || String(e), { cause: e }); // Rust errors arrive as strings
   }
 }
 

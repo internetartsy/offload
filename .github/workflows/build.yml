@@ -281,16 +281,16 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo audit
 
-      # The app ships no npm runtime dependencies, so a finding here is in the
-      # build toolchain; it still matters, because a dev server runs on a
-      # developer's own machine.
+      # The screens bundle a few npm packages (marked, DOMPurify, driver.js);
+      # everything else is build toolchain, which still matters because a dev
+      # server runs on a developer's own machine.
       - name: Desktop npm packages
         working-directory: desktop
         run: npm audit --audit-level=moderate
 
   # The screens: svelte-check fails on names, imports, properties or engine
-  # calls that don't exist (desktop/scripts/check-ui.mjs), the layout tests
-  # run, then the screens must build. The website is its own repo with its
+  # calls that don't exist (desktop/scripts/check-ui.mjs), ESLint finds
+  # mistakes, the layout and component tests run, then the screens must build. The website is its own repo with its
   # own checks. The Tauri matrix above builds the screens too, but this
   # answers in a minute instead of after the installers.
   ui-checks:
@@ -306,7 +306,9 @@ jobs:
         run: |
           npm ci
           npm run check
+          npm run lint
           npm run test:ui
+          npm run test:components
           npm run build
 
   release:
