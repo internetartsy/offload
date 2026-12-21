@@ -73,6 +73,8 @@ const native = {
   /** Cap cloud uploads at this many megabits a second; null or 0 lifts the cap. */
   /** WebDAV servers and SMB shares answering on this network: {found: [{name, kind, host, port, url}]}. */
   /** This computer's battery: {percent, plugged_in, warning} or null when it has none. */
+  /** Drives for a second copy: {drives: [{name, mount_point, file_system, total_bytes, free_bytes, removable}]}. */
+  listDrives: () => invoke("list_drives"),
   computerBattery: () => invoke("computer_battery"),
   findNetworkDrives: (seconds) => invoke("find_network_drives", { seconds }),
   cloudSetUploadLimit: (mbitPerSecond) => invoke("cloud_set_upload_limit", { mbitPerSecond }),

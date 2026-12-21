@@ -536,6 +536,13 @@ fn cloud_set_upload_limit(state: Shared, mbit_per_second: Option<u32>) -> Result
     Ok(json!({"upload_limit": limit.mbit_per_second}))
 }
 
+/// Drives a second copy could go to, with free space; plugged-in ones first.
+#[tauri::command]
+async fn list_drives() -> Result<Value, String> {
+    let drives = tauri::async_runtime::spawn_blocking(camera::drives::list).await.map_err(|e| e.to_string())?;
+    Ok(json!({"drives": drives}))
+}
+
 /// This computer's battery, `null` on a desktop or a tablet build.
 #[tauri::command]
 fn computer_battery() -> Value {
@@ -895,6 +902,7 @@ pub fn run() {
             cloud_set_upload_limit,
             find_network_drives,
             computer_battery,
+            list_drives,
             cloud_save_destination,
             cloud_remove_destination,
             cloud_test_destination,

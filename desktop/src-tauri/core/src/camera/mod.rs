@@ -11,6 +11,7 @@
 pub mod ble;
 pub mod clip_info;
 pub mod datalink;
+pub mod drives;
 pub mod duml;
 pub mod gopro;
 pub mod gopro_ble;
