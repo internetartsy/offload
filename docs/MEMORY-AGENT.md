@@ -40,7 +40,7 @@ Do not rebuild any of this.
 
 The gap: **settings are global, but behaviour is per camera.** Someone with a
 Pocket 4 for vlogs and an Action 5 on a helmet wants two different save
-folders and probably two different sortings, and today the second camera
+folders and probably two different ways of sorting, and today the second camera
 inherits whatever the first one left behind.
 
 ## What it remembers

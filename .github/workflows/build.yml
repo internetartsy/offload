@@ -334,6 +334,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+      # typos spell-checks code, docs and on-screen words (_typos.toml says
+      # what is skipped). pipx runs the pinned release without installing it.
+      - name: Spelling
+        run: pipx run --spec typos==1.53.0 typos
       - name: Desktop screens
         working-directory: desktop
         run: |
