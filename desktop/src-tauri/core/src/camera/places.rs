@@ -283,6 +283,19 @@ impl Places {
         self.save(data)
     }
 
+    /// Settings → General: the key anywhere on the computer that brings
+    /// Offload forward and looks for the camera. Off unless turned on, since
+    /// it takes a key combination from every other app.
+    pub fn find_shortcut(&self) -> bool {
+        self.load().get("find_shortcut").and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_find_shortcut(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("find_shortcut".into(), json!(enabled));
+        self.save(data)
+    }
+
     /// How copies are foldered. Newer setting; when it is absent the older
     /// `sort_by_quality` switch still decides, so an existing install keeps
     /// the behaviour it had. Only an install with neither key — a fresh one,
@@ -342,6 +355,7 @@ impl Places {
             "name": self.name(),
             "share_usage": self.share_usage(),
             "notifications": self.notifications(),
+            "find_shortcut": self.find_shortcut(),
             "sort_mode": match self.sort_mode() {
                 SortMode::Flat => "flat",
                 SortMode::ByQuality => "by_quality",
@@ -368,6 +382,9 @@ mod tests {
         let again = Places::new(dir.join("settings.json"));
         assert_eq!((again.name(), again.share_usage(), again.notifications()), ("Hari".to_string(), true, false));
         assert_eq!(again.view()["share_usage"], true);
+        assert!(!again.find_shortcut(), "the system-wide key starts off");
+        again.set_find_shortcut(true).unwrap();
+        assert_eq!(Places::new(dir.join("settings.json")).view()["find_shortcut"], true);
         again.set_name(&"x".repeat(200)).unwrap();
         assert_eq!(again.name().chars().count(), 60, "a pasted paragraph is cut");
         std::fs::remove_dir_all(&dir).ok();
