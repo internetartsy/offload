@@ -11,6 +11,12 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-21 — Cloud backup to an SFTP server, and a tested Google sign-in (PR number below)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
+- Cloud backup gains SFTP (SSH): back up to a NAS or server with your SSH key. macOS and Linux only; the server must already be known to your computer (connect once with `ssh` in Terminal), so a look-alike server is refused.
+- The Google Drive sign-in now uses the `oauth2` library for the safety checks (PKCE, the state check, swapping the code for a token) instead of hand-written code. Nothing changes on screen.
+- Left out from the catalogue's group C: FTP (sends passwords and footage unencrypted), Dropbox and OneDrive (each needs an app registration only the owner can create), Cloudflare R2 (already works through S3), age encryption (encrypted files change size, which breaks the resume and size checks, and restoring needs the age tool).
+
 ### 2026-12-21 — Find a clip: a searchable copy history (#84)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - Settings → Storage gains Find a clip: search every clip Offload has copied by file name, camera or folder, including clips on a drive that isn't plugged in (marked so), and see when the same clip was saved more than once.

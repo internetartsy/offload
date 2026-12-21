@@ -11,6 +11,25 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **SFTP backup is key-only, strict about the server, and macOS/Linux only.**
+  `Kind::Sftp` stores no password (`needs_secret` false): opendal's SFTP drives
+  the system `ssh`, so it signs in with the person's key or agent, and
+  `known_hosts_strategy("strict")` refuses a server that isn't already in
+  `known_hosts`, so a look-alike on the network can't take footage. That same
+  `ssh` dependency is why it is cfg'd to macOS and Linux; on Windows the
+  destination says so instead of failing oddly, and the form hides it.
+  FTP was rejected: it sends the password and the footage in the clear.
+  age encryption was rejected for now: an encrypted file's size differs from
+  the clip's, which breaks the resume-from-what-was-kept and size checks.
+
+- **Google sign-in uses the `oauth2` crate with its HTTP clients off.** It
+  makes the PKCE pair, the state, the consent address and the code swap; the
+  request goes through `send()` over our reqwest blocking client, so no second
+  HTTP stack. The secret goes in the form body (`AuthType::RequestBody`), as
+  Google's installed-app flow expects. Token renewal and the redirect server
+  stay ours. The error words are the same as before, and `tests/gdrive.rs`
+  checks the swap, a cancelled sign-in and a forged state.
+
 - **The copy index is a cache of the ledgers, in redb.** `camera::index`
   keeps one row per ledger entry in `history.redb` in the data folder, so a
   search still finds clips on a drive that isn't plugged in. Each search

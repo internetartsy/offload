@@ -139,7 +139,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 ## Cloud backup (paid plans, step 1 of 4)
 
 After a copy finishes, `CloudPanel.svelte` offers "Enable cloud backup":
-pick a destination (WebDAV / Nextcloud, S3 / R2 / MinIO, or a folder / NAS),
+pick a destination (WebDAV / Nextcloud, S3 / R2 / MinIO, SFTP on macOS and
+Linux, or a folder / NAS),
 pick what to send (whole session, quality categories, slow motion only, or
 single files), and it uploads in the background with progress, pause and
 resume. Engine: `src-tauri/core/src/cloud/` on opendal; secrets in the OS keychain;
@@ -148,6 +149,8 @@ only, by content (`<data>/cloud-ledger.json`). Optional upload cap in
 `<data>/cloud-upload-limit.json` (`cloud/throttle.rs`, governor; Settings →
 Cloud backup). `cloud/discover.rs` lists WebDAV and SMB servers answering on
 the network (mdns-sd, `find_network_drives`); it connects to nothing.
+SFTP (`Kind::Sftp`) signs in with the person's SSH key only, through the
+system `ssh`, and only to a server already in `~/.ssh/known_hosts`.
 Rules and map: skill `cloud-backup`.
 Paid plans: `src-tauri/core/src/license.rs` checks the checkout Worker's signed
 token offline (public key `PUBLIC_KEY`; the private half is the Worker secret,
@@ -161,7 +164,8 @@ Next step: share links.
 
 `src-tauri/core/src/cloud/gdrive.rs`, not opendal: opendal's Drive service has
 Google's addresses built in and sends a file in one request. Ours signs in
-with Google's desktop flow (browser → one-off server on 127.0.0.1, PKCE),
+with Google's desktop flow (browser → one-off server on 127.0.0.1, PKCE and
+the code swap by the `oauth2` crate, sent through our reqwest client),
 asks only for `drive.file`, keeps the refresh token in the keychain as the
 destination's secret, and uploads in 8 MiB resumable pieces (a dropped piece
 carries on from what Drive says it kept; Stop cancels the session). Files go
