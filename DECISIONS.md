@@ -11,6 +11,20 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Copying and the camera link (group A of the open-source catalogue).**
+  Dropped-file retries wait 1, 2, 4, 8, 8, 8 s (backon). The camera socket
+  asks for a 4 MB receive buffer and carries on if the system gives less
+  (socket2). Saved files and second copies get the camera's shoot time as
+  their modified time, from the media list or the DJI file name read as local
+  time (filetime, chrono); the cloud ledger keys on size and modified time, so
+  that time must not change after the rename. Second copies use a
+  copy-on-write clone where the drive can (reflink-copy) and, with copy checks
+  on, are read back in parallel; a mismatch is logged and marked, never
+  deleted (rayon). starship-battery and sysinfo are desktop-only targets
+  because neither builds for iPadOS or Android; sysinfo stays on 0.38 while
+  the Rust floor is 1.90 (0.39 needs 1.95). The network finder, drive list,
+  battery and adapter line have engine commands but no screen yet.
+
 - **Workflows: checkouts don't keep the token, and caches are off on release
   tags** (zizmor). `persist-credentials: false` on every checkout, no npm
   cache in setup-node, and every cache step has `if: !startsWith(github.ref,

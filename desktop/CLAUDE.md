@@ -88,7 +88,10 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
   `connect`, `plan`, `transfer`, `store`, plus `dji`; ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
-  (settings.json in the app data folder). `ble::permission()` reads macOS's
+  (settings.json in the app data folder), `netinfo` (adapter line for the
+  log, netdev, never a MAC), `power` (this computer's battery,
+  starship-battery, desktop only), `drives` (drives and free space for the
+  second-copy picker, sysinfo, desktop only). `ble::permission()` reads macOS's
   Bluetooth permission without prompting.
   `core/tests/job.rs` runs the whole job against a stand-in camera in
   `core/tests/support/simulator.rs` (test code only).
@@ -127,7 +130,11 @@ pick what to send (whole session, quality categories, slow motion only, or
 single files), and it uploads in the background with progress, pause and
 resume. Engine: `src-tauri/core/src/cloud/` on opendal; secrets in the OS keychain;
 queue in `<data>/cloud-queue.json`; each file is saved to a destination once
-only, by content (`<data>/cloud-ledger.json`). Rules and map: skill `cloud-backup`.
+only, by content (`<data>/cloud-ledger.json`). Optional upload cap in
+`<data>/cloud-upload-limit.json` (`cloud/throttle.rs`, governor; Settings →
+Cloud backup). `cloud/discover.rs` lists WebDAV and SMB servers answering on
+the network (mdns-sd, `find_network_drives`); it connects to nothing.
+Rules and map: skill `cloud-backup`.
 Paid plans: `src-tauri/core/src/license.rs` checks the checkout Worker's signed
 token offline (public key `PUBLIC_KEY`; the private half is the Worker secret,
 kept on the maintainer's Mac in `~/.offload/license-signing.key`). The cloud
