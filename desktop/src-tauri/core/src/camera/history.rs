@@ -1,6 +1,6 @@
 //! How much Offload has copied, from which camera, read from the ledger in
 //! each save folder (`.osmorelay-copied.json`, keyed `"Camera|remote/path"`,
-//! valued `{"local", "bytes", "sha256"?}`).
+//! valued `{"local", "bytes", "sha256"?, "blake3"?}`).
 //!
 //! This is what Offload *copied*, not what is on disk now: a clip moved or
 //! deleted afterwards still counts. The ledger has no copy date, so the

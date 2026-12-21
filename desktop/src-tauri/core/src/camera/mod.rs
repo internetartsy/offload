@@ -9,6 +9,7 @@
 //! The stand-in camera the tests use lives in `tests/support/`, not here.
 
 pub mod ble;
+pub mod clip_info;
 pub mod datalink;
 pub mod duml;
 pub mod gopro;
@@ -23,5 +24,8 @@ pub mod pairing;
 pub mod places;
 pub mod probe;
 pub mod support;
+pub mod telemetry;
+pub mod gpx_file;
+pub mod saved;
 pub mod wifi;
 pub mod wifi_cam;

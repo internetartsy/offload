@@ -1,5 +1,6 @@
 <script>
   // Offload's screens. Talks to the Rust engine only through $lib/native.js.
+  import { tick } from "svelte";
   import { ModeWatcher } from "mode-watcher";
   import { toast } from "svelte-sonner";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
@@ -12,6 +13,8 @@
   import SettingsPanel from "$lib/components/offload/SettingsPanel.svelte";
   import FeedbackDialog from "$lib/components/offload/FeedbackDialog.svelte";
   import UpdateBanner from "$lib/components/offload/UpdateBanner.svelte";
+  import LicensesDialog from "$lib/components/offload/LicensesDialog.svelte";
+  import { guideSeen, startGuide } from "$lib/guide.js";
   import { checkForUpdate } from "$lib/updates.js";
   import { viewport } from "$lib/layout.svelte.js";
 
@@ -26,6 +29,7 @@
   let asking = $state(null); // the camera whose save folder is being chosen
   let tab = $state("transfer"); // "transfer" | "settings"
   let showFeedback = $state(false);
+  let showLicences = $state(false);
 
   // Sign-in gate. `account` is null until the first read, so the window never
   // flashes before we know whether to show it. Gated only when the engine says
@@ -124,6 +128,29 @@
   const busy = $derived(offload.phase !== "idle" && !TERMINAL.has(offload.phase));
   const showOffload = $derived(offload.phase !== "idle" && !leaving && !(dismissed && TERMINAL.has(offload.phase)));
 
+  // First-run guide: once, on the first launch, when the start screen is up.
+  // Settings has "Show the guide again".
+  let guiding = false;
+  async function showGuide() {
+    if (guiding) return;
+    guiding = true;
+    tab = "transfer";
+    await tick();
+    try {
+      await startGuide();
+    } catch {
+      // the guide is a nicety: if it can't load, the app carries on as it is
+    } finally {
+      guiding = false;
+    }
+  }
+  let guideOffered = false;
+  $effect(() => {
+    if (guideOffered || showOffload || tab !== "transfer" || guideSeen()) return;
+    guideOffered = true;
+    setTimeout(showGuide, 600); // after the start screen's entrance
+  });
+
   async function start(cam) {
     dismissed = false;
     leaving = false;
@@ -183,7 +210,7 @@
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
     {#if tab === "settings"}
       <div class="safe-x mx-auto w-full py-6 sm:py-8" style="--gutter: 1.25rem; max-width: {viewport.columnMax}px">
-        <SettingsPanel {busy} />
+        <SettingsPanel {busy} onShowGuide={showGuide} onShowLicences={() => (showLicences = true)} />
       </div>
     {/if}
     <!-- Hidden, not removed, on the Settings tab so a running copy's screen keeps its place. -->
@@ -206,14 +233,22 @@
     <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => (asking = null)} />
   {/if}
 
+  {#if showLicences}
+    <LicensesDialog onClose={() => (showLicences = false)} />
+  {/if}
+
   {#if showFeedback}
     <FeedbackDialog {capabilities} {version} onClose={() => (showFeedback = false)} />
   {/if}
 
   <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>Copy only: your camera's clips stay untouched.</span>
-    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showFeedback = true)}>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" data-guide="feedback" onclick={() => (showFeedback = true)}>
       Feedback
+    </button>
+    <span>•</span>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showLicences = true)}>
+      Licences
     </button>
     <span>•</span>
     <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>

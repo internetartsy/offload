@@ -9,6 +9,55 @@ decision is made that outlives the task: a trap found, a fix rejected, a
 convention settled. Do not record what the code already says plainly, and do
 not record task progress — that is what PRs are for.
 
+## 2026-12-21
+
+- **Release notes are shown through `releaseNotes` only** (marked, then
+  DOMPurify with a short tag list and no attributes). Links and pictures are
+  dropped on purpose: a note must never send someone to a page or load
+  anything. Never `{@html}` an update's `body` without it.
+- **Every npm package bundled into the screens needs a licence the build
+  accepts** (`OPEN_LICENCES` in `vite.config.js`); an unknown one stops
+  `npm run build`. The Rust list is `desktop/public/licenses/rust.txt`, made
+  by `npm run licenses` (cargo-about). Re-run it after changing Cargo.toml;
+  `about.toml` holds the accepted licences and a clarify for nom-exif, which
+  has no licence field.
+- **Component tests are `*.spec.js` (Vitest, jsdom); layout tests stay
+  `*.test.js` (`node --test`).** The two runners must not pick up each
+  other's files.
+- **The first-run guide (driver.js) shows once per computer**
+  (`offload.guide.v1` in localStorage) and only on the start screen, never
+  over a running copy. Settings > About shows it again.
+- **The window can only load clips Rust has checked.** The asset protocol
+  is on with an empty scope; `allow_preview` adds one file at a time, and only
+  a finished video (`camera::saved::saved_clip`) inside a save folder. Do not
+  give the scope a folder or a glob.
+- **The clip map is the one screen that reaches the internet on its own.**
+  Tiles and fonts come from OpenFreeMap (`tiles.openfreemap.org`, no key) and
+  only once the map is opened. The route is drawn from the clip locally and is
+  never sent. A new tile host needs a matching `connect-src` entry in the CSP.
+- **A .gpx is only ever a new file** (`create_new`). If one with that name is
+  there, nothing is written; never switch it to overwrite.
+- **The folder watcher only listens for removes and renames.** Offload's own
+  copies create files, and the window already hears about those.
+- **`tauri-plugin-os` and `tauri-plugin-prevent-default` are used from Rust
+  only**, so there is no npm package to keep in step with the crate. Keep
+  Shift+Tab (keyboard users) and Ctrl+F (file search) out of the blocked
+  shortcuts. `prevent-default` is pinned to 6.0.1 and `notify` to 8.2 because
+  newer releases need a newer Rust than the 1.90 floor.
+
+## 2026-12-20
+
+- **Cloud destinations take plain http:// only on this network.** WebDAV
+  sends its password with every request, so http:// to a server on the
+  internet would put the password and the footage on the wire unencrypted.
+  `endpoint_ok` in `cloud/config.rs` allows http:// for localhost, `.local`,
+  `.lan`, `.home.arpa`, `.internal`, dotless names and private/link-local
+  addresses, and `open_opendal` re-checks, so a destination saved by an older
+  version is refused too. An address with `user:password@` is refused: the
+  destinations file is plain JSON and the password belongs in the keychain.
+  Don't loosen this to "any http://" for a NAS reached by a public name; that
+  NAS can use https://.
+
 ## 2026-12-09
 
 - **The login gate is off by default (`require_login`, hand-set), and stays off

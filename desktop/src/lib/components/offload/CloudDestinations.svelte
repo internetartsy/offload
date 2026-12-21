@@ -1,4 +1,5 @@
 <script>
+  import { animateList } from "$lib/animate.js";
   import Plus from "@lucide/svelte/icons/plus";
   import Folder from "@lucide/svelte/icons/folder";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -133,7 +134,7 @@
       {/each}
     </RadioGroup.Root>
   {:else}
-    <ul class="grid gap-1">
+    <ul class="grid gap-1" use:animateList>
       {#each destinations as d (d.id)}
         <li class="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-muted/60">
           <span class="min-w-0 flex-1">

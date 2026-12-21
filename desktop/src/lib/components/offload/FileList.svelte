@@ -9,6 +9,11 @@
   import { bytes } from "$lib/format.js";
   import { groupByDay } from "$lib/shootDays.js";
   import StorageSummary from "./StorageSummary.svelte";
+  import { createVirtualizer } from "@tanstack/svelte-virtual";
+  import NumberFlow from "@number-flow/svelte";
+  import { telemetryOf, telemetryTags } from "$lib/telemetry.js";
+  import { matchFiles, typingIn } from "$lib/search.js";
+  import { tinykeys } from "tinykeys";
 
   /**
    * The camera's files. While choosing: tick what to download. While copying:
@@ -43,14 +48,17 @@
     uniq("resolution_label").sort((a, b) => (RES_ORDER.indexOf(a) + 1 || 99) - (RES_ORDER.indexOf(b) + 1 || 99)),
   );
   const rates = $derived(uniq("fps").sort((a, b) => a - b));
+  let query = $state("");
+  let searchBox = $state(null);
+  const found = $derived(matchFiles(files, query));
   const counts = $derived({
-    all: files.length,
-    new: files.filter((f) => f.status !== "skipped").length,
-    done: files.filter((f) => f.status === "done").length,
-    skipped: files.filter((f) => f.status === "skipped").length,
+    all: found.length,
+    new: found.filter((f) => f.status !== "skipped").length,
+    done: found.filter((f) => f.status === "done").length,
+    skipped: found.filter((f) => f.status === "skipped").length,
   });
   const shown = $derived(
-    files.filter(
+    found.filter(
       (f) =>
         (filter === "all" ? true : filter === "new" ? f.status !== "skipped" : f.status === filter) &&
         (resolution == null || f.resolution_label === resolution) &&
@@ -67,6 +75,7 @@
   });
   function toggle(path) {
     touched = true;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a fresh Set is assigned whole; it is never changed in place
     const next = new Set(picked);
     next.has(path) ? next.delete(path) : next.add(path);
     picked = next;
@@ -75,6 +84,7 @@
   const allShownPicked = $derived(shownChoosable.length > 0 && shownChoosable.every((f) => picked.has(f.path)));
   function pickShown(on) {
     touched = true;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a fresh Set is assigned whole; it is never changed in place
     const next = new Set(picked);
     shownChoosable.forEach((f) => (on ? next.add(f.path) : next.delete(f.path)));
     picked = next;
@@ -85,6 +95,7 @@
   const dayAllPicked = (g) => dayChoosable(g).length > 0 && dayChoosable(g).every((f) => picked.has(f.path));
   function pickDay(g, on) {
     touched = true;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a fresh Set is assigned whole; it is never changed in place
     const next = new Set(picked);
     dayChoosable(g).forEach((f) => (on ? next.add(f.path) : next.delete(f.path)));
     picked = next;
@@ -121,6 +132,57 @@
     }
   }
 
+  // A copied clip opens in a player or on a map; both load only when asked.
+  let preview = $state(null);
+  let mapped = $state(null);
+
+  // Keyboard: Ctrl/Cmd+F (or /) searches, Ctrl/Cmd+A ticks every file shown,
+  // Ctrl/Cmd+Enter starts the download. None of them fire while typing.
+  $effect(() => {
+    const unless = (fn) => (e) => {
+      if (typingIn(e.target)) return;
+      e.preventDefault();
+      fn();
+    };
+    return tinykeys(window, {
+      "$mod+f": (e) => {
+        e.preventDefault();
+        searchBox?.focus();
+      },
+      "/": unless(() => searchBox?.focus()),
+      "$mod+a": (e) => {
+        if (!choosing || typingIn(e.target)) return;
+        e.preventDefault();
+        pickShown(true);
+      },
+      "$mod+Enter": (e) => {
+        if (!choosing || !pickedFiles.length || sending) return;
+        e.preventDefault();
+        download();
+      },
+    });
+  });
+
+  // A card can hold thousands of clips. Past VIRTUAL_FROM rows only the rows
+  // in view are in the page (TanStack Virtual); below it the list renders as
+  // before, with the shoot-day headers pinned while scrolling.
+  const VIRTUAL_FROM = 150;
+  const rows = $derived(
+    groups.flatMap((g) => [
+      ...(g.label ? [{ day: g, key: `day:${g.key}` }] : []),
+      ...g.files.map((f) => ({ file: f, key: f.path })),
+    ]),
+  );
+  const big = $derived(rows.length > VIRTUAL_FROM);
+  let scroller = $state(null);
+  const virtualizer = createVirtualizer({ count: 0, getScrollElement: () => scroller, estimateSize: () => 52, overscan: 8 });
+  $effect(() => {
+    $virtualizer.setOptions({ count: big ? rows.length : 0, getItemKey: (i) => rows[i]?.key ?? i });
+  });
+  const measure = (node) => {
+    $virtualizer.measureElement(node);
+  };
+
   const chip = (active) => [
     "rounded-md border px-2 py-0.5 text-[12px] font-medium tabular-nums transition-colors",
     active ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-foreground/40",
@@ -137,6 +199,20 @@
       chosenCount={choosing ? pickedFiles.length : remaining.length}
     />
   {/if}
+  <div class="flex items-center gap-2 border-b px-3 py-2">
+    <input
+      bind:this={searchBox}
+      bind:value={query}
+      type="search"
+      placeholder="Search by name or day"
+      aria-label="Search files by name or shoot day"
+      class="h-8 min-w-0 flex-1 rounded-md border bg-background px-2.5 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      onkeydown={(e) => e.key === "Escape" && (query = "")}
+    />
+    {#if query}
+      <span class="whitespace-nowrap text-[12px] tabular-nums text-muted-foreground">{found.length} found</span>
+    {/if}
+  </div>
   <div class="flex items-center gap-1 overflow-x-auto border-b px-2 py-1.5">
     {#each FILTERS as [key, label] (key)}
       <button
@@ -185,13 +261,7 @@
     </div>
   {/if}
 
-  <ul class="max-h-[360px] divide-y overflow-y-auto">
-    {#if shown.length === 0}
-      <li class="px-4 py-8 text-center text-[13px] text-muted-foreground">Nothing here.</li>
-    {/if}
-    {#each groups as g (g.key)}
-      {#if g.label}
-        <li class="sticky top-0 z-10 flex items-center gap-3 bg-card/95 px-4 py-1.5 backdrop-blur">
+  {#snippet dayRow(g)}
           {#if choosing}
             <Checkbox
               checked={dayAllPicked(g)}
@@ -204,16 +274,16 @@
           <span class="text-[12px] tabular-nums text-muted-foreground">
             {g.files.length} {g.files.length === 1 ? "clip" : "clips"} · {bytes(dayBytes(g))}
           </span>
-        </li>
-      {/if}
-    {#each g.files as f (f.path)}
+  {/snippet}
+
+  {#snippet fileRow(f)}
       {@const base = choosing && f.status === "queued" ? (picked.has(f.path) ? ["Chosen", "info"] : ["Not chosen", "muted"]) : STATUS[f.status] || STATUS.queued}
       <!-- Only a copy whose received bytes were hashed and matched against the saved
            file reads "Verified"; a resumed one stays "Copied". -->
       {@const [label, tone] = f.status === "done" && f.verified ? ["Verified", "success"] : base}
       {@const canStop = copying && (f.status === "queued" || f.status === "copying")}
       {@const canResume = copying && ["stopped", "unselected", "error"].includes(f.status)}
-      <li class="px-4 py-2.5">
+
         <div class="flex items-center gap-3">
           {#if choosing}
             <Checkbox
@@ -239,6 +309,18 @@
           <span class="hidden w-24 text-right text-[12px] tabular-nums text-muted-foreground md:block">
             {f.status === "stopped" && f.received ? `${bytes(f.received)} / ` : ""}{bytes(f.size)}
           </span>
+          {#if phase === "done" && f.status === "done" && f.local && f.kind === "video"}
+            <!-- Read after the copy, not during it, so it never slows a transfer. -->
+            {#await telemetryOf(f.local) then t}
+              {#each telemetryTags(t) as tag (tag)}
+                <Badge variant="muted" class="hidden md:inline-flex" title={tag === "Gyro" ? "Has motion data, so Gyroflow can stabilise it" : "Has GPS positions"}>{tag}</Badge>
+              {/each}
+              {#if t?.gps_points > 0}
+                <Button variant="ghost" size="xs" onclick={() => (mapped = f)} title="Show the route of {f.name} on a map">Map</Button>
+              {/if}
+            {/await}
+            <Button variant="ghost" size="xs" onclick={() => (preview = f)} title="Play {f.name}">Play</Button>
+          {/if}
           <Badge variant={tone} class="justify-center sm:w-[88px]">{label}</Badge>
           {#if canStop}
             <Button variant="ghost" size="xs" class="w-14" disabled={pending === f.path} onclick={() => act(api.stopFile, f.path)} title="Stop {f.name}">Stop</Button>
@@ -254,17 +336,59 @@
         </div>
         {#if f.status === "copying"}<Progress value={f.size ? (f.received / f.size) * 100 : 0} class="mt-2" />{/if}
         {#if f.error}<div class="mt-1 text-[12px] text-rec">{f.error}</div>{/if}
-      </li>
+  {/snippet}
+
+  {#if big}
+    <div bind:this={scroller} class="max-h-[360px] overflow-y-auto">
+      <ul class="relative" style:height="{$virtualizer.getTotalSize()}px">
+        {#each $virtualizer.getVirtualItems() as item (item.key)}
+          {@const r = rows[item.index]}
+          {#if r}
+            <li
+              data-index={item.index}
+              use:measure
+              class={["absolute left-0 top-0 w-full border-b", r.day ? "flex items-center gap-3 bg-card px-4 py-1.5" : "px-4 py-2.5"]}
+              style:transform="translateY({item.start}px)"
+            >
+              {#if r.day}{@render dayRow(r.day)}{:else}{@render fileRow(r.file)}{/if}
+            </li>
+          {/if}
+        {/each}
+      </ul>
+    </div>
+  {:else}
+  <ul class="max-h-[360px] divide-y overflow-y-auto">
+    {#if shown.length === 0}
+      <li class="px-4 py-8 text-center text-[13px] text-muted-foreground">Nothing here.</li>
+    {/if}
+    {#each groups as g (g.key)}
+      {#if g.label}
+        <li class="sticky top-0 z-10 flex items-center gap-3 bg-card/95 px-4 py-1.5 backdrop-blur">{@render dayRow(g)}</li>
+      {/if}
+    {#each g.files as f (f.path)}
+      <li class="px-4 py-2.5">{@render fileRow(f)}</li>
     {/each}
     {/each}
   </ul>
+  {/if}
 
   {#if choosing}
     <div class="flex items-center gap-3 border-t bg-background/70 px-4 py-3">
       <div class="min-w-0 flex-1 text-[13px] tabular-nums text-muted-foreground">
-        <span class="font-medium text-foreground">{pickedFiles.length}</span> of {choosable.length} new files · {bytes(pickedBytes)}
+        <span class="font-medium text-foreground"><NumberFlow value={pickedFiles.length} /></span> of {choosable.length} new files · {bytes(pickedBytes)}
       </div>
       <Button onclick={download} disabled={!pickedFiles.length || sending}>Download {pickedFiles.length || ""}</Button>
     </div>
   {/if}
 </div>
+
+{#if preview}
+  {#await import("./ClipPreview.svelte") then { default: ClipPreview }}
+    <ClipPreview path={preview.local} name={preview.name} onClose={() => (preview = null)} />
+  {/await}
+{/if}
+{#if mapped}
+  {#await import("./ClipMap.svelte") then { default: ClipMap }}
+    <ClipMap path={mapped.local} name={mapped.name} onClose={() => (mapped = null)} />
+  {/await}
+{/if}

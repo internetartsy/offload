@@ -13,7 +13,7 @@ async function invoke(command, args) {
   try {
     return await tauriInvoke(command, args);
   } catch (e) {
-    throw new Error(typeof e === "string" ? e : e?.message || String(e)); // Rust errors arrive as strings
+    throw new Error(typeof e === "string" ? e : e?.message || String(e), { cause: e }); // Rust errors arrive as strings
   }
 }
 
@@ -51,6 +51,11 @@ const native = {
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
   copyHistory: () => invoke("copy_history"),
+  /** A saved clip's record time, length, frame size and GPS (when the camera wrote it). */
+  clipInfo: (path) => invoke("clip_info", { path }),
+  /** Whether Offload opens at login (Mac, Windows, Ubuntu); off unless turned on. */
+  launchAtLogin: () => invoke("launch_at_login"),
+  setLaunchAtLogin: (enabled) => invoke("set_launch_at_login", { enabled }),
   openBluetoothSettings: () => invoke("open_bluetooth_settings"),
   quit: () => invoke("quit_app"),
   // Cloud backup (paid plans): sends finished copies on to the person's cloud.
@@ -73,6 +78,17 @@ const native = {
   accountSignInGoogle: () => invoke("account_sign_in_google"),
   accountSignInApple: () => invoke("account_sign_in_apple"),
   accountSignOut: () => invoke("account_sign_out"),
+  /** Motion (gyro) and GPS data in a saved clip; null when it carries none. */
+  clipTelemetry: (path) => invoke("clip_telemetry", { path }),
+  /** A license key an offload:// link brought, once (null when none). */
+  takeLinkKey: () => invoke("take_link_key"),
+  saveSupportBundle: (path) => invoke("save_support_bundle", { path }),
+  /** A saved clip's GPS route: [{lat, lon, alt, unix}], empty when it has none. */
+  clipRoute: (path) => invoke("clip_route", { path }),
+  /** Save the route as a new .gpx beside the clip; resolves to its path. Never replaces a file. */
+  saveClipGpx: (path) => invoke("save_clip_gpx", { path }),
+  /** Let the window play one saved clip; resolves to the checked path. */
+  allowPreview: (path) => invoke("allow_preview", { path }),
 };
 
 const engine = native;
@@ -113,6 +129,20 @@ export const api = {
     await revealItemInDir(target);
   },
 
+  /**
+   * Save a support file (.zip): the last connection log with passwords, keys,
+   * emails and home folders removed, plus the app version. Resolves to the
+   * path, or null when the person cancelled the save dialog. Nothing is sent.
+   */
+  async saveSupportBundle() {
+    if (!inTauri) throw new Error(OUTSIDE_APP);
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const path = await save({ title: "Save a support file", defaultPath: "offload-support.zip", filters: [{ name: "Zip", extensions: ["zip"] }] });
+    if (!path) return null;
+    await engine.saveSupportBundle(String(path));
+    return String(path);
+  },
+
   /** Open a URL in the system browser. */
   async openUrl(url) {
     if (!inTauri) throw new Error(OUTSIDE_APP);
@@ -129,4 +159,53 @@ export async function freeSpace(path) {
 /** The app's version from Cargo.toml. */
 export async function appVersion() {
   return invoke("app_version");
+}
+
+/**
+ * Put text on the clipboard. Inside the app it goes through Rust (the
+ * clipboard plugin), which works in every webview; navigator.clipboard is
+ * unreliable in WebKitGTK on Linux.
+ */
+export async function copyText(text) {
+  if (inTauri) return invoke("copy_text", { text });
+  await navigator.clipboard.writeText(text);
+}
+
+/**
+ * A license key from an offload:// link: `onKey` gets the one that opened
+ * the app (if any) and each one that arrives while it runs. The key is only
+ * filled in; the person still presses Activate. Returns a stop function.
+ * @param {(key: string) => void} onKey
+ */
+export async function followLinkKeys(onKey) {
+  if (!inTauri) return () => {};
+  const waiting = await native.takeLinkKey().catch(() => null);
+  if (waiting) onKey(waiting);
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://link", async () => {
+    const key = await native.takeLinkKey().catch(() => null);
+    if (key) onKey(key);
+  });
+}
+
+/**
+ * A URL the window can play a saved clip from. Rust checks the clip is a
+ * finished video in a save folder and opens just that file to the window.
+ */
+export async function previewUrl(path) {
+  if (!inTauri) throw new Error(OUTSIDE_APP);
+  const checked = await native.allowPreview(path);
+  const { convertFileSrc } = await import("@tauri-apps/api/core");
+  return convertFileSrc(checked);
+}
+
+/**
+ * Footage moved, renamed or deleted in a save folder outside Offload:
+ * `onChange` runs once per burst. Returns a stop function.
+ * @param {() => void} onChange
+ */
+export async function followFolderChanges(onChange) {
+  if (!inTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://folder-changed", () => onChange());
 }

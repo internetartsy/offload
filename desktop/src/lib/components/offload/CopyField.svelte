@@ -1,5 +1,6 @@
 <script>
   import { Button } from "$lib/components/ui/button/index.js";
+  import { copyText } from "$lib/native.js";
 
   /** A value to copy (Wi-Fi password, phone link). Secrets stay dotted until shown. */
   let { label, value = "", secret = false } = $props();
@@ -9,7 +10,7 @@
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyText(value);
       copied = true;
       setTimeout(() => (copied = false), 1500);
     } catch {
