@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-21 — Distance and time on the clip map (PR number below)
+### 2026-12-21 — Distance and time on the clip map (#87)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - The clip map says how far the clip's route went and for how long, such as "2.4 km in 12 min", measured along the ground with @turf/length.
 - Left out from the catalogue's group E: pmtiles (offline maps need a large tile download for each region, which Offload would have to host), tauri-plugin-geolocation (it works on phones and tablets, not on the desktop app), suncalc (its package lists no licence, so the licence check would refuse it).
