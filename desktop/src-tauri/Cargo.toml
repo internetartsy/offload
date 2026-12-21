@@ -23,7 +23,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "~2.12", features = ["tray-icon"] }
+tauri = { version = "~2.12", features = ["tray-icon", "protocol-asset"] }
 tauri-plugin-dialog = "~2.8"
 tauri-plugin-opener = "~2.7"
 # In-app updates: signed bundles from the public releases repo; process relaunches after.
@@ -35,6 +35,14 @@ tauri-plugin-deep-link = "~2.6"
 # Copy text from Rust (the `copy_text` command), which works in every webview,
 # unlike navigator.clipboard on Linux. Rust side only, no npm package.
 tauri-plugin-clipboard-manager = "~2.5"
+# Exact OS name, version and CPU for the support zip (Rust side only, no npm package).
+tauri-plugin-os = "~2.4"
+# Turns off browser shortcuts in the shipped app (reload, find, print, save page).
+# 6.0.1: 6.0.2 needs Rust 1.95 and the floor is 1.90.
+tauri-plugin-prevent-default = "=6.0.1"
+# Watches the save folder so History notices footage moved or deleted outside Offload.
+# 8.2: 9.x needs Rust 1.91 and the floor is 1.90.
+notify = { version = "~8.2", default-features = false, features = ["macos_fsevent"] }
 # The engine: camera, cloud backup, licences (core/, no Tauri).
 offload-core = { path = "core" }
 serde = { version = "1", features = ["derive"] }

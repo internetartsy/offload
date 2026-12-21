@@ -28,6 +28,11 @@ blake3 = "~1.8"
 # Motion and GPS data in a saved clip (core/src/camera/telemetry.rs), the
 # library behind Gyroflow. Read only.
 telemetry-parser = "~0.4.0"
+# Writes a clip's GPS route as a .gpx file beside it (new file only, never overwrites).
+gpx = "~0.10"
+# The point and timestamp types gpx's API takes (already pulled in by gpx).
+geo-types = "0.7"
+time = "0.3"
 # Support bundle: the redacted log and app facts in one .zip the person saves
 # (core/src/bundle.rs). Deflate only; the version the updater already uses.
 zip = { version = "~9.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
