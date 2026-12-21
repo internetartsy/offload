@@ -35,6 +35,8 @@ reqwest = { version = "0.13", default-features = false, features = ["native-tls"
 # claim rather than trust it; `shasum` is not available on Windows runners.
 # Log redaction before a support report leaves the computer (core/src/redact.rs).
 regex = "1.13.1"
+# Clip metadata (record time, length, size, GPS) read from the saved MP4/MOV, no ffmpeg (camera/clip_info.rs).
+nom-exif = "~3.8"
 
 [dev-dependencies]
 sha2 = "0.10"

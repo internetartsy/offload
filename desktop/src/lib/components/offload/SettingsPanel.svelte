@@ -14,6 +14,8 @@
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import FolderTree from "@lucide/svelte/icons/folder-tree";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import LogIn from "@lucide/svelte/icons/log-in";
+  import { platform } from "$lib/platform.js";
 
   /** Settings tab: where copies go and how they are filed. `busy` locks both while a copy runs. */
   let { busy = false } = $props();
@@ -61,6 +63,30 @@
       settings = await api.setVerifyCopies(on);
     } catch (e) {
       settings = before;
+      toast.error(e.message);
+    }
+  }
+
+  // Open at login: desktop only, and off until the person turns it on.
+  const desktop = platform !== "ipad" && platform !== "android";
+  let atLogin = $state(null);
+  async function loadLogin() {
+    if (!inTauri || !desktop) return;
+    try {
+      atLogin = await api.launchAtLogin();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
+  loadLogin();
+
+  async function setLogin(on) {
+    const before = atLogin;
+    atLogin = on;
+    try {
+      atLogin = await api.setLaunchAtLogin(on);
+    } catch (e) {
+      atLogin = before;
       toast.error(e.message);
     }
   }
@@ -168,6 +194,23 @@
       {/snippet}
     </SectionHead>
   </section>
+
+  {#if desktop}
+    <section class="rounded-2xl border bg-card p-5 shadow-sm">
+      <SectionHead icon={LogIn} title="Open at login" id="login-label" helpId="login-help">
+        Offload opens when you log in, ready for the next camera.
+        {#snippet aside()}
+          <Switch
+            aria-labelledby="login-label"
+            aria-describedby="login-help"
+            checked={atLogin === true}
+            disabled={atLogin === null}
+            onCheckedChange={setLogin}
+          />
+        {/snippet}
+      </SectionHead>
+    </section>
+  {/if}
 
   {@render group("settings-cameras")}
   <CameraList />

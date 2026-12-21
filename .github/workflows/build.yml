@@ -50,7 +50,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          # GitHub stopped running macos-14 jobs ("configuration not supported").
+          - os: macos-15
             bundles: app
           - os: windows-2022
             bundles: nsis
