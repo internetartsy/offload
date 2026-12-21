@@ -135,6 +135,16 @@
   // A copied clip opens in a player or on a map; both load only when asked.
   let preview = $state(null);
   let mapped = $state(null);
+  /** The photo viewer: every copied JPEG/PNG in this list, opened at one. */
+  let viewing = $state(null);
+  const VIEWABLE = new Set(["jpg", "jpeg", "png"]);
+  /** @param {any} f */
+  const viewable = (f) => f.status === "done" && f.local && f.kind === "photo" && VIEWABLE.has(String(f.ext).toLowerCase());
+  /** @param {any} f */
+  function view(f) {
+    const photos = files.filter(viewable);
+    viewing = { paths: photos.map((p) => p.local), start: Math.max(0, photos.indexOf(f)) };
+  }
 
   // Keyboard: Ctrl/Cmd+F (or /) searches, Ctrl/Cmd+A ticks every file shown,
   // Ctrl/Cmd+Enter starts the download. None of them fire while typing.
@@ -321,6 +331,9 @@
             {/await}
             <Button variant="ghost" size="xs" onclick={() => (preview = f)} title="Play {f.name}">Play</Button>
           {/if}
+          {#if phase === "done" && viewable(f)}
+            <Button variant="ghost" size="xs" onclick={() => view(f)} title="View {f.name}">View</Button>
+          {/if}
           <Badge variant={tone} class="justify-center sm:w-[88px]">{label}</Badge>
           {#if canStop}
             <Button variant="ghost" size="xs" class="w-14" disabled={pending === f.path} onclick={() => act(api.stopFile, f.path)} title="Stop {f.name}">Stop</Button>
@@ -385,6 +398,11 @@
 {#if preview}
   {#await import("./ClipPreview.svelte") then { default: ClipPreview }}
     <ClipPreview path={preview.local} name={preview.name} onClose={() => (preview = null)} />
+  {/await}
+{/if}
+{#if viewing}
+  {#await import("./PhotoViewer.svelte") then { default: PhotoViewer }}
+    <PhotoViewer paths={viewing.paths} start={viewing.start} onClose={() => (viewing = null)} />
   {/await}
 {/if}
 {#if mapped}

@@ -105,6 +105,8 @@ const native = {
   saveClipGpx: (path) => invoke("save_clip_gpx", { path }),
   /** Let the window play one saved clip; resolves to the checked path. */
   allowPreview: (path) => invoke("allow_preview", { path }),
+  clipWaveform: (path) => invoke("clip_waveform", { path }),
+  allowPhotos: (paths) => invoke("allow_photos", { paths }),
 };
 
 const engine = native;
@@ -213,6 +215,18 @@ export async function previewUrl(path) {
   const checked = await native.allowPreview(path);
   const { convertFileSrc } = await import("@tauri-apps/api/core");
   return convertFileSrc(checked);
+}
+
+/**
+ * Window-loadable addresses for saved photos (JPEG and PNG in a save
+ * folder); any the engine refuses are left out.
+ * @param {string[]} paths
+ */
+export async function photoUrls(paths) {
+  if (!inTauri) throw new Error(OUTSIDE_APP);
+  const checked = await native.allowPhotos(paths);
+  const { convertFileSrc } = await import("@tauri-apps/api/core");
+  return checked.map((p) => ({ path: p, src: convertFileSrc(p) }));
 }
 
 /**
