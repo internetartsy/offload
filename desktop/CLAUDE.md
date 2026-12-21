@@ -90,7 +90,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   swappable runner; notes the person's own network before the first camera
   join and goes back to it when a job ends and when the app quits), `datalink` (UDP session, paged list, keep-alive),
   `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
-  `connect`, `plan`, `transfer`, `store`, plus `dji`; ledger
+  `connect`, `plan`, `transfer`, `pieces` (a big fresh file as 3 byte ranges
+  at once, falling back to one stream), `store`, plus `dji`; ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
   (settings.json in the app data folder), `netinfo` (adapter line for the
   log, netdev, never a MAC), `power` (this computer's battery,

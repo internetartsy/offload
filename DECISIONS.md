@@ -11,6 +11,22 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Big files in pieces, and no AWDL pause.** A fresh file of 64 MB or more
+  is fetched as 3 byte ranges at once, sized from the camera's HEAD answer
+  (not the listing), and only while the camera answers each range with 206 and
+  exactly that length. The first piece writes straight into `.part` from byte
+  0 and the others into `.part.1`, `.part.2`, appended in order at the end, so
+  `.part` is always a clean start of the clip and the one-stream path resumes
+  it unchanged. A cut or failed piece carries on as one stream for that file; a
+  camera that ignores ranges gets one stream for the rest of the job. With copy
+  checks on, each piece is hashed as it arrives and compared with the same
+  bytes read back, and the whole-file digests come from that read-back. A
+  resumed file always goes as one stream. Not measured on a camera yet: three
+  connections may be no faster over one Wi-Fi radio, so `Parallel::OFF` turns
+  it off. Pausing AWDL on macOS was left out: `ifconfig awdl0 down` needs
+  administrator rights, Offload runs without them, and macOS turns AWDL back on
+  for AirDrop and Handoff anyway.
+
 - **Back on the person's own Wi-Fi after a copy.** Before the first camera
   join the engine notes the network the computer is on (macOS network name,
   Linux nmcli connection, Windows netsh profile) and rejoins it with the saved
