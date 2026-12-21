@@ -46,15 +46,16 @@ does not belong there.
 
 ## Commits
 
-Three levels of branch:
+Four levels of branch:
 
 | Branch | Holds | Merges into |
 | --- | --- | --- |
 | `main` | Released code: what's tagged and shipped | (release tags are cut from here) |
 | `master` | Work that's been reviewed, tested together before a release | `main`, by a PR, once the combined build has copied from a real camera |
-| `feat/…`, `fix/…`, `ui/…`, `docs/…` | One piece of work | `master`, by a PR |
+| `dev` | Work in progress, gathered so it can be tried together | `master`, by a PR |
+| `feat/…`, `fix/…`, `ui/…`, `docs/…` | One piece of work | `dev`, by a PR |
 
-Branch new work off `master`, open its PR against `master`. A branch that builds on
+Branch new work off `dev`, open its PR against `dev`. A branch that builds on
 another open one may target that branch (a stack) until the lower one lands.
 An urgent fix for a release goes `fix/…` → `main`, then `main` is merged back
-into `master`. End commit messages with the attribution line the session asks for.
+into `master` and `master` into `dev`. End commit messages with the attribution line the session asks for.
