@@ -65,13 +65,15 @@ impl Offload {
         let wall = started.elapsed().as_secs_f64();
         let between = (wall - t.file_secs - t.ledger_secs).max(0.0);
         let line = format!(
-            "timing: {} files, {:.1} MB in {wall:.2}s · copying {:.2}s ({:.1} MB/s) · ledger {:.3}s in {} writes · between files {between:.2}s",
+            "timing: {} files, {} in {} · copying {} ({:.1} MB/s) · ledger {} in {} writes · between files {}",
             t.files,
-            mb(t.bytes),
-            t.file_secs,
+            size(t.bytes),
+            took(wall),
+            took(t.file_secs),
             if t.file_secs > 0.0 { mb(t.bytes) / t.file_secs } else { 0.0 },
-            t.ledger_secs,
+            took(t.ledger_secs),
             t.ledger_writes,
+            took(between),
         );
         drop(t);
         self.log(&line);
