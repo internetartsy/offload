@@ -185,4 +185,25 @@ mod tests {
         assert!(started.elapsed() < Duration::from_millis(500), "{:?}", started.elapsed());
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    struct Unreachable;
+
+    impl CloudTarget for Unreachable {
+        fn remote_size(&self, _: &str) -> Result<Option<u64>, String> {
+            Err("server not found".into())
+        }
+        fn upload(&self, _: &Path, _: &str, _: &dyn Fn(u64), _: &dyn Fn() -> bool) -> Result<u64, String> {
+            Err("server not found".into())
+        }
+        fn check(&self) -> Result<(), String> {
+            Err("server not found".into())
+        }
+    }
+
+    #[test]
+    fn a_capped_target_still_reports_a_server_it_cannot_reach() {
+        let target = Throttled::new(Box::new(Unreachable), 256 * 1024);
+        assert_eq!(target.check(), Err("server not found".into()));
+        assert_eq!(target.remote_size("clip.mp4"), Err("server not found".into()));
+    }
 }
