@@ -80,6 +80,11 @@ governor = { version = "~0.10", default-features = false, features = ["std"] }
 # The Wi-Fi adapter and router, for the connection log (camera/netinfo.rs).
 netdev = "~0.48"
 
+# Group A: copying and the camera link.
+# Finds NAS drives and WebDAV servers on the home network for the second copy
+# and cloud backup (core/src/cloud/discover.rs). Pure Rust, no Bonjour needed.
+mdns-sd = "~0.23"
+
 [dev-dependencies]
 sha2 = "0.10"
 # Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).

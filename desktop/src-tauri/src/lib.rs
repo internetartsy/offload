@@ -536,6 +536,15 @@ fn cloud_set_upload_limit(state: Shared, mbit_per_second: Option<u32>) -> Result
     Ok(json!({"upload_limit": limit.mbit_per_second}))
 }
 
+/// List WebDAV servers and SMB shares that answer on the local network, as
+/// starting points for a new destination. Only asks; connects to nothing.
+#[tauri::command]
+async fn find_network_drives(seconds: Option<f64>) -> Result<Value, String> {
+    let wait = std::time::Duration::from_secs_f64(seconds.unwrap_or(3.0).clamp(0.5, 10.0));
+    let found = tauri::async_runtime::spawn_blocking(move || cloud::discover::find(wait)).await.map_err(|e| e.to_string())??;
+    Ok(json!({"found": found}))
+}
+
 /// Add or update a destination. `secret` (password or secret key) goes to the
 /// OS keychain; leave it empty when editing to keep the saved one.
 #[tauri::command]
@@ -878,6 +887,7 @@ pub fn run() {
             set_launch_at_login,
             cloud_state,
             cloud_set_upload_limit,
+            find_network_drives,
             cloud_save_destination,
             cloud_remove_destination,
             cloud_test_destination,
