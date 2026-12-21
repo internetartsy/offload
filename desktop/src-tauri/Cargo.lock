@@ -3663,7 +3663,6 @@ dependencies = [
  "log",
  "notify",
  "offload-core",
- "serde",
  "serde_json",
  "tauri",
  "tauri-build",

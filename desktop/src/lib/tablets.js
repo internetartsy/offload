@@ -23,6 +23,7 @@ export const ipads = [
 // how its own resource buckets work (sw600dp, sw720dp, sw840dp). Panels of the
 // same inch size differ in density, so the bucket is the honest unit: a 7"
 // tablet is sw600dp whatever its pixel count.
+/** @public The tested Android list, kept beside the iPad list as reference. */
 export const androidTablets = [
   { name: 'Large tablets, 12–15"', bucket: "sw840dp", example: "Galaxy Tab S9/S10 Ultra, Pixel Tablet in landscape" },
   { name: 'Standard tablets, 10–11"', bucket: "sw720dp", example: "Galaxy Tab S9/S10, Pixel Tablet, Lenovo Tab P12" },
@@ -40,6 +41,7 @@ export const minAndroidWidth = 600;
  *   nothing optional.
  * - `regular` — a tablet upright: one column with tablet-sized targets.
  * - `wide` — a tablet on its side, or any desktop window: the full layout.
+ * @public The names `layoutFor` returns, listed for reference.
  */
 export const layouts = ["compact", "regular", "wide"];
 

@@ -22,9 +22,17 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
 | Layout tests | `npm run test:ui` (`node --test`, nothing to install) |
-| Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`) | `npm run test:components` |
+| Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`; `a11y.spec.js` runs axe-core accessibility checks, colour contrast aside) | `npm run test:components` |
 | Lint (ESLint with eslint-plugin-svelte; also in CI) | `npm run lint` |
 | Rebuild the Rust licence list (`public/licenses/rust.txt`, needs `cargo install cargo-about --locked --features cli`) | `npm run licenses` |
+| Rust licences, wildcard versions and crate sources (`deny.toml`; needs `cargo install cargo-deny --locked`; also in CI) | `npm run deny` |
+| Rust crates listed but never used (needs `cargo install cargo-machete --locked --version 0.9.1`; also in CI) | `npm run machete` |
+| Imports: screens import only from `src/` and npm, no test files, no cycles (`.dependency-cruiser.cjs`; also in CI) | `npm run deps` |
+| Which screen code the component tests run (report in `coverage/`, no minimum yet) | `npm run coverage` |
+| Unused files, exports and npm packages (Knip, `knip.json`; shadcn parts in `components/ui/` are skipped; mark an export kept on purpose `@public`; also in CI) | `npm run knip` |
+| Built screens stay under their size limits (`.size-limit.json`, brotli sizes, about 10% above today; run after `npm run build`; also in CI) | `npm run size` |
+| Spelling in code, docs and on-screen words, from the repo root (`_typos.toml`; `pipx run typos` or `pip install typos`; also in CI) | `typos` |
+| Security mistakes in the GitHub workflows, from the repo root (zizmor; `pipx run zizmor`; also in CI) | `zizmor --offline --min-severity low .` |
 | Check the screens (undefined names, missing engine calls; also in CI) | `npm run check` |
 | Update the installed app on this Mac (keeps all settings; zips the app and its data folder to `~/.offload/backups` first; refuses while Offload runs) | `npm run update:local` |
 | Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |

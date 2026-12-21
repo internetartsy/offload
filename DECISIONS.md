@@ -11,6 +11,24 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Workflows: checkouts don't keep the token, and caches are off on release
+  tags** (zizmor). `persist-credentials: false` on every checkout, no npm
+  cache in setup-node, and every cache step has `if: !startsWith(github.ref,
+  'refs/tags/')`, so a cache filled by a PR can never reach a published
+  installer. zizmor can't read that `if`, hence the ignore comments.
+- **The screens have size limits** (`desktop/.size-limit.json`): first
+  screen 185 kB, styles 31 kB, all code 655 kB, brotli, set about 10% above
+  their size on this date. Raising a limit is fine when a change is worth
+  it; say why in the PR.
+- **Screens never import the engine, scripts or test files, and have no
+  import cycles** (dependency-cruiser, `npm run deps`). The shadcn `dialog`
+  and `scroll-area` parts imported their own `index.js`; they now import the
+  sibling file directly. Keep it that way when regenerating shadcn parts.
+- **cargo-deny checks licences and crate sources; cargo-audit keeps the
+  advisories.** `deny.toml` repeats `about.toml`'s licence list, so change
+  both together. CI runs `cargo deny check licenses bans sources` only: a
+  second advisories list would drift from `.cargo/audit.toml`. The app crate
+  is `publish = false` so its path dependency on the engine is allowed.
 - **Release notes are shown through `releaseNotes` only** (marked, then
   DOMPurify with a short tag list and no attributes). Links and pictures are
   dropped on purpose: a note must never send someone to a page or load
