@@ -254,7 +254,7 @@
       <div>
         <div class="mb-2 text-[13px] font-medium">What to send</div>
         <RadioGroup.Root bind:value={scope} class="gap-1" aria-label="What to send">
-          {#each [["all", `The whole session (${copied.length} files)`], ["categories", "Only some kinds of clip"], ["files", "Pick files"]] as [value, label]}
+          {#each [["all", `The whole session (${copied.length} files)`], ["categories", "Only some kinds of clip"], ["files", "Pick files"]] as [value, label] (value)}
             <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-muted/60">
               <RadioGroup.Item {value} />
               <span class="text-[13.5px]">{label}</span>

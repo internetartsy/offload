@@ -11,6 +11,22 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Release notes are shown through `releaseNotes` only** (marked, then
+  DOMPurify with a short tag list and no attributes). Links and pictures are
+  dropped on purpose: a note must never send someone to a page or load
+  anything. Never `{@html}` an update's `body` without it.
+- **Every npm package bundled into the screens needs a licence the build
+  accepts** (`OPEN_LICENCES` in `vite.config.js`); an unknown one stops
+  `npm run build`. The Rust list is `desktop/public/licenses/rust.txt`, made
+  by `npm run licenses` (cargo-about). Re-run it after changing Cargo.toml;
+  `about.toml` holds the accepted licences and a clarify for nom-exif, which
+  has no licence field.
+- **Component tests are `*.spec.js` (Vitest, jsdom); layout tests stay
+  `*.test.js` (`node --test`).** The two runners must not pick up each
+  other's files.
+- **The first-run guide (driver.js) shows once per computer**
+  (`offload.guide.v1` in localStorage) and only on the start screen, never
+  over a running copy. Settings > About shows it again.
 - **The window can only load clips Rust has checked.** The asset protocol
   is on with an empty scope; `allow_preview` adds one file at a time, and only
   a finished video (`camera::saved::saved_clip`) inside a save folder. Do not

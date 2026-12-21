@@ -4,7 +4,6 @@
   import { mode } from "mode-watcher";
   import Moon from "@lucide/svelte/icons/moon";
   import Sun from "@lucide/svelte/icons/sun";
-  import Settings from "@lucide/svelte/icons/settings";
   import { flipAppearance, followClock, LIGHT_FROM, DARK_FROM } from "$lib/daynight.js";
   import Power from "@lucide/svelte/icons/power";
   import { toast } from "svelte-sonner";

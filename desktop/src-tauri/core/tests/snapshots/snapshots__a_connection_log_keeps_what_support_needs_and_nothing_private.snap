@@ -1,0 +1,15 @@
+---
+source: core/tests/snapshots.rs
+expression: out
+---
+13:47:31 wifi: joining OsmoPocket4Pro-1A2B with password [redacted]
+13:47:33 wifi: join attempt 1 accepted; this computer's Wi-Fi address: 192.168.2.150, router: 192.168.2.1
+13:47:33 wifi: home router was 192.168.1.x, laptop 10.0.0.x, public [ip]
+13:47:34 ble: paired with [mac] [password withheld]
+13:47:35 http: GET http://192.168.2.1/DCIM/100MEDIA/DJI_0001.MP4 Range: bytes=0-0
+13:47:36 save: writing ~/Movies/Offload/2026-12-20/DJI_0001.MP4
+13:47:36 save: second copy to /Volumes/Shuttle/Offload and C:\Users\[user]\Videos\Offload
+13:48:02 cloud: PUT https://x.r2.dev/a.mp4?X-Amz-Signature=[redacted]&part=2
+13:48:05 licence: OFFL-[redacted] activated for [email]
+13:48:06 net: [ipv6] up
+13:48:07 job: 12 clips, 3.4 GB in 4m12s, all verified (BLAKE3)
