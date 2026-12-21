@@ -63,6 +63,8 @@ const native = {
    */
   exportToEditor: (folder, editor) => invoke("export_to_editor", { folder, editor }),
   copyHistory: () => invoke("copy_history"),
+  /** Find copied clips by name, camera or path, even on unplugged drives; resolves to {total, clips}. */
+  searchHistory: (query) => invoke("search_history", { query }),
   /** A saved clip's record time, length, frame size and GPS (when the camera wrote it). */
   clipInfo: (path) => invoke("clip_info", { path }),
   /** Whether Offload opens at login (Mac, Windows, Ubuntu); off unless turned on. */
