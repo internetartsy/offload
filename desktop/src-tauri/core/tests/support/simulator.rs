@@ -7,7 +7,7 @@
 //! `/v2?storage=N&path=…` with Range support. The file list is the captured
 //! Osmo Pocket 4 Pro manifest (`fixtures/osmosis/op4_45.bin`, compiled in);
 //! file sizes are scaled down so a demo copy takes seconds.
-//! Port of the Python app's `camera/simulator.py` (branch `python`).
+//! Port of the Python app's `camera/simulator.py` (tag `v1.1.1-python`).
 
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
