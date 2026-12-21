@@ -37,6 +37,31 @@
   });
   let busy = $state(false);
 
+  // Upload cap in Mbit/s; empty means no cap. Takes effect on the next upload.
+  let cap = $state("");
+  let capLoaded = false;
+  $effect(() => {
+    if (cloud && !capLoaded) {
+      capLoaded = true;
+      cap = cloud.upload_limit ? String(cloud.upload_limit) : "";
+    }
+  });
+
+  async function saveCap() {
+    const n = cap.trim() ? Number(cap) : null;
+    if (n !== null && (!Number.isInteger(n) || n < 0)) {
+      toast.error("Enter a whole number of megabits a second, or leave it empty.");
+      return;
+    }
+    try {
+      const r = await api.cloudSetUploadLimit(n || null);
+      const m = r?.upload_limit;
+      toast.success(m ? `Uploads capped at ${m} Mbit/s.` : "Uploads use the full connection.");
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
+
   const paid = $derived(Boolean(cloud?.plan?.cloud_backup));
   const destinations = $derived(cloud?.destinations || []);
 
@@ -120,6 +145,12 @@
         <p class="mb-1 text-[13px] text-muted-foreground">None yet. Add one and Offload can send copies on once a transfer finishes.</p>
       {/if}
       <CloudDestinations {destinations} googleDrive={cloud?.google_drive} mode="manage" onchange={refresh} />
+      <form class="mt-4 flex flex-wrap items-center gap-2" onsubmit={(e) => { e.preventDefault(); saveCap(); }}>
+        <label class="text-[13px] font-medium" for="settings-upload-cap">Upload speed cap</label>
+        <input id="settings-upload-cap" class="cloud-input w-24" bind:value={cap} inputmode="numeric" placeholder="No cap" autocomplete="off" />
+        <span class="text-[13px] text-muted-foreground">Mbit/s</span>
+        <Button size="sm" variant="outline" type="submit">Save</Button>
+      </form>
       <p class="mt-3 text-[12px] text-muted-foreground">
         What to send is chosen after a copy finishes, on the Transfer tab. Files on this computer are only ever read, never moved or deleted.
       </p>

@@ -521,7 +521,19 @@ fn cloud_state(state: Shared) -> Value {
         "google_drive": cloud::gdrive::OAuthClient::built_in().is_some(),
         "upload": upload,
         "offerable": offerable,
+        // Megabits per second, or null for no cap (applies to every destination).
+        "upload_limit": cloud::throttle::UploadLimit::load(&st.data_dir).mbit_per_second,
     })
+}
+
+/// Cap cloud upload speed for every destination, in megabits per second, so a
+/// backup doesn't slow the home internet. `None` or 0 removes the cap. Takes
+/// effect from the next upload.
+#[tauri::command]
+fn cloud_set_upload_limit(state: Shared, mbit_per_second: Option<u32>) -> Result<Value, String> {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    let limit = cloud::throttle::UploadLimit::save(&data_dir, mbit_per_second)?;
+    Ok(json!({"upload_limit": limit.mbit_per_second}))
 }
 
 /// Add or update a destination. `secret` (password or secret key) goes to the
@@ -612,6 +624,7 @@ fn cloud_start(state: Shared, destination_id: String, selection: cloud::Selectio
         return Err("None of the copied files match that choice.".into());
     }
     let (dest, target) = open_destination(&st.data_dir, &destination_id)?;
+    let target = cloud::throttle::Throttled::when_capped(target, cloud::throttle::UploadLimit::load(&st.data_dir));
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
     let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
@@ -629,6 +642,7 @@ fn cloud_resume_interrupted(state: Shared) -> Result<Value, String> {
     }
     let batch = Batch::load_unfinished(&cloud_queue_file(&st.data_dir)).ok_or("There is no unfinished upload.")?;
     let (_, target) = open_destination(&st.data_dir, &batch.destination_id)?;
+    let target = cloud::throttle::Throttled::when_capped(target, cloud::throttle::UploadLimit::load(&st.data_dir));
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
     let up = Uploader::start(batch, target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
@@ -863,6 +877,7 @@ pub fn run() {
             launch_at_login,
             set_launch_at_login,
             cloud_state,
+            cloud_set_upload_limit,
             cloud_save_destination,
             cloud_remove_destination,
             cloud_test_destination,

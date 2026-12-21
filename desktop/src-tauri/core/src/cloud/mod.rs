@@ -10,6 +10,7 @@ pub mod gdrive;
 pub mod ledger;
 pub mod queue;
 pub mod target;
+pub mod throttle;
 
 use std::path::Path;
 

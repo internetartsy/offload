@@ -74,6 +74,9 @@ reflink-copy = "~0.1.29"
 # Checks the second copy of several finished clips at the same time.
 rayon = "~1.11"
 
+# Caps cloud upload speed, so a backup doesn't slow the home internet.
+governor = { version = "~0.10", default-features = false, features = ["std"] }
+
 [dev-dependencies]
 sha2 = "0.10"
 # Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).
