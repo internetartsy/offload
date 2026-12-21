@@ -107,6 +107,9 @@ const native = {
   allowPreview: (path) => invoke("allow_preview", { path }),
   clipWaveform: (path) => invoke("clip_waveform", { path }),
   allowPhotos: (paths) => invoke("allow_photos", { paths }),
+  dragOut: (path) => invoke("drag_out", { path }),
+  /** Settings → General: the find-my-camera key (desktop only). */
+  setFindShortcut: (enabled) => invoke("set_find_shortcut", { enabled }),
 };
 
 const engine = native;
@@ -238,4 +241,15 @@ export async function followFolderChanges(onChange) {
   if (!inTauri) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
   return listen("offload://folder-changed", () => onChange());
+}
+
+/**
+ * The find-my-camera key was pressed (Settings → General): `onPress` runs
+ * each time. Returns a stop function.
+ * @param {() => void} onPress
+ */
+export async function followFindKey(onPress) {
+  if (!inTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://find-camera", () => onPress());
 }

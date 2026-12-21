@@ -13,7 +13,7 @@
   import { ms, rise, settle, DURATION } from "$lib/motion.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { api, inTauri } from "$lib/native.js";
+  import { api, inTauri, followFindKey } from "$lib/native.js";
   import { signal } from "$lib/format.js";
   import SignalBars from "./SignalBars.svelte";
   import SdCard from "./SdCard.svelte";
@@ -70,6 +70,14 @@
       onScanned(); // the first search is when the system asks; pick up the answer
     }
   }
+
+  // Settings → General's key brings the window forward and looks right away.
+  $effect(() => {
+    const stop = followFindKey(() => {
+      if (!busy) scan();
+    });
+    return () => stop.then((f) => f());
+  });
 
   const STEPS = [
     { icon: Camera, title: "Pair", help: "Approve once on the camera's screen." },
