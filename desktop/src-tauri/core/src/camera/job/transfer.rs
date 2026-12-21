@@ -249,6 +249,11 @@ impl Offload {
                             Err(e) => return Err(Stop::Failed(e)),
                         };
                     }
+                    // The camera's shoot time as the file's modified time, so
+                    // Finder and editors sort clips by when they were filmed.
+                    if let Some(t) = media.shoot_time() {
+                        let _ = filetime::set_file_mtime(&part, filetime::FileTime::from_unix_time(t, 0));
+                    }
                     if let Err(e) = fs::rename(&part, &final_path) {
                         return Err(Stop::Failed(format!("Could not save {}: {e}", media.name())));
                     }

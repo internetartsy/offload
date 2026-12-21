@@ -216,6 +216,10 @@ impl Offload {
             }
             let part = part_path(&target);
             fs::copy(saved, &part)?;
+            // Same shoot time as the saved file (a plain copy gets "now").
+            if let Ok(meta) = fs::metadata(saved) {
+                let _ = filetime::set_file_mtime(&part, filetime::FileTime::from_last_modification_time(&meta));
+            }
             fs::rename(&part, &target)?;
             Ok(target.clone())
         })();
