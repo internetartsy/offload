@@ -87,7 +87,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   (media-list decoder, quality folders), `models` (DJI bodies, adverts),
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
   silent-camera reconnect), `wifi` (networksetup / nmcli / netsh behind a
-  swappable runner), `datalink` (UDP session, paged list, keep-alive),
+  swappable runner; notes the person's own network before the first camera
+  join and goes back to it when a job ends and when the app quits), `datalink` (UDP session, paged list, keep-alive),
   `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
   `connect`, `plan`, `transfer`, `store`, plus `dji`; ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
