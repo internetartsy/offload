@@ -72,6 +72,8 @@ const native = {
   cloudCancel: () => invoke("cloud_cancel"),
   /** Cap cloud uploads at this many megabits a second; null or 0 lifts the cap. */
   /** WebDAV servers and SMB shares answering on this network: {found: [{name, kind, host, port, url}]}. */
+  /** This computer's battery: {percent, plugged_in, warning} or null when it has none. */
+  computerBattery: () => invoke("computer_battery"),
   findNetworkDrives: (seconds) => invoke("find_network_drives", { seconds }),
   cloudSetUploadLimit: (mbitPerSecond) => invoke("cloud_set_upload_limit", { mbitPerSecond }),
   licenseState: () => invoke("license_state"),

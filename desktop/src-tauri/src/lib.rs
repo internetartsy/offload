@@ -536,6 +536,12 @@ fn cloud_set_upload_limit(state: Shared, mbit_per_second: Option<u32>) -> Result
     Ok(json!({"upload_limit": limit.mbit_per_second}))
 }
 
+/// This computer's battery, `null` on a desktop or a tablet build.
+#[tauri::command]
+fn computer_battery() -> Value {
+    json!(camera::power::read().map(|b| json!({"percent": b.percent, "plugged_in": b.plugged_in, "warning": b.warning()})))
+}
+
 /// List WebDAV servers and SMB shares that answer on the local network, as
 /// starting points for a new destination. Only asks; connects to nothing.
 #[tauri::command]
@@ -888,6 +894,7 @@ pub fn run() {
             cloud_state,
             cloud_set_upload_limit,
             find_network_drives,
+            computer_battery,
             cloud_save_destination,
             cloud_remove_destination,
             cloud_test_destination,

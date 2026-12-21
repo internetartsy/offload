@@ -23,6 +23,7 @@ pub mod models;
 pub mod netinfo;
 pub mod pairing;
 pub mod places;
+pub mod power;
 pub mod probe;
 pub mod support;
 pub mod telemetry;

@@ -95,3 +95,8 @@ insta = "~1.49"
 # the tree via btleplug). The same CBManager class property serves iPadOS.
 [target.'cfg(target_vendor = "apple")'.dependencies]
 objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std", "CBManager"] }
+
+# Group A, desktop only (neither builds for iPadOS or Android).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Warns before a long copy when the laptop is low and not charging.
+starship-battery = "~0.12"

@@ -29,6 +29,9 @@ impl Offload {
             self.step("copy", "done", if self.inner.env.choose { "Nothing chosen" } else { "Nothing new to copy" });
             return Ok(());
         }
+        if let Some(w) = crate::camera::power::read().and_then(|b| b.warning()) {
+            self.log(&w);
+        }
         let _ = fs::create_dir_all(&self.inner.env.destination);
         let mut handled: Vec<usize> = Vec::new();
         loop {
