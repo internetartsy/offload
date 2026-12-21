@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-21 — Cloud backup to an SFTP server, and a tested Google sign-in (PR number below)
+### 2026-12-21 — Cloud backup to an SFTP server, and a tested Google sign-in (#85)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - Cloud backup gains SFTP (SSH): back up to a NAS or server with your SSH key. macOS and Linux only; the server must already be known to your computer (connect once with `ssh` in Terminal), so a look-alike server is refused.
 - The Google Drive sign-in now uses the `oauth2` library for the safety checks (PKCE, the state check, swapping the code for a token) instead of hand-written code. Nothing changes on screen.
