@@ -3,7 +3,7 @@
 //! (`app.py` in the `v1.1.1-python` tag), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
-pub use offload_core::{bundle, camera, cloud, license, redact, usage};
+pub use offload_core::{account, bundle, camera, cloud, license, redact, usage};
 pub mod feedback;
 
 mod watch;
@@ -679,6 +679,83 @@ async fn feedback_send(state: Shared<'_>, message: String, email: String, includ
     feedback::send(endpoint, &body).await
 }
 
+// ---- app sign-in (account) --------------------------------------------------
+//
+// The app can be gated behind an account (`require_login` in settings.json,
+// off by default). A session token is checked offline exactly like a licence
+// (`account.rs`, same Ed25519 key). The Worker that issues the token lives in
+// offload-site and isn't built yet; until then a debug build signs in a local
+// "dev" account so the gate can be exercised, and a release build reports that
+// sign-in isn't set up. See `docs/ACCOUNT-LOGIN.md`.
+
+fn account_view(data_dir: &std::path::Path, require_login: bool) -> Value {
+    match account::current(data_dir, license::PUBLIC_KEY, license::now()) {
+        Ok(a) => json!({"require_login": require_login, "signed_in": true, "email": a.email, "name": a.name, "provider": a.provider}),
+        Err(e) => {
+            #[cfg(debug_assertions)]
+            if let Some(dev) = dev_session(data_dir) {
+                return json!({"require_login": require_login, "signed_in": true, "email": dev["email"], "name": dev["name"], "provider": dev["provider"], "dev": true});
+            }
+            json!({"require_login": require_login, "signed_in": false, "message": e.message()})
+        }
+    }
+}
+
+/// A local "signed-in" marker for debug builds only (no Worker yet). Stored in
+/// the same file a real session uses, so one sign-out clears either.
+#[cfg(debug_assertions)]
+fn dev_session(data_dir: &std::path::Path) -> Option<Value> {
+    let v: Value = serde_json::from_slice(&std::fs::read(account::file(data_dir)).ok()?).ok()?;
+    v.get("dev").filter(|d| d.is_object()).cloned()
+}
+
+#[cfg(debug_assertions)]
+fn write_dev_session(data_dir: &std::path::Path, provider: &str) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(&json!({"dev": {"email": "dev@offload.local", "name": "Dev build", "provider": provider}})).map_err(|e| e.to_string())?;
+    cloud::config::write_atomically(&account::file(data_dir), &bytes)
+}
+
+fn sign_in_with(data_dir: &std::path::Path, require_login: bool, provider: &str) -> Result<Value, String> {
+    let _ = (data_dir, require_login, provider);
+    // Real sign-in — OAuth loopback (as `cloud::gdrive`) → POST the code to the
+    // auth Worker → `account::save(token)` — lands when `account::AUTH_ENDPOINT`
+    // is set. See `docs/ACCOUNT-LOGIN.md`.
+    #[cfg(debug_assertions)]
+    if account::AUTH_ENDPOINT.is_none() {
+        write_dev_session(data_dir, provider)?;
+        return Ok(account_view(data_dir, require_login));
+    }
+    Err(account::NOT_SET_UP.into())
+}
+
+/// Who is signed in, and whether the app is gated at all.
+#[tauri::command]
+fn account_state(state: Shared) -> Value {
+    let st = state.lock().unwrap();
+    account_view(&st.data_dir, st.places.require_login())
+}
+
+#[tauri::command]
+fn account_sign_in_google(state: Shared) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    sign_in_with(&st.data_dir, st.places.require_login(), "google")
+}
+
+/// Blocked on Apple Developer setup (a Services ID, an HTTPS return URL and the
+/// signing entitlement), none of which the current build has — see
+/// `docs/ACCOUNT-LOGIN.md`. The window shows the button as "coming soon".
+#[tauri::command]
+fn account_sign_in_apple() -> Result<Value, String> {
+    Err("Sign in with Apple is coming soon.".into())
+}
+
+#[tauri::command]
+fn account_sign_out(state: Shared) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    account::sign_out(&st.data_dir)?;
+    Ok(account_view(&st.data_dir, st.places.require_login()))
+}
+
 // ---- cloud backup (paid plans) ---------------------------------------------
 
 fn cloud_queue_file(data_dir: &std::path::Path) -> PathBuf {
@@ -1192,6 +1269,10 @@ pub fn run() {
             license_state,
             license_activate,
             plan_state,
+            account_state,
+            account_sign_in_google,
+            account_sign_in_apple,
+            account_sign_out,
             clip_telemetry,
             copy_text,
             save_support_bundle,

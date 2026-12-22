@@ -239,6 +239,14 @@ impl Places {
         self.load().get("experimental_gopro").and_then(Value::as_bool).unwrap_or(false)
     }
 
+    /// Whether the app is gated behind an account (`account.rs`). Off until
+    /// the auth Worker exists and sign-in can actually complete — set by hand
+    /// (`"require_login": true`) so turning it on never locks anyone out of a
+    /// build where they can't sign in. See `docs/ACCOUNT-LOGIN.md`.
+    pub fn require_login(&self) -> bool {
+        self.load().get("require_login").and_then(Value::as_bool).unwrap_or(false)
+    }
+
     pub fn set_verify_copies(&self, enabled: bool) -> Result<(), String> {
         let mut data = self.load();
         data.insert("verify_copies".into(), json!(enabled));

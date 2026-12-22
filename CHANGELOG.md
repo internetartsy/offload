@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — A sign-in gate, switched off (#69)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- Groundwork for Google and Apple sign-in. Off by default with no in-app switch; sign-in can't complete until the auth Worker is built (`docs/ACCOUNT-LOGIN.md`).
+
 ### 2026-12-22 — Newer GitHub Actions: setup-node 7.2.0, action-gh-release 3.0.5 (#68)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `chore`
 - Dependabot's version bumps in the build workflow. No change to the app.

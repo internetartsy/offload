@@ -100,6 +100,12 @@ const native = {
   licenseActivate: (code) => invoke("license_activate", { code }),
   /** What the plan buys: { paid, unlimited, trial:{active, days_left, …}|null, cap, used, features:{…}, license }. For the trial and usage notes and Settings lock badges. */
   planState: () => invoke("plan_state"),
+  // App sign-in (account). `accountState` also says whether the app is gated
+  // (`require_login`), so the window only shows the login screen when it is.
+  accountState: () => invoke("account_state"),
+  accountSignInGoogle: () => invoke("account_sign_in_google"),
+  accountSignInApple: () => invoke("account_sign_in_apple"),
+  accountSignOut: () => invoke("account_sign_out"),
   /** Motion (gyro) and GPS data in a saved clip; null when it carries none. */
   clipTelemetry: (path) => invoke("clip_telemetry", { path }),
   /** A license key an offload:// link brought, once (null when none). */
