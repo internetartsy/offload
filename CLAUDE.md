@@ -46,26 +46,25 @@ does not belong there.
 
 ## Commits
 
-Four levels of branch:
+`master` is the only working branch; `main` holds releases.
 
 | Branch | Holds | Merges into |
 | --- | --- | --- |
 | `main` | Released code: what's tagged and shipped | (release tags are cut from here) |
 | `master` | Work that's been reviewed, tested together before a release | `main`, by a PR, once the combined build has copied from a real camera |
-| `dev` | Work in progress, gathered so it can be tried together | `master`, by a PR |
-| `feat/…`, `fix/…`, `ui/…`, `docs/…` | One piece of work | `dev`, by a PR |
+| `feat/…`, `fix/…`, `ui/…`, `docs/…` | One piece of work | `master`, by a PR |
 
-Branch new work off `dev`, open its PR against `dev`. A branch that builds on
+Branch new work off `master`, open its PR against `master`. A branch that builds on
 another open one may target that branch (a stack) until the lower one lands.
 An urgent fix for a release goes `fix/…` → `main`, then `main` is merged back
-into `master` and `master` into `dev`. End commit messages with the attribution line the session asks for.
+into `master`. End commit messages with the attribution line the session asks for.
 
 ## Working rules
 
-1. **One PR per change, into `dev`.** When changes queue up, each branch
+1. **One PR per change, into `master`.** When changes queue up, each branch
    stacks on the one before it, so each PR shows only its own change.
 2. **Nobody merges without the owner's word**, given for that PR. That holds
-   for `dev`, `master` and `main`.
+   for `master` and `main`.
 3. **GitHub Actions jobs don't start on this account (billing)**, so run the
    checks locally before every push and list them in the PR: from `desktop/`,
    `npm run check`, `lint`, `deps`, `knip`, `test:ui`, `test:components`,
