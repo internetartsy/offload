@@ -6,12 +6,13 @@
   import Sun from "@lucide/svelte/icons/sun";
   import { flipAppearance, followClock, LIGHT_FROM, DARK_FROM } from "$lib/daynight.js";
   import Power from "@lucide/svelte/icons/power";
+  import MessageSquare from "@lucide/svelte/icons/message-square";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api } from "$lib/native.js";
 
   /** The window toolbar: logo, Transfer / Settings tabs, appearance, quit. Doubles as the window's drag area. */
-  let { busy = false, tab = $bindable("transfer") } = $props();
+  let { busy = false, tab = $bindable("transfer"), onFeedback } = $props();
 
   const TABS = [
     { id: "transfer", label: "Transfer" },
@@ -87,6 +88,10 @@
     {/each}
   </div>
   <div class="flex items-center justify-end gap-1" data-tauri-drag-region>
+    <!-- Feedback is one click from every screen, including while a copy runs. -->
+    <Button variant="ghost" size="icon" class="size-8" aria-label="Send feedback" title="Send feedback" onclick={() => onFeedback?.()}>
+      <MessageSquare />
+    </Button>
     <Button variant="ghost" size="icon" class="size-8" aria-label={label} title={label} onclick={() => flipAppearance()}>
       {#if dark}<Moon />{:else}<Sun />{/if}
     </Button>
