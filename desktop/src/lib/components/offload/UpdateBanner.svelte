@@ -33,16 +33,16 @@
 <div class="relative z-10 mx-auto w-full max-w-3xl px-5 pt-4" role="status">
   <div class="flex flex-wrap items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-sm">
     <Download class="size-4 shrink-0 text-rec" />
-    <div class="min-w-0 flex-1 text-[13px]">
+    <div class="min-w-0 flex-1 text-help">
       <span class="font-medium">A new version of Offload is available.</span>
       <span class="text-muted-foreground">
         {busy ? "It can install when the current copy finishes." : "Updating keeps your save folder, camera pairing and plan."}
       </span>
       {#if notes}
         <details class="mt-1.5">
-          <summary class="cursor-pointer text-[12.5px] text-muted-foreground hover:text-foreground">What's new</summary>
+          <summary class="cursor-pointer text-small text-muted-foreground hover:text-foreground">What's new</summary>
           <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitised by releaseNotes -->
-          <div class="release-notes mt-1.5 max-h-48 overflow-auto text-[12.5px] leading-5">{@html notes}</div>
+          <div class="release-notes measure mt-1.5 max-h-48 overflow-auto text-small leading-5">{@html notes}</div>
         </details>
       {/if}
       {#if installing}<Progress value={fraction * 100} class="mt-2 h-1" />{/if}
@@ -51,7 +51,7 @@
       <Button size="sm" disabled={busy} onclick={install}>Update now</Button>
       <Button variant="ghost" size="icon" aria-label="Later" title="Remind me later" onclick={onLater}><X /></Button>
     {:else}
-      <span class="text-[12px] tabular-nums text-muted-foreground">{fraction >= 1 ? "Restarting…" : `${Math.round(fraction * 100)}%`}</span>
+      <span class="text-small tabular-nums text-muted-foreground">{fraction >= 1 ? "Restarting…" : `${Math.round(fraction * 100)}%`}</span>
     {/if}
   </div>
 </div>

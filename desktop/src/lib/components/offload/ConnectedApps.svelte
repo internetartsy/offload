@@ -51,11 +51,11 @@
     {#each shown as app (app.id)}
       <li class="flex items-center justify-between gap-4 rounded-xl px-3 py-2.5">
         <div class="min-w-0">
-          <div class="flex items-center gap-2 text-[14px] font-medium">
+          <div class="flex items-center gap-2 text-body font-medium">
             {app.name}
             <Badge variant={app.how === "import" ? "info" : "muted"}>{app.how === "import" ? "Direct import" : "Open folder"}</Badge>
           </div>
-          <div class="text-[12.5px] text-muted-foreground">{app.note}</div>
+          <div class="text-small text-muted-foreground">{app.note}</div>
         </div>
         <Button size="sm" variant="outline" disabled={!inTauri || disabled || working !== ""} onclick={() => send(app)}>
           {#if app.how === "folder"}<FolderOpen class="mr-1.5 size-3.5" />Open folder{:else}{working === app.id ? "Sending…" : "Send"}{/if}

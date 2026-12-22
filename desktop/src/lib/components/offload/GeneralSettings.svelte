@@ -100,7 +100,7 @@
 
   <section class="rounded-2xl border bg-card p-5 shadow-sm">
     <SectionHead icon={Keyboard} title="Find my camera key" id="findkey-label" helpId="findkey-help">
-      Press <kbd class="rounded border px-1 font-mono text-[12px]">{findKey}</kbd> anywhere to bring Offload forward and look for your camera. Off until you turn it on.
+      Press <kbd class="rounded border px-1 font-mono text-small">{findKey}</kbd> anywhere to bring Offload forward and look for your camera. Off until you turn it on.
       {#snippet aside()}
         <Switch aria-labelledby="findkey-label" aria-describedby="findkey-help" checked={settings?.find_shortcut === true} disabled={!settings} onCheckedChange={(on) => save(api.setFindShortcut, on)} />
       {/snippet}
@@ -115,7 +115,7 @@
       <Switch aria-labelledby="usage-label" aria-describedby="usage-help" checked={settings?.share_usage === true} disabled={!settings} onCheckedChange={(on) => save(api.setShareUsage, on)} />
     {/snippet}
   </SectionHead>
-  <p class="mt-3 text-[12.5px] text-muted-foreground">
+  <p class="mt-3 text-small text-muted-foreground">
     Sent: {EVENTS.length} events (the app opening, and a copy finishing or failing), with the app version and the kind of computer. Never your clips, file names, cameras or name.
   </p>
   <Button class="mt-2 px-0" variant="link" size="sm" onclick={privacy}>Privacy policy</Button>

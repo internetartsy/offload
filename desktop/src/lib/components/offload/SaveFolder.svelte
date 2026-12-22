@@ -36,8 +36,8 @@
       <Folder class="size-[18px]" />
     </span>
     <div class="min-w-20 flex-1">
-      <div class="text-[12px] text-muted-foreground">Save to</div>
-      <div class="truncate font-mono text-[13px]" title={places.destination}>{places.display}</div>
+      <div class="text-small text-muted-foreground">Save to</div>
+      <div class="truncate font-mono text-help" title={places.destination}>{places.display}</div>
     </div>
     <Button variant="ghost" size="sm" onclick={() => run(() => api.reveal())} disabled={busy}>Show in {fileManager}</Button>
     <Popover.Root bind:open>
@@ -45,10 +45,10 @@
         Change… <ChevronDown class={["transition-transform", open && "rotate-180"]} />
       </Popover.Trigger>
       <Popover.Content align="end" class="w-72 gap-0 rounded-xl p-1">
-        <div class="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Recent folders</div>
+        <div class="px-3 pb-1 pt-2 text-label font-medium uppercase tracking-wide text-muted-foreground">Recent folders</div>
         {#each places.recent as r (r.path)}
           <button
-            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] hover:bg-muted"
+            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-help hover:bg-muted"
             title={r.path}
             onclick={() => run(() => api.setDestination(r.path))}
           >
@@ -63,7 +63,7 @@
              the app to pick; the recent list and the default still work. -->
         {#if places.can_choose}
           <button
-            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-muted"
+            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-help font-medium hover:bg-muted"
             onclick={() => run(() => api.chooseDestination())}
           >
             <span class="w-4 shrink-0"></span>Choose another folder…
@@ -71,7 +71,7 @@
         {/if}
         {#if places.destination !== places.default}
           <button
-            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] text-muted-foreground hover:bg-muted"
+            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-help text-muted-foreground hover:bg-muted"
             onclick={() => run(() => api.setDestination(places.default))}
           >
             <span class="w-4 shrink-0"></span>Back to {places.default_display}

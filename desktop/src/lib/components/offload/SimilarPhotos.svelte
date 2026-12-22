@@ -36,9 +36,9 @@
     </Button>
   </div>
   {#if problem}
-    <p class="text-[12.5px] text-destructive" role="alert">{problem}</p>
+    <p class="text-small text-destructive" role="alert">{problem}</p>
   {:else if result}
-    <p class="text-[12.5px] text-muted-foreground tabular-nums">
+    <p class="text-small text-muted-foreground tabular-nums">
       {result.groups.length === 0
         ? `No look-alike photos among ${result.compared}.`
         : `${result.groups.length} ${result.groups.length === 1 ? "set" : "sets"} of look-alike photos among ${result.compared}. Nothing is deleted; show one to pick the keeper.`}
@@ -47,10 +47,10 @@
       <ul class="grid gap-1" aria-label="Look-alike photos">
         {#each result.groups.slice(0, 50) as group, i (group[0])}
           <li class="rounded-lg bg-card px-3 py-2">
-            <div class="text-[12px] text-muted-foreground">Set {i + 1} · {group.length} photos</div>
+            <div class="text-small text-muted-foreground">Set {i + 1} · {group.length} photos</div>
             <div class="mt-1 flex flex-wrap gap-1">
               {#each group as path (path)}
-                <button class="rounded-md bg-muted px-2 py-0.5 font-mono text-[12px] hover:bg-muted/70" title={path} onclick={() => api.reveal(path).catch((e) => (problem = e.message))}>{name(path)}</button>
+                <button class="rounded-md bg-muted px-2 py-0.5 font-mono text-small hover:bg-muted/70" title={path} onclick={() => api.reveal(path).catch((e) => (problem = e.message))}>{name(path)}</button>
               {/each}
             </div>
           </li>

@@ -65,7 +65,7 @@
     <span class="relative size-7 rounded-[10px] bg-primary" aria-hidden="true">
       <span class="absolute right-[5px] top-[5px] size-1.5 rounded-full bg-rec"></span>
     </span>
-    <span class="hidden text-[15px] font-semibold tracking-tight sm:inline" data-tauri-drag-region>Offload</span>
+    <span class="hidden text-title font-semibold tracking-tight sm:inline" data-tauri-drag-region>Offload</span>
   </div>
   <div class="flex items-center justify-self-center gap-0.5 rounded-full bg-black/[0.05] p-[3px] dark:bg-white/[0.08]" role="tablist" aria-label="Offload">
     {#each TABS as t (t.id)}
@@ -76,7 +76,7 @@
         aria-selected={tab === t.id}
         aria-controls={`panel-${t.id}`}
         class={[
-          "rounded-full px-2 py-1.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 sm:px-4",
+          "rounded-full px-2 py-1.5 text-help font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 sm:px-4",
           tab === t.id
             ? "bg-white text-foreground shadow-[0_1px_3px_rgb(60_30_20/0.12)] dark:bg-white/15"
             : "text-muted-foreground hover:text-foreground",

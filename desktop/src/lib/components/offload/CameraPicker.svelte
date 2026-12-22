@@ -137,7 +137,7 @@
     <h1 class="rise-in relative text-balance text-[32px] font-[650] leading-[1.06] tracking-[-0.03em] text-foreground [animation-delay:60ms] sm:text-[40px]">
       Bring your footage home
     </h1>
-    <p class="rise-in tall-only relative mx-auto mt-2 max-w-[31rem] text-pretty text-[16px] leading-6 text-muted-foreground [animation-delay:120ms]">
+    <p class="rise-in tall-only relative mx-auto mt-2 max-w-[31rem] text-pretty text-lede leading-6 text-muted-foreground [animation-delay:120ms]">
       Switch on your camera and keep it close. Clips copy straight to this computer over the camera's own Wi-Fi: no
       cable, no phone, no cloud.
     </p>
@@ -148,7 +148,7 @@
       </Button>
     </div>
     <!-- The trust line belongs where people decide to start, not in the footer. -->
-    <p class="rise-in relative mt-3 inline-flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground [animation-delay:240ms]">
+    <p class="rise-in relative mt-3 inline-flex items-center justify-center gap-1.5 text-small text-muted-foreground [animation-delay:240ms]">
       <ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />
       Copy only: nothing on the camera is changed or deleted.
     </p>
@@ -171,11 +171,11 @@
         {/if}
         <div class="min-w-0 px-1 sm:px-3">
           <div class="mb-2.5 flex items-center gap-2 sm:gap-3">
-            <span class="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{i + 1}</span>
+            <span class="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-primary text-label font-semibold text-primary-foreground">{i + 1}</span>
             <step.icon class="size-[22px]" aria-hidden="true" />
           </div>
           <div class="text-title font-semibold">{step.title}</div>
-          <p class="mt-1 text-[12px] leading-4 text-muted-foreground">{step.help}</p>
+          <p class="mt-1 text-small leading-4 text-muted-foreground">{step.help}</p>
         </div>
       {/each}
     </div>

@@ -20,9 +20,9 @@
 </script>
 
 <div>
-  <div class="mb-1 text-[12px] font-medium text-muted-foreground">{label}</div>
+  <div class="mb-1 text-small font-medium text-muted-foreground">{label}</div>
   <div class="flex items-center gap-1.5 rounded-lg border bg-background py-1 pl-3 pr-1">
-    <code class="min-w-0 flex-1 truncate font-mono text-[13px]">
+    <code class="min-w-0 flex-1 truncate font-mono text-help">
       {shown ? value : "•".repeat(Math.min(12, value.length))}
     </code>
     {#if secret}

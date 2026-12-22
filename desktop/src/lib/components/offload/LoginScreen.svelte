@@ -34,7 +34,7 @@
       <LogIn class="size-5" />
     </div>
     <h1 class="text-lg font-semibold tracking-tight">Sign in to Offload</h1>
-    <p class="mt-1 text-[13px] text-muted-foreground">Offload is locked until you sign in to your account.</p>
+    <p class="mt-1 text-help text-muted-foreground">Offload is locked until you sign in to your account.</p>
 
     <div class="mt-5 grid gap-2.5">
       <Button class="press w-full" disabled={busy} onclick={google}>
@@ -42,15 +42,15 @@
       </Button>
       <Button variant="outline" class="w-full" disabled aria-disabled="true">
         Continue with Apple
-        <span class="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">Coming soon</span>
+        <span class="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-label font-medium text-muted-foreground">Coming soon</span>
       </Button>
     </div>
 
     {#if error}
-      <p class="mt-3 text-[12.5px] text-destructive" role="alert">{error}</p>
+      <p class="mt-3 text-small text-destructive" role="alert">{error}</p>
     {/if}
 
-    <p class="mt-4 text-[11.5px] leading-relaxed text-muted-foreground">
+    <p class="mt-4 text-label leading-relaxed text-muted-foreground">
       Offload only uses your name and email to identify your account. Your footage never leaves your computer.
     </p>
   </section>

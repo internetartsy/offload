@@ -149,8 +149,8 @@
       {#each destinations as d (d.id)}
         <label class={["flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2", d.id === selected ? "bg-muted" : "hover:bg-muted/60"]}>
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-[14px] font-medium">{d.name}</span>
-            <span class="block truncate text-[12px] text-muted-foreground">{d.label}{d.has_secret ? "" : d.kind === "google_drive" ? " · signed out" : " · password missing"}</span>
+            <span class="block truncate text-body font-medium">{d.name}</span>
+            <span class="block truncate text-small text-muted-foreground">{d.label}{d.has_secret ? "" : d.kind === "google_drive" ? " · signed out" : " · password missing"}</span>
           </span>
           <RadioGroup.Item value={d.id} />
         </label>
@@ -162,10 +162,10 @@
         <li class="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-muted/60">
           <span class="min-w-0 flex-1">
             <span class="flex items-center gap-2">
-              <span class="truncate text-[14px] font-medium">{d.name}</span>
+              <span class="truncate text-body font-medium">{d.name}</span>
               {#if !d.has_secret}<Badge variant="destructive">{d.kind === "google_drive" ? "Signed out" : "Password missing"}</Badge>{/if}
             </span>
-            <span class="block truncate text-[12px] text-muted-foreground">{d.label}</span>
+            <span class="block truncate text-small text-muted-foreground">{d.label}</span>
           </span>
           <Button size="sm" variant="ghost" disabled={busy || disabled} title="Check the connection" onclick={() => act(() => api.cloudTestDestination(d.id), (r) => `Connected to ${r.destination}`)}>
             <Plug class="size-4" /><span class="sr-only">Test {d.name}</span>
@@ -183,13 +183,13 @@
   <div class="mt-2 grid gap-3 rounded-lg border p-3">
     <div class="flex flex-wrap gap-1" role="tablist" aria-label="Kind of destination">
       {#each KINDS as [k, label] (k)}
-        <button role="tab" aria-selected={kind === k} class={["rounded-full px-3 py-1 text-[12.5px]", kind === k ? "bg-foreground text-background" : "bg-muted hover:bg-muted/70"]} onclick={() => (kind = k)}>{label}</button>
+        <button role="tab" aria-selected={kind === k} class={["rounded-full px-3 py-1 text-small", kind === k ? "bg-foreground text-background" : "bg-muted hover:bg-muted/70"]} onclick={() => (kind = k)}>{label}</button>
       {/each}
     </div>
-    <label class="grid gap-1 text-[12.5px]">Name<input class="cloud-input" bind:value={form.name} placeholder={kind === "google_drive" ? "Google Drive" : "Studio NAS"} /></label>
+    <label class="grid gap-1 text-small">Name<input class="cloud-input" bind:value={form.name} placeholder={kind === "google_drive" ? "Google Drive" : "Studio NAS"} /></label>
     {#if kind === "google_drive"}
-      <label class="grid gap-1 text-[12.5px]">Folder in My Drive<input class="cloud-input" bind:value={form.root} placeholder="Offload" /></label>
-      <p class="text-[12px] text-muted-foreground">
+      <label class="grid gap-1 text-small">Folder in My Drive<input class="cloud-input" bind:value={form.root} placeholder="Offload" /></label>
+      <p class="text-small text-muted-foreground">
         {#if googleDrive}
           Google opens in your browser. Offload only gets access to the files it puts in your Drive, nothing else there. The sign-in is kept in this computer's keychain.
         {:else}
@@ -201,40 +201,40 @@
         <Button size="sm" variant="ghost" onclick={reset} disabled={signingIn}>Cancel</Button>
       </div>
     {:else if kind === "webdav"}
-      <label class="grid gap-1 text-[12.5px]">Server address<input class="cloud-input" bind:value={form.endpoint} placeholder="https://cloud.example.com/remote.php/dav/files/you" /></label>
+      <label class="grid gap-1 text-small">Server address<input class="cloud-input" bind:value={form.endpoint} placeholder="https://cloud.example.com/remote.php/dav/files/you" /></label>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label class="grid gap-1 text-[12.5px]">User name<input class="cloud-input" bind:value={form.username} autocomplete="username" /></label>
-        <label class="grid gap-1 text-[12.5px]">Password or app password<input class="cloud-input" type="password" bind:value={secret} autocomplete="current-password" /></label>
+        <label class="grid gap-1 text-small">User name<input class="cloud-input" bind:value={form.username} autocomplete="username" /></label>
+        <label class="grid gap-1 text-small">Password or app password<input class="cloud-input" type="password" bind:value={secret} autocomplete="current-password" /></label>
       </div>
     {:else if kind === "s3"}
       <div class="flex flex-wrap gap-1" aria-label="Fill in a provider">
         {#each S3_PRESETS as preset (preset.label)}
-          <button type="button" class="rounded-md border bg-muted/50 px-2 py-0.5 text-[11.5px] font-medium hover:bg-muted" onclick={() => applyPreset(preset)}>{preset.label}</button>
+          <button type="button" class="rounded-md border bg-muted/50 px-2 py-0.5 text-label font-medium hover:bg-muted" onclick={() => applyPreset(preset)}>{preset.label}</button>
         {/each}
       </div>
-      <label class="grid gap-1 text-[12.5px]">Endpoint (empty for AWS)<input class="cloud-input" bind:value={form.endpoint} placeholder="https://&lt;account&gt;.r2.cloudflarestorage.com" /></label>
+      <label class="grid gap-1 text-small">Endpoint (empty for AWS)<input class="cloud-input" bind:value={form.endpoint} placeholder="https://&lt;account&gt;.r2.cloudflarestorage.com" /></label>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label class="grid gap-1 text-[12.5px]">Bucket<input class="cloud-input" bind:value={form.bucket} /></label>
-        <label class="grid gap-1 text-[12.5px]">Region<input class="cloud-input" bind:value={form.region} /></label>
-        <label class="grid gap-1 text-[12.5px]">Access key ID<input class="cloud-input" bind:value={form.access_key_id} /></label>
-        <label class="grid gap-1 text-[12.5px]">Secret access key<input class="cloud-input" type="password" bind:value={secret} /></label>
+        <label class="grid gap-1 text-small">Bucket<input class="cloud-input" bind:value={form.bucket} /></label>
+        <label class="grid gap-1 text-small">Region<input class="cloud-input" bind:value={form.region} /></label>
+        <label class="grid gap-1 text-small">Access key ID<input class="cloud-input" bind:value={form.access_key_id} /></label>
+        <label class="grid gap-1 text-small">Secret access key<input class="cloud-input" type="password" bind:value={secret} /></label>
       </div>
     {:else if kind === "sftp"}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label class="grid gap-1 text-[12.5px]">Server<input class="cloud-input" bind:value={form.endpoint} placeholder="nas.local or nas.local:2222" autocomplete="off" spellcheck="false" /></label>
-        <label class="grid gap-1 text-[12.5px]">User name<input class="cloud-input" bind:value={form.username} autocomplete="username" /></label>
+        <label class="grid gap-1 text-small">Server<input class="cloud-input" bind:value={form.endpoint} placeholder="nas.local or nas.local:2222" autocomplete="off" spellcheck="false" /></label>
+        <label class="grid gap-1 text-small">User name<input class="cloud-input" bind:value={form.username} autocomplete="username" /></label>
       </div>
-      <label class="grid gap-1 text-[12.5px]">SSH key file (empty for your usual keys)<input class="cloud-input font-mono" bind:value={form.key} placeholder="/Users/you/.ssh/id_ed25519" autocomplete="off" spellcheck="false" /></label>
-      <p class="text-[12px] text-muted-foreground">Signs in with your SSH key; no password is kept. Connect to the server once with ssh in Terminal first, so it's a server this computer already trusts.</p>
+      <label class="grid gap-1 text-small">SSH key file (empty for your usual keys)<input class="cloud-input font-mono" bind:value={form.key} placeholder="/Users/you/.ssh/id_ed25519" autocomplete="off" spellcheck="false" /></label>
+      <p class="text-small text-muted-foreground">Signs in with your SSH key; no password is kept. Connect to the server once with ssh in Terminal first, so it's a server this computer already trusts.</p>
     {:else}
       <div class="flex items-center gap-2">
-        <code class="min-w-0 flex-1 truncate rounded-md border px-2 py-1.5 font-mono text-[12px]">{form.path || "No folder chosen"}</code>
+        <code class="min-w-0 flex-1 truncate rounded-md border px-2 py-1.5 font-mono text-small">{form.path || "No folder chosen"}</code>
         <Button size="sm" variant="outline" onclick={chooseFolder}><Folder class="mr-1.5 size-4" />Choose…</Button>
       </div>
     {/if}
     {#if kind !== "folder" && kind !== "google_drive"}
-      <label class="grid gap-1 text-[12.5px]">Folder on the server<input class="cloud-input" bind:value={form.root} /></label>
-      {#if kind !== "sftp"}<p class="text-[12px] text-muted-foreground">The password is kept in this computer's keychain, never in Offload's settings.</p>{/if}
+      <label class="grid gap-1 text-small">Folder on the server<input class="cloud-input" bind:value={form.root} /></label>
+      {#if kind !== "sftp"}<p class="text-small text-muted-foreground">The password is kept in this computer's keychain, never in Offload's settings.</p>{/if}
     {/if}
     {#if kind !== "google_drive"}
     <div class="flex gap-2">

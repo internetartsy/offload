@@ -48,7 +48,7 @@
 <div class="grid gap-3 border-b px-4 py-3 sm:grid-cols-2">
   <div class="flex items-start gap-3">
     <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background"><HardDrive class="size-4" /></span>
-    <div class="min-w-0 text-[13px]">
+    <div class="min-w-0 text-help">
       <div class="font-medium">On the camera</div>
       <div class="tabular-nums text-muted-foreground">
         {files.length} files · {bytes(cardBytes)}
@@ -58,7 +58,7 @@
   </div>
   <div class="flex items-start gap-3">
     <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background"><Laptop class="size-4" /></span>
-    <div class="min-w-0 flex-1 text-[13px]">
+    <div class="min-w-0 flex-1 text-help">
       <div class="flex items-baseline justify-between gap-2">
         <span class="font-medium">This computer</span>
         <span class="tabular-nums text-muted-foreground">{free == null ? "…" : `${bytes(free)} free`}</span>
@@ -72,7 +72,7 @@
     </div>
   </div>
   {#if !fits}
-    <div class="flex items-start gap-2 rounded-lg bg-rec/10 px-3 py-2 text-[12.5px] text-rec sm:col-span-2" role="alert">
+    <div class="flex items-start gap-2 rounded-lg bg-rec/10 px-3 py-2 text-small text-rec sm:col-span-2" role="alert">
       <TriangleAlert class="mt-0.5 size-4 shrink-0" />
       <span>
         That's {bytes(chosenBytes - usable)} more than fits (Offload keeps 1 GB spare). Untick some clips, choose another

@@ -36,7 +36,7 @@
       <div class="min-w-0 pt-[3px]">
         <div class={["text-sm font-medium", step.status === "pending" && "text-muted-foreground/60"]}>{step.label}</div>
         {#if step.detail}
-          <div class={["mt-0.5 break-words text-[13px] leading-snug", step.status === "error" ? "text-rec" : "text-muted-foreground"]}>
+          <div class={["mt-0.5 break-words text-help leading-snug", step.status === "error" ? "text-rec" : "text-muted-foreground"]}>
             {step.detail}
           </div>
         {/if}

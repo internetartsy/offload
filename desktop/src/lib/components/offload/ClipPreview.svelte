@@ -63,15 +63,15 @@
 <Dialog.Root bind:open onOpenChange={(o) => !o && onClose()}>
   <Dialog.Content class="gap-3 p-4 sm:max-w-[760px]">
     <Dialog.Header>
-      <Dialog.Title class="truncate font-mono text-[14px]">{name}</Dialog.Title>
-      <Dialog.Description class="text-[12px] text-muted-foreground">
+      <Dialog.Title class="truncate font-mono text-body">{name}</Dialog.Title>
+      <Dialog.Description class="text-small text-muted-foreground">
         Played from your save folder. Some 360° and H.265 clips won't play here; open them in your editor instead.
       </Dialog.Description>
     </Dialog.Header>
     {#if error}
-      <p class="py-8 text-center text-[13px] text-rec" role="alert">{error}</p>
+      <p class="py-8 text-center text-help text-rec" role="alert">{error}</p>
     {:else if !src}
-      <p class="py-8 text-center text-[13px] text-muted-foreground" role="status">Opening…</p>
+      <p class="py-8 text-center text-help text-muted-foreground" role="status">Opening…</p>
     {:else}
       <media-controller class="aspect-video w-full overflow-hidden rounded-lg bg-black">
         <!-- svelte-ignore a11y_media_has_caption -->

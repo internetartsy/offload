@@ -36,7 +36,7 @@
   <Dialog.Content class="flex max-h-[85vh] flex-col gap-3 p-4 sm:max-w-[720px]">
     <Dialog.Header>
       <Dialog.Title class="text-dialog font-semibold tracking-tight">Open-source licences</Dialog.Title>
-      <Dialog.Description class="text-[12.5px] text-muted-foreground">
+      <Dialog.Description class="text-small text-muted-foreground">
         Offload is built on open-source software. These are the libraries it ships and their licences.
       </Dialog.Description>
     </Dialog.Header>
@@ -52,11 +52,11 @@
     </div>
     <div class="min-h-0 flex-1 overflow-auto rounded-xl border bg-muted/30 p-3" role="tabpanel">
       {#if texts[which] === undefined}
-        <p class="text-[12.5px] text-muted-foreground" role="status">Loading…</p>
+        <p class="text-small text-muted-foreground" role="status">Loading…</p>
       {:else if texts[which] === null}
-        <p class="text-[12.5px] text-muted-foreground">This list is written when Offload is built, so it isn't here in a development copy.</p>
+        <p class="text-small text-muted-foreground">This list is written when Offload is built, so it isn't here in a development copy.</p>
       {:else}
-        <pre class="whitespace-pre-wrap break-words font-mono text-[11px] leading-4">{texts[which]}</pre>
+        <pre class="measure whitespace-pre-wrap break-words font-mono text-label leading-4">{texts[which]}</pre>
       {/if}
     </div>
   </Dialog.Content>

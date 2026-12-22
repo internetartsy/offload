@@ -49,7 +49,7 @@
   </form>
 
   {#if result}
-    <p class="mt-3 text-[12.5px] text-muted-foreground" role="status">
+    <p class="mt-3 text-small text-muted-foreground" role="status">
       {result.total === 0 ? "No copied clips match." : result.total > result.clips.length ? `Showing ${result.clips.length} of ${result.total} clips.` : `${result.total} ${result.total === 1 ? "clip" : "clips"}.`}
     </p>
     {#if result.clips.length}
@@ -57,12 +57,12 @@
         {#each result.clips as clip (clip.folder + clip.camera + clip.remote)}
           <li class="flex items-center justify-between gap-3 rounded-xl px-3 py-2">
             <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
+              <div class="flex flex-wrap items-center gap-2 text-help font-medium">
                 <span class="truncate">{clip.name}</span>
                 {#if clip.copies > 1}<Badge variant="info">{clip.copies} copies</Badge>{/if}
                 {#if !clip.available}<Badge variant="muted"><Unplug class="mr-1 size-3" />Drive not connected</Badge>{/if}
               </div>
-              <div class="truncate text-[12px] text-muted-foreground">{clip.camera} · {bytes(clip.bytes)}</div>
+              <div class="truncate text-small tabular-nums text-muted-foreground">{clip.camera} · {bytes(clip.bytes)}</div>
             </div>
             {#if clip.available && clip.local}
               <Button size="sm" variant="ghost" onclick={() => show(clip.local)}>Show in {fileManager}</Button>
