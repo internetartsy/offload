@@ -15,6 +15,14 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `documentation`
 - The guide for Claude gains a short description, the main commands, rules on branches, drafts and usage data, ways to save tokens and the current status. No change to the app.
 
+### 2026-12-22 — Usage sharing reads its Umami address from the build (#95)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- Opt-in usage sharing can now be pointed at an Umami site when the app is built. Still off unless you turn it on.
+
+### 2026-12-22 — Send feedback now has somewhere to go (#94)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- **Send feedback** now sends: reports go to offload.live, which emails them. Needs the site route live first.
+
 ### 2026-12-22 — A sign-in gate, switched off (#69)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
 - Groundwork for Google and Apple sign-in. Off by default with no in-app switch; sign-in can't complete until the auth Worker is built (`docs/ACCOUNT-LOGIN.md`).
