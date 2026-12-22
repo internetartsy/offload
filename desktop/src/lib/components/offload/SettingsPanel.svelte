@@ -6,6 +6,7 @@
   import Lock from "@lucide/svelte/icons/lock";
   import SaveFolder from "./SaveFolder.svelte";
   import SecondCopy from "./SecondCopy.svelte";
+  import SimilarPhotos from "./SimilarPhotos.svelte";
   import CloudSettings from "./CloudSettings.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
   import HistorySearch from "./HistorySearch.svelte";
@@ -163,6 +164,7 @@
       <Tabs.Content value="folder">
         <SectionHead icon={Folder} title="Save folder">Copies land here. A clip with a name already in the folder is never overwritten; the new one gets -1, -2 …</SectionHead>
         <div class="mt-4"><SaveFolder disabled={busy} /></div>
+        <div class="mt-4"><SimilarPhotos disabled={busy} /></div>
       </Tabs.Content>
 
       <Tabs.Content value="second">
