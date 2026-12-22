@@ -41,6 +41,7 @@ use super::pairing::WifiCredentials;
 use super::wifi;
 
 mod clock;
+mod pieces;
 mod connect;
 mod dji;
 mod plan;
@@ -51,6 +52,7 @@ pub use dji::{quote_path, DjiSource, HANDSHAKE_WINDOW};
 pub use store::{may_remove_from_card, safe_name};
 use clock::chrono_like_now;
 use store::{part_path, unique};
+pub use pieces::Parallel;
 
 pub const LEDGER: &str = ".osmorelay-copied.json";
 const STEPS: [(&str, &str); 4] = [
@@ -156,6 +158,9 @@ pub struct Environment {
     /// once the job ends for any reason (finished, stopped, failed, or the
     /// camera dropped). Tests pass one that does nothing.
     pub rejoin: Box<dyn Fn(&Log) + Send + Sync>,
+    /// Fetch big fresh files as a few byte ranges at once while the camera
+    /// honours ranges; [`Parallel::OFF`] keeps every file to one stream.
+    pub parallel: Parallel,
 }
 
 pub fn disk_free(path: &Path) -> u64 {
@@ -201,6 +206,7 @@ pub fn real_environment(destination: PathBuf, sort_mode: SortMode, identity: Str
         rejoin: Box::new(|log| {
             wifi::go_back_to_previous(&|m| log(m));
         }),
+        parallel: Parallel::default(),
     }
 }
 
@@ -358,6 +364,9 @@ struct Inner {
     started_at: f64,
     state: Mutex<State>,
     cancel: AtomicBool,
+    /// Set once the camera answers a range with the whole file: every later
+    /// file in this job goes as one stream.
+    no_ranges: AtomicBool,
     timing: Mutex<Timing>,
     ledger: Mutex<LedgerCache>,
     /// Called after every change to `state` (see [`Offload::on_change`]).
@@ -435,6 +444,7 @@ impl Offload {
                     low_battery_warning: false,
                 }),
                 cancel: AtomicBool::new(false),
+                no_ranges: AtomicBool::new(false),
                 watcher: Mutex::new(None),
                 timing: Mutex::new(Timing::default()),
                 ledger: Mutex::new(LedgerCache::default()),

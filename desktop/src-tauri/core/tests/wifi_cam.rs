@@ -49,6 +49,7 @@ fn env(cam: &Arc<FakeWifiCam>, dest: &Path, sort: SortMode) -> Environment {
         log_file: None,
         mirror: None,
         rejoin: Box::new(|_| {}),
+        parallel: offload_core::camera::job::Parallel::OFF,
     }
 }
 

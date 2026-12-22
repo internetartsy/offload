@@ -55,6 +55,7 @@ fn env(cam: &Arc<FakeGoPro>, dest: &Path, sort: SortMode) -> Environment {
         log_file: None,
         mirror: None,
         rejoin: Box::new(|_| {}),
+        parallel: offload_core::camera::job::Parallel::OFF,
     }
 }
 
