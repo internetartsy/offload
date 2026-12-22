@@ -12,7 +12,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 ## Unreleased
 
 ### 2026-12-22 — One type scale for the window (#104)
-Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `design`
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `enhancement`
 - The window's text now uses eight named sizes (`text-label` to `text-display`, listed in `desktop/src/app.css`) instead of fifteen hand-typed pixel sizes. Most text moves by half a pixel at most; small badges and kickers grow from 11px to 11.5px.
 - Headings wrap into even lines and paragraphs avoid a lone last word.
 - Sizes, counts and times keep their width as they change, so rows don't shift while a copy runs.
