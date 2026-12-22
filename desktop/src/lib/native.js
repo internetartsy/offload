@@ -50,6 +50,18 @@ const native = {
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
+  /** The name shown in Settings → General; resolves to the new settings. */
+  setName: (name) => invoke("set_name", { name }),
+  /** Opt in or out of anonymous usage data; off until the person turns it on. */
+  setShareUsage: (enabled) => invoke("set_share_usage", { enabled }),
+  /** Turn the "copy finished" notification on or off. */
+  setNotifications: (enabled) => invoke("set_notifications", { enabled }),
+  /**
+   * Write an FCPXML of the clips in a folder (the save folder when empty) for
+   * Final Cut Pro or DaVinci Resolve; resolves to {path, clips, skipped, opened}.
+   * Never overwrites: a second export gets -1, -2.
+   */
+  exportToEditor: (folder, editor) => invoke("export_to_editor", { folder, editor }),
   copyHistory: () => invoke("copy_history"),
   /** A saved clip's record time, length, frame size and GPS (when the camera wrote it). */
   clipInfo: (path) => invoke("clip_info", { path }),

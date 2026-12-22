@@ -63,6 +63,11 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `src/lib/layout.svelte.js` keeps the current one on `<html data-layout>`
   with `--tap` for the platform's tap-target floor. The `safe-*` classes in
   `app.css` keep the layout clear of a tablet's status bar and home indicator.
+- `src/lib/billing.js` — the plan lines Billing shows (free month, clips left,
+  paid until); never a price. `src/lib/usage.js` — the opt-in usage events
+  (three of them) sent to Umami; sends nothing until `UMAMI_HOST` and
+  `UMAMI_SITE` are set and the CSP allows the host, and never while the
+  person's switch is off.
 - `src/lib/native.js` — the only file the screens use to reach the engine.
   Same calls as the Python app's `api.js`, plus `pause`/`resume` and
   `freeSpace`, `openBluetoothSettings`. A running job is followed with
@@ -73,8 +78,10 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 - `src/lib/components/offload/` — the screens: AppHeader (Transfer / Settings
   tabs, appearance, quit), CameraPicker + SaveFolder, SaveDialog, OffloadView
   + Stepper, FileList + StorageSummary, CloudPanel (paid cloud backup under a
-  finished copy), SettingsPanel (save folder, second copy, how clips are filed, check each copy, cameras, history, cloud) +
-  CloudSettings. CameraList shows the whole `support.rs` table by route, with a search box. Settings is grouped (Where copies go, How they're copied, Cameras, Cloud) and every card starts with `SectionHead` (icon tile, title, help, optional control); the red sky shows on Transfer only. The app shows no version number (footer: "Check for updates"); only Feedback's copied details carry it, for support. CloudDestinations holds the destination list and add form
+  finished copy), SettingsPanel +
+  GeneralSettings (name, open at login, usage-data opt-in), ConnectedApps (FCPXML for Final Cut Pro and
+  DaVinci Resolve; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices),
+  CloudSettings. CameraList shows the whole `support.rs` table by route, with a search box. Settings is grouped (General, Notifications, Where copies go with Save folder / Second copy / Copy by the folders as tabs, Cloud backup, Connected apps, Billing, Storage, About) and every card starts with `SectionHead` (icon tile, title, help, optional control); the red sky shows on Transfer only. The app shows no version number (footer: "Check for updates"); only Feedback's copied details carry it, for support. CloudDestinations holds the destination list and add form
   that CloudPanel and CloudSettings share, so the two can't drift apart.
   The two tabs live in `App.svelte`; the Transfer panel is hidden rather than
   removed, so a running copy keeps its place while Settings is open.
@@ -91,7 +98,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   join and goes back to it when a job ends and when the app quits), `datalink` (UDP session, paged list, keep-alive),
   `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
   `connect`, `plan`, `transfer`, `pieces` (a big fresh file as 3 byte ranges
-  at once, falling back to one stream), `store`, plus `dji`; ledger
+  at once, falling back to one stream), `store`, plus `dji`; `fcpxml` (an FCPXML 1.10 of a folder's clips, written beside them,
+  never over an older one); ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
   (settings.json in the app data folder), `netinfo` (adapter line for the
   log, netdev, never a MAC), `power` (this computer's battery,

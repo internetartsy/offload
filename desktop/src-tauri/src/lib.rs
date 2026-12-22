@@ -226,6 +226,10 @@ fn finish_notice(snap: &Value) -> Option<(String, String)> {
 /// attention: a notification on top of the screen they're looking at is noise.
 fn notify_finish(app: &AppHandle, snap: &Value) {
     use tauri_plugin_notification::NotificationExt;
+    // Settings → Notifications: the person's own switch comes first.
+    if !app.state::<Mutex<AppState>>().lock().unwrap().places.notifications() {
+        return;
+    }
     let focused = app.get_webview_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false);
     let Some((title, body)) = finish_notice(snap).filter(|_| !focused) else { return };
     if let Err(e) = app.notification().builder().title(title).body(body).show() {
@@ -387,6 +391,52 @@ fn set_verify_copies(state: Shared, enabled: bool) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_verify_copies(enabled)?;
     Ok(st.places.view())
+}
+
+/// Settings → General: the name the app greets the person by (never sent).
+#[tauri::command]
+fn set_name(state: Shared, name: String) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_name(&name)?;
+    Ok(st.places.view())
+}
+
+/// Settings → General → Help us improve. Off by default; the window sends
+/// usage events only while this is on.
+#[tauri::command]
+fn set_share_usage(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_share_usage(enabled)?;
+    Ok(st.places.view())
+}
+
+/// Settings → Notifications: the "copy finished" notification on or off.
+#[tauri::command]
+fn set_notifications(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_notifications(enabled)?;
+    Ok(st.places.view())
+}
+
+/// Settings → Connected apps: write an FCPXML listing the clips in `folder`
+/// (the save folder when empty) beside them, then, for Final Cut Pro on a Mac,
+/// open it there. `opened` is false when the editor isn't installed or this
+/// isn't a Mac; the window then shows the file instead.
+#[tauri::command]
+async fn export_to_editor(state: Shared<'_>, folder: Option<String>, editor: String) -> Result<Value, String> {
+    if !matches!(editor.as_str(), "final_cut" | "davinci") {
+        return Err(format!("{editor} is not an editor Offload can send to"));
+    }
+    let folder = match folder.filter(|f| !f.trim().is_empty()) {
+        Some(f) => std::path::PathBuf::from(f),
+        None => state.lock().unwrap().places.destination(),
+    };
+    let event = camera::fcpxml::event_name();
+    let written = tauri::async_runtime::spawn_blocking(move || camera::fcpxml::write(&folder, &event)).await.map_err(|e| e.to_string())??;
+    let opened = editor == "final_cut"
+        && cfg!(target_os = "macos")
+        && std::process::Command::new("open").args(["-a", "Final Cut Pro"]).arg(&written.path).status().is_ok_and(|s| s.success());
+    Ok(json!({"path": written.path.to_string_lossy(), "clips": written.clips, "skipped": written.skipped, "opened": opened}))
 }
 
 /// Pick a folder layout: `flat`, `by_quality`, `by_date` or `by_date_and_quality`.
@@ -894,6 +944,10 @@ pub fn run() {
             set_sorting,
             set_sort_mode,
             set_verify_copies,
+            set_name,
+            set_share_usage,
+            set_notifications,
+            export_to_editor,
             copy_history,
             clip_info,
             launch_at_login,

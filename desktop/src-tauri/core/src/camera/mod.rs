@@ -13,6 +13,7 @@ pub mod clip_info;
 pub mod datalink;
 pub mod drives;
 pub mod duml;
+pub mod fcpxml;
 pub mod gopro;
 pub mod gopro_ble;
 pub mod history;

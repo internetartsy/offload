@@ -16,6 +16,8 @@
   import { guideSeen, startGuide } from "$lib/guide.js";
   import { checkForUpdate } from "$lib/updates.js";
   import { viewport } from "$lib/layout.svelte.js";
+  import { track } from "$lib/usage.js";
+  import { os } from "$lib/platform.js";
 
   const TERMINAL = new Set(["done", "error", "cancelled"]);
 
@@ -38,7 +40,31 @@
     }
   }
 
-  appVersion().then((v) => (version = v)).catch(() => {});
+
+  // Usage data: only when the person turned it on in Settings → General, and
+  // only the three events in $lib/usage.js. Read fresh each time, so turning
+  // it off stops the next event.
+  async function usage(name) {
+    if (!inTauri) return;
+    try {
+      const { share_usage } = await api.settings();
+      await track(name, { enabled: share_usage === true, version, os });
+    } catch {
+      // never in the person's way
+    }
+  }
+  appVersion()
+    .then((v) => {
+      version = v;
+      usage("app_opened");
+    })
+    .catch(() => {});
+  let lastPhase = "idle";
+  $effect(() => {
+    const phase = offload.phase;
+    if (phase !== lastPhase && (phase === "done" || phase === "error")) usage(phase === "done" ? "copy_finished" : "copy_failed");
+    lastPhase = phase;
+  });
 
   // Updates: checked quietly at launch and every 6 hours; by hand from the footer.
   let update = $state(null);

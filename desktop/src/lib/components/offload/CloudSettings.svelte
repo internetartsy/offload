@@ -1,13 +1,11 @@
 <script>
   import Cloud from "@lucide/svelte/icons/cloud";
-  import ExternalLink from "@lucide/svelte/icons/external-link";
-  import Lock from "@lucide/svelte/icons/lock";
+    import Lock from "@lucide/svelte/icons/lock";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { api, followLinkKeys, inTauri } from "$lib/native.js";
-  import { PRICING_URL } from "$lib/plans.js";
-  import CloudDestinations from "./CloudDestinations.svelte";
+  import { api, inTauri } from "$lib/native.js";
+    import CloudDestinations from "./CloudDestinations.svelte";
 
   /**
    * Cloud backup in Settings: the plan, and the places a copy can be sent on
@@ -20,22 +18,6 @@
    * plan. The lock here is a courtesy, not the check.
    */
   let cloud = $state(null);
-  let code = $state("");
-  // An offload://license?key=… link fills the key in; Activate stays the
-  // person's step, so a link never turns a plan on by itself.
-  $effect(() => {
-    let stop = () => {};
-    let gone = false;
-    followLinkKeys((key) => {
-      code = key;
-      toast.info("License key filled in from the link. Press Activate to use it.");
-    }).then((s) => (gone ? s() : (stop = s)));
-    return () => {
-      gone = true;
-      stop();
-    };
-  });
-  let busy = $state(false);
 
   // Upload cap in Mbit/s; empty means no cap. Takes effect on the next upload.
   let cap = $state("");
@@ -82,28 +64,10 @@
     return () => clearInterval(t);
   });
 
-  async function activate() {
-    busy = true;
-    try {
-      const r = await api.licenseActivate(code);
-      if (r?.active) {
-        code = "";
-        toast.success(`Cloud backup is on until ${r.expires_at.slice(0, 10)}.`);
-      }
-      await refresh();
-    } catch (e) {
-      toast.error(e.message);
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function getPlan() {
-    try {
-      await api.openUrl(PRICING_URL);
-    } catch (e) {
-      toast.error(e.message);
-    }
+  // The licence key now lives in Billing; this only takes the person there.
+  function toBilling(e) {
+    e.preventDefault();
+    document.getElementById("settings-billing")?.scrollIntoView({ block: "start" });
   }
 </script>
 
@@ -127,16 +91,9 @@
   {#if !inTauri}
     <p class="mt-4 text-[13px] text-muted-foreground">Cloud settings need the Offload app.</p>
   {:else if cloud && !paid}
-    <div class="mt-4 grid gap-3 rounded-lg bg-background p-3">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-[13px]">{cloud.plan.reason}</p>
-        <Button size="sm" onclick={getPlan}><ExternalLink class="mr-1.5 size-3.5" />Get a plan</Button>
-      </div>
-      <form class="flex flex-wrap gap-2" onsubmit={(e) => { e.preventDefault(); if (code.trim()) activate(); }}>
-        <label class="sr-only" for="settings-license">License key</label>
-        <input id="settings-license" class="cloud-input min-w-0 flex-1 font-mono" bind:value={code} placeholder="OFFL-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
-        <Button size="sm" type="submit" disabled={busy || !code.trim()}>Activate</Button>
-      </form>
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background p-3">
+      <p class="text-[13px]">{cloud.plan.reason}</p>
+      <Button size="sm" variant="outline" href="#settings-billing" onclick={toBilling}>Go to Billing</Button>
     </div>
   {:else if cloud}
     <div class="mt-4">
