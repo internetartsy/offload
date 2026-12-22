@@ -3,12 +3,13 @@
 // version and the computer's system: never a file, folder, camera, name,
 // email or network detail. While it is off, nothing is sent at all.
 //
-// Nothing is sent from this build either way until UMAMI_HOST and
-// UMAMI_SITE are filled in (and the host is added to connect-src in
-// tauri.conf.json); both are empty until the Umami site exists.
+// Nothing is sent from a build either way unless VITE_UMAMI_HOST and
+// VITE_UMAMI_SITE were set when it was built. Umami Cloud
+// (https://cloud.umami.is) is allowed by the window's connect-src; any other
+// host also needs adding there, in tauri.conf.json.
 
-export const UMAMI_HOST = "";
-export const UMAMI_SITE = "";
+export const UMAMI_HOST = String(import.meta.env?.VITE_UMAMI_HOST ?? "").replace(/\/+$/, "");
+export const UMAMI_SITE = String(import.meta.env?.VITE_UMAMI_SITE ?? "");
 
 /** The events Offload may send. Anything else is dropped. */
 export const EVENTS = ["app_opened", "copy_finished", "copy_failed"];
