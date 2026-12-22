@@ -92,6 +92,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `host.rs` — what the running platform can do (how the Wi-Fi is joined, where
   a copy may land, whether Bluetooth is asked for), behind `capabilities.host`.
   `docs/PLATFORMS.md` reads from both.
+- `src-tauri/core/src/camera/similar.rs` — near-duplicate JPGs in a save folder (image_hasher); read only, never deletes.
 - `src-tauri/core/src/camera/` — protocol: `duml` (frames, CRCs), `manifest`
   (media-list decoder, quality folders), `models` (DJI bodies, adverts),
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,

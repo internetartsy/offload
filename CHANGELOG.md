@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — Find near-duplicate photos in a save folder (#PR)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
+- The engine can now group look-alike photos (a burst, or one shot copied from two cards) with image_hasher, so the person can pick the keeper. Read only: it never deletes or moves a photo. JPG only; videos need a frame reader Offload doesn't have yet. There is no screen for it yet: the window can call `find_similar_photos`, and the button comes with the Find my drives screen work.
+
 ### 2026-12-22 — Claude and other AI agents can read what Offload copied (#99)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - A small separate program, `offload-mcp`, answers AI agents over the Model Context Protocol (rmcp, the official Rust SDK). Three tools: list the save folders, total what was copied per camera and folder, and find clips by name, camera or path. Read only: it never opens, moves or deletes a clip, and goes on no network. Not yet bundled with the app; `docs/MCP.md` says how to add it to Claude Desktop or Claude Code.

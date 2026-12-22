@@ -32,6 +32,7 @@ pub mod support;
 pub mod telemetry;
 pub mod gpx_file;
 pub mod saved;
+pub mod similar;
 pub mod wifi;
 pub mod wifi_cam;
 pub mod waveform;
