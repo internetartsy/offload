@@ -11,6 +11,16 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Back on the person's own Wi-Fi after a copy.** Before the first camera
+  join the engine notes the network the computer is on (macOS network name,
+  Linux nmcli connection, Windows netsh profile) and rejoins it with the saved
+  password when a job ends for any reason and when the app quits. The first
+  note stands until it is used, so a second camera in a row never replaces the
+  person's network with a camera's. It rejoins only while the computer is still
+  on the camera's network or on none: a network the person picked since is left
+  alone. Recent macOS hides the network name from apps without Location access;
+  then nothing is noted, the log says so, and macOS's own auto-join decides.
+
 - **Tests and CI (groups I and J of the open-source catalogue).** Engine
   error types derive their messages with thiserror; the words are unchanged
   because the screens and the logs show them. The timing log reads sizes as

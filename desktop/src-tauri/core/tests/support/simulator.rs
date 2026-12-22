@@ -370,5 +370,6 @@ pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, 
         choose,
         log_file: None,
         mirror: None,
+        rejoin: Box::new(|_| {}),
     }
 }

@@ -54,6 +54,7 @@ fn env(cam: &Arc<FakeGoPro>, dest: &Path, sort: SortMode) -> Environment {
         choose: false,
         log_file: None,
         mirror: None,
+        rejoin: Box::new(|_| {}),
     }
 }
 

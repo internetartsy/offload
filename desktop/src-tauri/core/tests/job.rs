@@ -670,3 +670,48 @@ fn snapshot_cost() {
     job.join();
     std::fs::remove_dir_all(&dest).unwrap();
 }
+
+/// The engine asks for the person's own Wi-Fi back however a copy ends:
+/// finished, cancelled, or never reaching the camera.
+#[test]
+fn the_previous_wifi_is_asked_for_however_the_copy_ends() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let counted = |e: &mut Environment| {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let seen = calls.clone();
+        e.rejoin = Box::new(move |_| {
+            seen.fetch_add(1, Ordering::SeqCst);
+        });
+        calls
+    };
+    let cam = FakeCamera::start(40_000, None).unwrap();
+
+    let dest = temp("rejoin-done");
+    let mut e = env(&cam, &dest, false, false);
+    let calls = counted(&mut e);
+    assert_eq!(run(e)["phase"], "done");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    std::fs::remove_dir_all(&dest).unwrap();
+
+    let dest = temp("rejoin-cancel");
+    let mut e = env(&cam, &dest, false, true);
+    let calls = counted(&mut e);
+    let job = job(e);
+    wait_for(&job, "choosing", |s| s["phase"] == "choosing");
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "not while the copy is still going");
+    job.cancel();
+    job.join();
+    assert_eq!(job.snapshot()["phase"], "cancelled");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    std::fs::remove_dir_all(&dest).unwrap();
+
+    let dest = temp("rejoin-fail");
+    let mut e = env(&cam, &dest, false, false);
+    e.join = Box::new(|_, _| false);
+    e.reachable = Box::new(|| false);
+    e.manual_join_timeout = Duration::from_millis(200);
+    let calls = counted(&mut e);
+    assert_eq!(run(e)["phase"], "error");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    std::fs::remove_dir_all(&dest).unwrap();
+}

@@ -152,6 +152,10 @@ pub struct Environment {
     /// overwrites: a clash gets `-1`, `-2` … A failure here never fails the
     /// main copy; it is counted and shown.
     pub mirror: Option<PathBuf>,
+    /// Put this computer back on the Wi-Fi it was on before the camera's,
+    /// once the job ends for any reason (finished, stopped, failed, or the
+    /// camera dropped). Tests pass one that does nothing.
+    pub rejoin: Box<dyn Fn(&Log) + Send + Sync>,
 }
 
 pub fn disk_free(path: &Path) -> u64 {
@@ -194,6 +198,9 @@ pub fn real_environment(destination: PathBuf, sort_mode: SortMode, identity: Str
         cleanup_after_copy: false,
         log_file: None,
         mirror: None,
+        rejoin: Box::new(|log| {
+            wifi::go_back_to_previous(&|m| log(m));
+        }),
     }
 }
 
@@ -703,6 +710,7 @@ impl Offload {
         if let Some(mut p) = pairing {
             p.close();
         }
+        (self.inner.env.rejoin)(&self.logger());
     }
 
     fn take_source(&self) -> Option<Box<dyn MediaSource>> {
