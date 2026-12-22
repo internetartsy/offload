@@ -21,11 +21,9 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use base64::Engine;
 use reqwest::blocking::{Client, Response};
 use reqwest::StatusCode;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 
 use super::target::{CloudTarget, CHUNK, STOPPED};
 
@@ -108,55 +106,86 @@ pub struct Account {
     pub email: String,
 }
 
+/// The oauth2 client for one sign-in. The secret goes in the form body, as
+/// Google's installed-app flow expects, not in a Basic auth header.
+fn oauth(
+    endpoints: &Endpoints,
+    client: &OAuthClient,
+    redirect: &str,
+) -> Result<oauth2::basic::BasicClient<oauth2::EndpointSet, oauth2::EndpointNotSet, oauth2::EndpointNotSet, oauth2::EndpointNotSet, oauth2::EndpointSet>, String> {
+    use oauth2::{AuthType, AuthUrl, ClientId, ClientSecret, RedirectUrl, TokenUrl};
+    let bad = |e: oauth2::url::ParseError| format!("Couldn't start the sign-in: {e}");
+    let mut c = oauth2::basic::BasicClient::new(ClientId::new(client.id.clone()))
+        .set_auth_uri(AuthUrl::new(endpoints.auth.clone()).map_err(bad)?)
+        .set_token_uri(TokenUrl::new(endpoints.token.clone()).map_err(bad)?)
+        .set_redirect_uri(RedirectUrl::new(redirect.to_string()).map_err(bad)?)
+        .set_auth_type(AuthType::RequestBody);
+    if !client.secret.is_empty() {
+        c = c.set_client_secret(ClientSecret::new(client.secret.clone()));
+    }
+    Ok(c)
+}
+
 /// Start a sign-in: open a one-off server on 127.0.0.1 and build the consent
 /// page address that sends the browser back to it.
 pub fn begin_sign_in(endpoints: &Endpoints, client: &OAuthClient) -> Result<SignIn, String> {
+    use oauth2::{CsrfToken, PkceCodeChallenge, Scope};
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Couldn't start the sign-in: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let redirect = format!("http://127.0.0.1:{port}");
-    let verifier = random_token(64);
-    let state = random_token(24);
-    let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
-    let url = reqwest::Url::parse_with_params(
-        &endpoints.auth,
-        &[
-            ("client_id", client.id.as_str()),
-            ("redirect_uri", redirect.as_str()),
-            ("response_type", "code"),
-            ("scope", SCOPE),
-            ("code_challenge", challenge.as_str()),
-            ("code_challenge_method", "S256"),
-            ("state", state.as_str()),
-            ("access_type", "offline"),
-            ("prompt", "consent"),
-        ],
-    )
-    .map_err(|e| e.to_string())?
-    .to_string();
-    Ok(SignIn { url, listener, redirect, state, verifier, endpoints: endpoints.clone(), client: client.clone() })
+    let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
+    let (url, state) = oauth(endpoints, client, &redirect)?
+        .authorize_url(CsrfToken::new_random)
+        .add_scope(Scope::new(SCOPE.into()))
+        .set_pkce_challenge(challenge)
+        .add_extra_param("access_type", "offline")
+        .add_extra_param("prompt", "consent")
+        .url();
+    Ok(SignIn {
+        url: url.to_string(),
+        listener,
+        redirect,
+        state: state.secret().clone(),
+        verifier: verifier.secret().clone(),
+        endpoints: endpoints.clone(),
+        client: client.clone(),
+    })
+}
+
+/// oauth2's requests, sent with Offload's own reqwest client.
+fn send(http: &Client, req: oauth2::HttpRequest) -> Result<oauth2::HttpResponse, reqwest::Error> {
+    let (parts, body) = req.into_parts();
+    let res = http.request(parts.method, parts.uri.to_string()).headers(parts.headers).body(body).send()?;
+    let mut out = oauth2::http::Response::builder().status(res.status());
+    for (name, value) in res.headers() {
+        out = out.header(name, value);
+    }
+    let body = res.bytes()?.to_vec();
+    Ok(out.body(body).expect("a status and headers from a real response"))
 }
 
 impl SignIn {
     /// Wait for the browser to come back (up to `wait`), then swap the code
     /// for a refresh token and look up the account's address.
     pub fn finish(self, wait: Duration) -> Result<Account, String> {
+        use oauth2::{AuthorizationCode, PkceCodeVerifier, RequestTokenError, TokenResponse};
         let code = self.wait_for_code(wait)?;
         let http = http();
-        let res = http
-            .post(&self.endpoints.token)
-            .form(&[
-                ("grant_type", "authorization_code"),
-                ("code", code.as_str()),
-                ("code_verifier", self.verifier.as_str()),
-                ("redirect_uri", self.redirect.as_str()),
-                ("client_id", self.client.id.as_str()),
-                ("client_secret", self.client.secret.as_str()),
-            ])
-            .send()
-            .map_err(|_| "Couldn't reach Google to finish signing in. Check the internet connection.".to_string())?;
-        let v = json_of(res)?;
-        let refresh_token = v["refresh_token"].as_str().filter(|s| !s.is_empty()).ok_or("Google didn't hand over a sign-in that lasts. Try signing in again.")?.to_string();
-        let access = v["access_token"].as_str().unwrap_or_default();
+        let token = oauth(&self.endpoints, &self.client, &self.redirect)?
+            .exchange_code(AuthorizationCode::new(code))
+            .set_pkce_verifier(PkceCodeVerifier::new(self.verifier.clone()))
+            .request(&|req| send(&http, req))
+            .map_err(|e| match e {
+                RequestTokenError::ServerResponse(r) => format!("Google refused the sign-in ({}). Try signing in again.", r.error()),
+                RequestTokenError::Request(_) => "Couldn't reach Google to finish signing in. Check the internet connection.".to_string(),
+                _ => "Google sent an answer Offload couldn't read.".to_string(),
+            })?;
+        let refresh_token = token
+            .refresh_token()
+            .map(|t| t.secret().clone())
+            .filter(|s| !s.is_empty())
+            .ok_or("Google didn't hand over a sign-in that lasts. Try signing in again.")?;
+        let access = token.access_token().secret().clone();
         let email = http
             .get(format!("{}/about", self.endpoints.api))
             .query(&[("fields", "user(emailAddress)")])
@@ -220,12 +249,6 @@ impl SignIn {
     }
 }
 
-fn random_token(len: usize) -> String {
-    use rand::Rng;
-    const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
-    let mut rng = rand::thread_rng();
-    (0..len).map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char).collect()
-}
 
 // ---------------------------------------------------------------- uploads
 

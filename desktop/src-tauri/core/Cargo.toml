@@ -50,6 +50,10 @@ keyring = { version = "~3.6", features = ["apple-native", "windows-native", "lin
 # activation asks the Worker over HTTPS (system TLS, same as cloud backup).
 ed25519-dalek = "=2.1.1"
 base64 = "0.22"
+# Google Drive sign-in: PKCE, the state check and the code swap from a tested
+# library rather than by hand (cloud/gdrive.rs). Its own HTTP clients are off;
+# requests go through the reqwest Offload already uses.
+oauth2 = { version = "~5.0", default-features = false }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "blocking", "query", "form", "json"] }
 
 # The job tests recompute a file's SHA-256 themselves to check the engine's
@@ -96,6 +100,12 @@ thiserror = "2"
 # Sizes and lengths of time in log lines ("1.2 GB", "2m 3s").
 bytesize = "2"
 humantime = "2"
+
+
+# SFTP backup (a NAS or server over SSH, with your SSH key). opendal's SFTP
+# drives the system `ssh`, which it can only do on macOS and Linux.
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+opendal = { version = "~0.59.4", default-features = false, features = ["services-sftp"] }
 
 [dev-dependencies]
 sha2 = "0.10"
