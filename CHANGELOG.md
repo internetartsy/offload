@@ -11,6 +11,11 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-21 — Distance and time on the clip map (#87)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
+- The clip map says how far the clip's route went and for how long, such as "2.4 km in 12 min", measured along the ground with @turf/length.
+- Left out from the catalogue's group E: pmtiles (offline maps need a large tile download for each region, which Offload would have to host), tauri-plugin-geolocation (it works on phones and tablets, not on the desktop app), suncalc (its package lists no licence, so the licence check would refuse it).
+
 ### 2026-12-21 — Clip sound as a waveform, and a photo viewer (#86)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - The clip preview shows the clip's sound as a waveform under the video; click or drag on it to jump. The engine reads the audio (symphonia), so the window never decodes the whole 4K file. A clip with no readable sound shows no waveform.
