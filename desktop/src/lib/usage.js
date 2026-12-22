@@ -8,6 +8,7 @@
 // (https://cloud.umami.is) is allowed by the window's connect-src; any other
 // host also needs adding there, in tauri.conf.json.
 
+/// <reference types="vite/client" />
 export const UMAMI_HOST = String(import.meta.env?.VITE_UMAMI_HOST ?? "").replace(/\/+$/, "");
 export const UMAMI_SITE = String(import.meta.env?.VITE_UMAMI_SITE ?? "");
 
