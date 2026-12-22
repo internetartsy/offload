@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-22 — Turn a clip's speech into subtitles (#PR)
+### 2026-12-22 — Turn a clip's speech into subtitles (#101)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - The engine can turn a saved clip's speech into a `.srt` subtitle file beside it, with whisper-rs and a Whisper model file the person picks. Everything runs on the computer: no upload, and Offload downloads no model. It never replaces an existing `.srt` and never touches the clip. Off in normal builds: it needs `--features transcribe` (cmake and a C compiler). No screen yet; the window can call `transcribe_clip`.
 
