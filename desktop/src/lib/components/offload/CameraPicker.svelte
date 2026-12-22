@@ -71,12 +71,18 @@
     }
   }
 
-  // Settings → General's key brings the window forward and looks right away.
+  // Settings → General's key brings the window forward and looks right away;
+  // the command palette's "Find my camera" does the same from inside.
   $effect(() => {
-    const stop = followFindKey(() => {
+    const find = () => {
       if (!busy) scan();
-    });
-    return () => stop.then((f) => f());
+    };
+    const stop = followFindKey(find);
+    window.addEventListener("offload:find-camera", find);
+    return () => {
+      window.removeEventListener("offload:find-camera", find);
+      stop.then((f) => f());
+    };
   });
 
   const STEPS = [

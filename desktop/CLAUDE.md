@@ -75,7 +75,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   the engine's `Offload::on_change` fires), not by polling. Every call is a Tauri command on real
   cameras and folders; outside the app (a plain browser) calls fail with a
   message saying so. There is no stand-in data in the app.
-- `src/lib/components/offload/` — the screens: AppHeader (Transfer / Settings
+- `src/lib/components/offload/` — the screens: CommandPalette (⌘K / Ctrl+K and the footer's Search; its actions are the plain list in `$lib/commands.js`, run by `runCommand` in App.svelte, which also fires the confetti on a clean finish), AppHeader (Transfer / Settings
   tabs, appearance, quit), CameraPicker + SaveFolder, SaveDialog, OffloadView
   + Stepper, FileList + StorageSummary (Play opens ClipPreview, with the
   sound's waveform from `clip_waveform` / `camera/waveform.rs`; View opens
