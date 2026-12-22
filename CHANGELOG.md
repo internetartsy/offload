@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — Claude and other AI agents can read what Offload copied (#PR)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
+- A small separate program, `offload-mcp`, answers AI agents over the Model Context Protocol (rmcp, the official Rust SDK). Three tools: list the save folders, total what was copied per camera and folder, and find clips by name, camera or path. Read only: it never opens, moves or deletes a clip, and goes on no network. Not yet bundled with the app; `docs/MCP.md` says how to add it to Claude Desktop or Claude Code.
+
 ### 2026-12-22 — A sign-in gate, switched off (#69)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
 - Groundwork for Google and Apple sign-in. Off by default with no in-app switch; sign-in can't complete until the auth Worker is built (`docs/ACCOUNT-LOGIN.md`).

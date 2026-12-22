@@ -132,6 +132,10 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   tests without a webview, and its examples run from Terminal. Keep it that
   way; anything that needs the window belongs in `src-tauri/src/lib.rs`.
   `src-tauri/Cargo.toml` is the workspace, so `cargo test` there runs both.
+- `src-tauri/mcp/` — `offload-mcp`, a separate read-only program that lets
+  Claude and other AI agents read the copy history over MCP on stdio
+  (rmcp). It reads `settings.json` and each save folder's ledger only; never
+  `history.redb` (the app holds it), never a clip. Setup: `docs/MCP.md`.
 - `src-tauri/src/lib.rs` — Tauri commands, one per Python API route
   (`scan`, `start`, `offload_state`, `select`, `stop_file`, `resume_file`,
   `pause`, `resume`, `cancel`, `settings`, `set_destination`, `set_sorting`). `Info.plist` carries the macOS

@@ -9,6 +9,15 @@ decision is made that outlives the task: a trap found, a fix rejected, a
 convention settled. Do not record what the code already says plainly, and do
 not record task progress — that is what PRs are for.
 
+## 2026-12-22
+
+- **The MCP server is its own read-only program and reads the ledgers, not
+  `history.redb`.** redb allows one open handle per file and the running app
+  holds the index, so a second process would fail or block. The ledgers are the
+  record anyway. No write tools on purpose: an agent never deletes or moves
+  footage. It lives in `src-tauri/mcp/`, a workspace member, so the app binary
+  carries none of rmcp.
+
 ## 2026-12-21
 
 - **The command palette's actions are plain data in `$lib/commands.js`.**
