@@ -59,3 +59,23 @@ Branch new work off `dev`, open its PR against `dev`. A branch that builds on
 another open one may target that branch (a stack) until the lower one lands.
 An urgent fix for a release goes `fix/…` → `main`, then `main` is merged back
 into `master` and `master` into `dev`. End commit messages with the attribution line the session asks for.
+
+## Working rules
+
+1. **One PR per change, into `dev`.** When changes queue up, each branch
+   stacks on the one before it, so each PR shows only its own change.
+2. **Nobody merges without the owner's word**, given for that PR. That holds
+   for `dev`, `master` and `main`.
+3. **GitHub Actions jobs don't start on this account (billing)**, so run the
+   checks locally before every push and list them in the PR: from `desktop/`,
+   `npm run check`, `lint`, `deps`, `knip`, `test:ui`, `test:components`,
+   `build`, `size`, `machete`, `deny`; from the root, `typos` and
+   `zizmor --offline .`; and `cargo test --workspace` in `desktop/src-tauri`.
+4. **No price anywhere** (app, site, docs a customer sees, screenshots) until
+   the owner reveals it just before launch. Plan names and what a plan
+   includes are fine.
+5. **Every PR adds a dated entry to [`CHANGELOG.md`](CHANGELOG.md)**, linked
+   to its milestone (`Launch` or `After launch`), and gets labels:
+   `feature`, `bug`, `plugin`, `performance`, `camera`, `tests`, `chore`,
+   `documentation`, `dependencies`.
+
