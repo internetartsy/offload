@@ -22,9 +22,17 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
 | Layout tests | `npm run test:ui` (`node --test`, nothing to install) |
-| Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`) | `npm run test:components` |
+| Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`; `a11y.spec.js` runs axe-core accessibility checks, colour contrast aside) | `npm run test:components` |
 | Lint (ESLint with eslint-plugin-svelte; also in CI) | `npm run lint` |
 | Rebuild the Rust licence list (`public/licenses/rust.txt`, needs `cargo install cargo-about --locked --features cli`) | `npm run licenses` |
+| Rust licences, wildcard versions and crate sources (`deny.toml`; needs `cargo install cargo-deny --locked`; also in CI) | `npm run deny` |
+| Rust crates listed but never used (needs `cargo install cargo-machete --locked --version 0.9.1`; also in CI) | `npm run machete` |
+| Imports: screens import only from `src/` and npm, no test files, no cycles (`.dependency-cruiser.cjs`; also in CI) | `npm run deps` |
+| Which screen code the component tests run (report in `coverage/`, no minimum yet) | `npm run coverage` |
+| Unused files, exports and npm packages (Knip, `knip.json`; shadcn parts in `components/ui/` are skipped; mark an export kept on purpose `@public`; also in CI) | `npm run knip` |
+| Built screens stay under their size limits (`.size-limit.json`, brotli sizes, about 10% above today; run after `npm run build`; also in CI) | `npm run size` |
+| Spelling in code, docs and on-screen words, from the repo root (`_typos.toml`; `pipx run typos` or `pip install typos`; also in CI) | `typos` |
+| Security mistakes in the GitHub workflows, from the repo root (zizmor; `pipx run zizmor`; also in CI) | `zizmor --offline --min-severity low .` |
 | Check the screens (undefined names, missing engine calls; also in CI) | `npm run check` |
 | Update the installed app on this Mac (keeps all settings; zips the app and its data folder to `~/.offload/backups` first; refuses while Offload runs) | `npm run update:local` |
 | Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |
@@ -80,7 +88,10 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
   `connect`, `plan`, `transfer`, `store`, plus `dji`; ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
-  (settings.json in the app data folder). `ble::permission()` reads macOS's
+  (settings.json in the app data folder), `netinfo` (adapter line for the
+  log, netdev, never a MAC), `power` (this computer's battery,
+  starship-battery, desktop only), `drives` (drives and free space for the
+  second-copy picker, sysinfo, desktop only). `ble::permission()` reads macOS's
   Bluetooth permission without prompting.
   `core/tests/job.rs` runs the whole job against a stand-in camera in
   `core/tests/support/simulator.rs` (test code only).
@@ -119,7 +130,11 @@ pick what to send (whole session, quality categories, slow motion only, or
 single files), and it uploads in the background with progress, pause and
 resume. Engine: `src-tauri/core/src/cloud/` on opendal; secrets in the OS keychain;
 queue in `<data>/cloud-queue.json`; each file is saved to a destination once
-only, by content (`<data>/cloud-ledger.json`). Rules and map: skill `cloud-backup`.
+only, by content (`<data>/cloud-ledger.json`). Optional upload cap in
+`<data>/cloud-upload-limit.json` (`cloud/throttle.rs`, governor; Settings →
+Cloud backup). `cloud/discover.rs` lists WebDAV and SMB servers answering on
+the network (mdns-sd, `find_network_drives`); it connects to nothing.
+Rules and map: skill `cloud-backup`.
 Paid plans: `src-tauri/core/src/license.rs` checks the checkout Worker's signed
 token offline (public key `PUBLIC_KEY`; the private half is the Worker secret,
 kept on the maintainer's Mac in `~/.offload/license-signing.key`). The cloud

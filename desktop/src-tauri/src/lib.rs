@@ -521,7 +521,41 @@ fn cloud_state(state: Shared) -> Value {
         "google_drive": cloud::gdrive::OAuthClient::built_in().is_some(),
         "upload": upload,
         "offerable": offerable,
+        // Megabits per second, or null for no cap (applies to every destination).
+        "upload_limit": cloud::throttle::UploadLimit::load(&st.data_dir).mbit_per_second,
     })
+}
+
+/// Cap cloud upload speed for every destination, in megabits per second, so a
+/// backup doesn't slow the home internet. `None` or 0 removes the cap. Takes
+/// effect from the next upload.
+#[tauri::command]
+fn cloud_set_upload_limit(state: Shared, mbit_per_second: Option<u32>) -> Result<Value, String> {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    let limit = cloud::throttle::UploadLimit::save(&data_dir, mbit_per_second)?;
+    Ok(json!({"upload_limit": limit.mbit_per_second}))
+}
+
+/// Drives a second copy could go to, with free space; plugged-in ones first.
+#[tauri::command]
+async fn list_drives() -> Result<Value, String> {
+    let drives = tauri::async_runtime::spawn_blocking(camera::drives::list).await.map_err(|e| e.to_string())?;
+    Ok(json!({"drives": drives}))
+}
+
+/// This computer's battery, `null` on a desktop or a tablet build.
+#[tauri::command]
+fn computer_battery() -> Value {
+    json!(camera::power::read().map(|b| json!({"percent": b.percent, "plugged_in": b.plugged_in, "warning": b.warning()})))
+}
+
+/// List WebDAV servers and SMB shares that answer on the local network, as
+/// starting points for a new destination. Only asks; connects to nothing.
+#[tauri::command]
+async fn find_network_drives(seconds: Option<f64>) -> Result<Value, String> {
+    let wait = std::time::Duration::from_secs_f64(seconds.unwrap_or(3.0).clamp(0.5, 10.0));
+    let found = tauri::async_runtime::spawn_blocking(move || cloud::discover::find(wait)).await.map_err(|e| e.to_string())??;
+    Ok(json!({"found": found}))
 }
 
 /// Add or update a destination. `secret` (password or secret key) goes to the
@@ -612,6 +646,7 @@ fn cloud_start(state: Shared, destination_id: String, selection: cloud::Selectio
         return Err("None of the copied files match that choice.".into());
     }
     let (dest, target) = open_destination(&st.data_dir, &destination_id)?;
+    let target = cloud::throttle::Throttled::when_capped(target, cloud::throttle::UploadLimit::load(&st.data_dir));
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
     let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
@@ -629,6 +664,7 @@ fn cloud_resume_interrupted(state: Shared) -> Result<Value, String> {
     }
     let batch = Batch::load_unfinished(&cloud_queue_file(&st.data_dir)).ok_or("There is no unfinished upload.")?;
     let (_, target) = open_destination(&st.data_dir, &batch.destination_id)?;
+    let target = cloud::throttle::Throttled::when_capped(target, cloud::throttle::UploadLimit::load(&st.data_dir));
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
     let up = Uploader::start(batch, target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
@@ -863,6 +899,10 @@ pub fn run() {
             launch_at_login,
             set_launch_at_login,
             cloud_state,
+            cloud_set_upload_limit,
+            find_network_drives,
+            computer_battery,
+            list_drives,
             cloud_save_destination,
             cloud_remove_destination,
             cloud_test_destination,

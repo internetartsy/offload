@@ -275,6 +275,7 @@ pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn 
             wifi_address(run),
             wifi_router(run)
         ));
+        log(&format!("wifi: network adapter: {}", super::netinfo::describe()));
         let deadline = Instant::now() + Duration::from_secs(25);
         while Instant::now() < deadline {
             if reachable() {

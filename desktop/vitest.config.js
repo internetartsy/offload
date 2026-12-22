@@ -15,5 +15,14 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.spec.js"],
+    // `npm run coverage`: which screen code the component tests run. A
+    // report only, with no minimum yet, so it never blocks a change.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{js,svelte}"],
+      exclude: ["src/**/*.{test,spec}.js", "src/lib/paraglide/**", "src/lib/components/ui/**"],
+      reporter: ["text-summary", "html"],
+      reportsDirectory: "coverage",
+    },
   },
 });

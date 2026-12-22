@@ -70,6 +70,14 @@ const native = {
   cloudPause: () => invoke("cloud_pause"),
   cloudResume: () => invoke("cloud_resume"),
   cloudCancel: () => invoke("cloud_cancel"),
+  /** Cap cloud uploads at this many megabits a second; null or 0 lifts the cap. */
+  /** WebDAV servers and SMB shares answering on this network: {found: [{name, kind, host, port, url}]}. */
+  /** This computer's battery: {percent, plugged_in, warning} or null when it has none. */
+  /** Drives for a second copy: {drives: [{name, mount_point, file_system, total_bytes, free_bytes, removable}]}. */
+  listDrives: () => invoke("list_drives"),
+  computerBattery: () => invoke("computer_battery"),
+  findNetworkDrives: (seconds) => invoke("find_network_drives", { seconds }),
+  cloudSetUploadLimit: (mbitPerSecond) => invoke("cloud_set_upload_limit", { mbitPerSecond }),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),
   /** Motion (gyro) and GPS data in a saved clip; null when it carries none. */

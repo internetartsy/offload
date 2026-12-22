@@ -424,6 +424,38 @@ fn a_resumed_copy_is_never_claimed_as_verified() {
     std::fs::remove_dir_all(&dest).unwrap();
 }
 
+/// The time in a DJI file name (`DJI_YYYYMMDDHHMMSS_…`), read as local time.
+fn shoot_time_in(name: &str) -> Option<i64> {
+    use chrono::TimeZone;
+    let stamp = name.split('_').find(|s| s.len() >= 14 && s[..14].bytes().all(|b| b.is_ascii_digit()))?;
+    let naive = chrono::NaiveDateTime::parse_from_str(&stamp[..14], "%Y%m%d%H%M%S").ok()?;
+    chrono::Local.from_local_datetime(&naive).earliest().map(|t| t.timestamp())
+}
+
+fn modified(path: &Path) -> i64 {
+    let t = std::fs::metadata(path).unwrap().modified().unwrap();
+    t.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
+}
+
+#[test]
+fn saved_clips_keep_the_cameras_shoot_time() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("shoot-time");
+    let snap = run(env_with(&cam, &dest, SortMode::Flat, false));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    let clips = files_named(&dest, "MP4");
+    let mut dated = 0;
+    for clip in &clips {
+        let name = clip.file_name().unwrap().to_string_lossy().into_owned();
+        if let Some(expected) = shoot_time_in(&name) {
+            assert_eq!(modified(clip), expected, "{name}");
+            dated += 1;
+        }
+    }
+    assert!(dated > 0, "the stand-in camera's clips carry DJI dates");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
 #[test]
 fn second_folder_gets_its_own_copy_and_never_overwrites() {
     let cam = FakeCamera::start(40_000, None).unwrap();
@@ -439,6 +471,7 @@ fn second_folder_gets_its_own_copy_and_never_overwrites() {
     for f in &main {
         let copy = ssd.join(f.strip_prefix(&dest).unwrap());
         assert_eq!(std::fs::read(&copy).unwrap(), std::fs::read(f).unwrap(), "{}", copy.display());
+        assert_eq!(modified(&copy), modified(f), "the second copy keeps the shoot time: {}", copy.display());
     }
     assert!(snap["files"].as_array().unwrap().iter().all(|f| f["mirrored"] == true));
     assert!(files_named(&ssd, "part").is_empty());
@@ -457,6 +490,23 @@ fn second_folder_gets_its_own_copy_and_never_overwrites() {
     assert_eq!(std::fs::read(&on_drive).unwrap(), b"keep me");
     let stem = on_drive.file_stem().unwrap().to_string_lossy().into_owned();
     assert!(on_drive.with_file_name(format!("{stem}-1.MP4")).exists());
+    std::fs::remove_dir_all(&dest).unwrap();
+    std::fs::remove_dir_all(&ssd).unwrap();
+}
+
+#[test]
+fn with_checks_on_every_second_copy_is_read_back() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let (dest, ssd) = (temp("mirror-check-main"), temp("mirror-check-ssd"));
+    let mut e = env_with(&cam, &dest, SortMode::Flat, true);
+    e.mirror = Some(ssd.clone());
+    let job = job(e);
+    job.join();
+    let snap = job.snapshot();
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert!(snap["files"].as_array().unwrap().iter().all(|f| f["mirrored"] == true));
+    let log: Vec<String> = snap["log"].as_array().unwrap().iter().map(|l| l.as_str().unwrap_or_default().to_string()).collect();
+    assert!(log.iter().any(|l| l.contains("second copies checked: 45 of 45 match")), "{log:#?}");
     std::fs::remove_dir_all(&dest).unwrap();
     std::fs::remove_dir_all(&ssd).unwrap();
 }

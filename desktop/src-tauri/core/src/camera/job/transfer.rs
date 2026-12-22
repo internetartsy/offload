@@ -3,6 +3,24 @@
 use super::*;
 use super::store::Digests;
 
+/// How many times a file may fail without any new bytes before it is given up.
+const STALL_RETRIES: usize = 6;
+/// The longest wait between two of those tries.
+const STALL_WAIT_MAX: Duration = Duration::from_secs(8);
+
+/// The waits between tries when the camera's Wi-Fi drops a file and nothing
+/// new arrived: 1 s, 2 s, 4 s, then 8 s. A cut that did bring new bytes
+/// resumes at once and doesn't use one up.
+fn stall_waits() -> impl Iterator<Item = Duration> {
+    use backon::BackoffBuilder;
+    backon::ExponentialBuilder::default()
+        .with_min_delay(Duration::from_secs(1))
+        .with_factor(2.0)
+        .with_max_delay(STALL_WAIT_MAX)
+        .with_max_times(STALL_RETRIES)
+        .build()
+}
+
 impl Offload {
     pub(super) fn copy(&self) -> Result<(), Stop> {
         self.set_phase("copying");
@@ -10,6 +28,9 @@ impl Offload {
         if !self.state().files.iter().any(|f| f.status == Status::Queued) {
             self.step("copy", "done", if self.inner.env.choose { "Nothing chosen" } else { "Nothing new to copy" });
             return Ok(());
+        }
+        if let Some(w) = crate::camera::power::read().and_then(|b| b.warning()) {
+            self.log(&w);
         }
         let _ = fs::create_dir_all(&self.inner.env.destination);
         let mut handled: Vec<usize> = Vec::new();
@@ -39,6 +60,7 @@ impl Offload {
             self.step("copy", "active", &format!("{} of {} · {name}", done_so_far + 1, done_so_far + remaining));
             self.download(index)?;
         }
+        self.check_mirrors(&handled);
         let (copied, failed, stopped) = {
             let st = self.state();
             let count = |s: Status| handled.iter().filter(|&&i| st.files[i].status == s).count();
@@ -121,8 +143,9 @@ impl Offload {
             job.log(&format!("{display_name}: stopped at {received} bytes; resume picks up from there"));
             Ok(())
         };
-        let attempts = 6;
+        let attempts = STALL_RETRIES;
         let mut stalls = 0;
+        let mut waits = stall_waits();
         let log = self.logger();
         while stalls < attempts {
             self.check()?;
@@ -230,6 +253,11 @@ impl Offload {
                             Err(e) => return Err(Stop::Failed(e)),
                         };
                     }
+                    // The camera's shoot time as the file's modified time, so
+                    // Finder and editors sort clips by when they were filmed.
+                    if let Some(t) = media.shoot_time() {
+                        let _ = filetime::set_file_mtime(&part, filetime::FileTime::from_unix_time(t, 0));
+                    }
                     if let Err(e) = fs::rename(&part, &final_path) {
                         return Err(Stop::Failed(format!("Could not save {}: {e}", media.name())));
                     }
@@ -267,8 +295,10 @@ impl Offload {
                     }
                     self.remember(&media, &final_path, received, whole_file_digest.as_ref());
                     if self.inner.env.mirror.is_some() {
-                        let ok = self.mirror_one(&final_path);
-                        self.state().files[index].mirrored = Some(ok);
+                        let copy = self.mirror_one(&final_path);
+                        let mut st = self.state();
+                        st.files[index].mirrored = Some(copy.is_some());
+                        st.files[index].mirror_local = copy;
                     }
                     if may_remove_from_card(self.inner.env.cleanup_after_copy, whole_file_digest.as_ref().map(|d| d.blake3.as_str())) {
                         self.cleanup_on_camera(&media);
@@ -286,7 +316,7 @@ impl Offload {
                     } else {
                         stalls += 1;
                         self.log(&format!("{}: attempt failed ({e}); retry {stalls} of {attempts}", media.name()));
-                        self.sleep(Duration::from_secs_f64((0.5 * 2f64.powi(stalls)).min(8.0)))?;
+                        self.sleep(waits.next().unwrap_or(STALL_WAIT_MAX))?;
                     }
                 }
             }
@@ -312,5 +342,16 @@ impl Offload {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waits_double_up_to_eight_seconds_and_stop_after_six_tries() {
+        let secs: Vec<u64> = stall_waits().map(|d| d.as_secs()).collect();
+        assert_eq!(secs, [1, 2, 4, 8, 8, 8]);
     }
 }
