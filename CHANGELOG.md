@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-22 — Bring `main` into `master`: Send feedback joins the newer screens
+### 2026-12-22 — Bring `main` into `master`: Send feedback joins the newer screens (#93)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `chore`
 - The Send feedback form from `main` is now what the toolbar, footer, command palette and Settings → About open. The dialog keeps the support file and Copy details; the feedback type buttons are gone. Sending is still switched off until the feedback Worker's address is set.
 - Settles the conflicts between `master` and `main`.
