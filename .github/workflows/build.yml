@@ -164,6 +164,21 @@ jobs:
           $config = @{ bundle = @{ windows = @{ certificateThumbprint = $cert.Thumbprint; digestAlgorithm = "sha256"; timestampUrl = "http://timestamp.digicert.com" } } } | ConvertTo-Json -Depth 5 -Compress
           Set-Content -Path (Join-Path $env:RUNNER_TEMP "windows-signing.json") -Value $config
 
+      # cargo-auditable records the crate list inside the app binary, so a
+      # shipped installer can be checked against later advisories with
+      # `cargo audit bin`. macOS and Linux only: Tauri's --runner takes the
+      # shell script in desktop/scripts, which Windows can't run.
+      - name: Cache cargo-auditable
+        id: auditable-cache
+        if: ${{ runner.os != 'Windows' && !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning]
+        with:
+          path: ~/.cargo/bin/cargo-auditable
+          key: cargo-auditable-${{ runner.os }}-v1
+      - name: Install cargo-auditable
+        if: runner.os != 'Windows' && steps.auditable-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-auditable --locked --version 0.7.8
+
       - name: Build
         env:
           SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -191,6 +206,9 @@ jobs:
           if [ "$UPDATER_SIGNING" = true ]; then
             export TAURI_SIGNING_PRIVATE_KEY="$UPDATER_KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
             EXTRA+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
+          if [ "${{ runner.os }}" != Windows ]; then
+            EXTRA+=(--runner "$PWD/scripts/cargo-auditable.sh")
           fi
           npm run tauri build -- --bundles "${{ matrix.bundles }}" "${EXTRA[@]}"
 

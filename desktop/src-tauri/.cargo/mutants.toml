@@ -1,0 +1,18 @@
+# cargo-mutants: makes small deliberate breaks in the engine (flip a
+# comparison, return early, drop a line) and checks a test fails for each.
+# A break no test notices is a gap in the tests. Slow: run now and then,
+# not on every change. `npm run mutants` from desktop/.
+
+# Only the parts where a missed break would cost someone footage or a
+# backup: the copy job, saving, the camera's file list and cloud uploads.
+examine_globs = [
+    "core/src/camera/job/**/*.rs",
+    "core/src/camera/manifest.rs",
+    "core/src/camera/saved.rs",
+    "core/src/cloud/**/*.rs",
+]
+# Each break is tested against the engine only; the window crate has no
+# tests of its own.
+test_package = ["offload-core"]
+# The camera job tests take a few minutes; give each break room.
+minimum_test_timeout = 300

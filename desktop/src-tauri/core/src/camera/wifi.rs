@@ -61,14 +61,9 @@ pub fn windows_profile(ssid: &str, password: &str) -> String {
     )
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
 pub struct JoinError(pub String);
-
-impl std::fmt::Display for JoinError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
 
 fn message(out: &Output, fallback: &str) -> String {
     let text = format!("{}{}", out.stdout, out.stderr).trim().to_string();

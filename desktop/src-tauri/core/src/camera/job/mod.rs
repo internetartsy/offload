@@ -329,6 +329,20 @@ fn mb(bytes: u64) -> f64 {
     bytes as f64 / 1_000_000.0
 }
 
+/// "1.2 GB" (decimal units, as camera and drive makers use).
+pub(crate) fn size(bytes: u64) -> String {
+    bytesize::ByteSize::b(bytes).display().si().to_string()
+}
+
+/// "2m 3s 456ms", to the millisecond.
+pub(crate) fn took(secs: f64) -> String {
+    let ms = (secs.max(0.0) * 1000.0).round();
+    // Whole milliseconds, never negative, so the cast can't wrap.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let d = Duration::from_millis(ms as u64);
+    if d.is_zero() { "0ms".into() } else { humantime::format_duration(d).to_string() }
+}
+
 struct Inner {
     camera_id: String,
     camera_name: String,
@@ -709,6 +723,20 @@ impl Offload {
 // The open media source per job, kept outside the job's lock so a long
 // listing or keep-alive never blocks the interface's polling.
 static SOURCES: std::sync::LazyLock<Mutex<HashMap<usize, Box<dyn MediaSource>>>> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+#[cfg(test)]
+mod size_tests {
+    use super::{size, took};
+
+    #[test]
+    fn sizes_and_times_read_plainly() {
+        assert_eq!(size(1_234_000_000), "1.2 GB");
+        assert_eq!(size(512), "512 B");
+        assert_eq!(took(123.4567), "2m 3s 457ms");
+        assert_eq!(took(0.0), "0ms");
+        assert_eq!(took(-1.0), "0ms");
+    }
+}
 
 #[cfg(test)]
 mod tests {

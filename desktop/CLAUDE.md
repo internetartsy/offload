@@ -21,6 +21,9 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Interface only, no engine (calls fail outside the app) | `npm run dev` → http://localhost:1420 |
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
+| Rust tests with cargo-nextest (each test in its own process, slow ones flagged; `.config/nextest.toml`; needs `cargo install cargo-nextest --locked`) | `npm run test:rust` |
+| Rust coverage report (HTML in `coverage/rust/html/`, no minimum yet; needs `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview`) | `npm run coverage:rust` |
+| Mutation tests on the copy engine, ledger and cloud code (`.cargo/mutants.toml`; hours for a full run; one file: `npm run mutants -- --no-config -f core/src/cloud/throttle.rs`; needs `cargo install cargo-mutants --locked`) | `npm run mutants` |
 | Layout tests | `npm run test:ui` (`node --test`, nothing to install) |
 | Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`; `a11y.spec.js` runs axe-core accessibility checks, colour contrast aside) | `npm run test:components` |
 | Lint (ESLint with eslint-plugin-svelte; also in CI) | `npm run lint` |

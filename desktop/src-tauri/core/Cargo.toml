@@ -85,6 +85,12 @@ netdev = "~0.48"
 # and cloud backup (core/src/cloud/discover.rs). Pure Rust, no Bonjour needed.
 mdns-sd = "~0.23"
 
+# Typed engine errors: derives Display and Error instead of writing them out.
+thiserror = "2"
+# Sizes and lengths of time in log lines ("1.2 GB", "2m 3s").
+bytesize = "2"
+humantime = "2"
+
 [dev-dependencies]
 sha2 = "0.10"
 # Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).

@@ -51,26 +51,17 @@ pub struct Frame {
     pub payload: Vec<u8>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DecodeError {
+    #[error("not a DUML frame")]
     NotAFrame,
+    #[error("length mismatch")]
     LengthMismatch,
+    #[error("bad header CRC")]
     BadHeaderCrc,
+    #[error("bad CRC")]
     BadCrc,
 }
-
-impl std::fmt::Display for DecodeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::NotAFrame => "not a DUML frame",
-            Self::LengthMismatch => "length mismatch",
-            Self::BadHeaderCrc => "bad header CRC",
-            Self::BadCrc => "bad CRC",
-        })
-    }
-}
-
-impl std::error::Error for DecodeError {}
 
 impl Frame {
     pub fn new(target: u16, msg_id: u16, kind: u32, payload: impl Into<Vec<u8>>) -> Self {

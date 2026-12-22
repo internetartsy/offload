@@ -33,7 +33,10 @@
     "deps": "depcruise src --config .dependency-cruiser.cjs",
     "coverage": "vitest run --coverage",
     "knip": "knip",
-    "size": "size-limit"
+    "size": "size-limit",
+    "test:rust": "cd src-tauri && cargo nextest run --workspace",
+    "coverage:rust": "cd src-tauri && cargo llvm-cov nextest --workspace --html --output-dir ../coverage/rust",
+    "mutants": "cd src-tauri && cargo mutants -p offload-core"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",
