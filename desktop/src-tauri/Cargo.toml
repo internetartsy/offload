@@ -104,3 +104,5 @@ strip = true
 # Speech to text with a local Whisper model. Needs cmake and a C compiler:
 # npm run tauri build -- --features transcribe
 transcribe = ["offload-core/transcribe"]
+# Label photos with a local ONNX image model: --features photo-labels
+photo-labels = ["offload-core/photo-labels"]

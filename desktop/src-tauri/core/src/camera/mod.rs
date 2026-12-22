@@ -33,6 +33,8 @@ pub mod telemetry;
 pub mod gpx_file;
 pub mod saved;
 pub mod similar;
+#[cfg(feature = "photo-labels")]
+pub mod labels;
 pub mod transcribe;
 pub mod wifi;
 pub mod wifi_cam;

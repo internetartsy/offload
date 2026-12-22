@@ -105,6 +105,10 @@ image_hasher = "~3.1.1"
 # Speech to text (camera/transcribe.rs). Optional: it builds whisper.cpp,
 # which needs cmake and a C compiler. Off unless built with --features transcribe.
 whisper-rs = { version = "~0.16.0", optional = true }
+# Photo labels from an ONNX image model the person picks (camera/labels.rs).
+# Pure Rust, but large, so off unless built with --features photo-labels.
+# 0.22 because 0.23 needs Rust 1.91.
+tract-onnx = { version = "~0.22.7", optional = true }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 
 # Typed engine errors: derives Display and Error instead of writing them out.
@@ -141,3 +145,5 @@ sysinfo = { version = "~0.38.4", default-features = false, features = ["disk"] }
 [features]
 # Speech to text with a local Whisper model (camera/transcribe.rs).
 transcribe = ["dep:whisper-rs"]
+# Label photos with a local ONNX image model (camera/labels.rs).
+photo-labels = ["dep:tract-onnx"]

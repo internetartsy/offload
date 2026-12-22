@@ -591,6 +591,35 @@ async fn transcribe_clip(
     }
 }
 
+/// Label the photos in a save folder with an ONNX image model the person
+/// picked. Read only. Builds without the `photo-labels` feature say so.
+#[tauri::command]
+async fn label_photos(state: Shared<'_>, folder: Option<String>, model: String) -> Result<Value, String> {
+    let (folders, current) = {
+        let st = state.lock().unwrap();
+        (save_folders(&st), st.places.destination())
+    };
+    let wanted = folder.map(PathBuf::from).unwrap_or(current);
+    if !folders.iter().any(|f| f == &wanted) {
+        return Err("That folder isn't one of Offload's save folders, or it isn't plugged in.".into());
+    }
+    let model = PathBuf::from(model);
+    if !model.is_file() || model.extension().and_then(|e| e.to_str()) != Some("onnx") {
+        return Err("Pick an image model file that ends in .onnx.".into());
+    }
+    #[cfg(feature = "photo-labels")]
+    {
+        tauri::async_runtime::spawn_blocking(move || camera::labels::label_folder(&wanted, &model))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(feature = "photo-labels"))]
+    {
+        let _ = (wanted, model);
+        Err("This copy of Offload was built without photo labels.".into())
+    }
+}
+
 // ---- paid plan (license) ----------------------------------------------------
 
 /// How often a saved licence is checked with the license service again, so a
@@ -1305,6 +1334,7 @@ pub fn run() {
             search_history,
             find_similar_photos,
             transcribe_clip,
+            label_photos,
             clip_info,
             launch_at_login,
             set_launch_at_login,
