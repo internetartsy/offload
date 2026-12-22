@@ -33,6 +33,12 @@ gpx = "~0.10"
 # The point and timestamp types gpx's API takes (already pulled in by gpx).
 geo-types = "0.7"
 time = "0.3"
+# A searchable index of every clip Offload has copied (camera/index.rs), kept in
+# the app's data folder, so clips on a drive that is not plugged in still show.
+# Pure Rust, one file; the ledger in each save folder stays the record.
+redb = "~5.0"
+# Walks a save folder for its clips (FCPXML export); already in the tree.
+walkdir = "2.5"
 # Support bundle: the redacted log and app facts in one .zip the person saves
 # (core/src/bundle.rs). Deflate only; the version the updater already uses.
 zip = { version = "~9.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }

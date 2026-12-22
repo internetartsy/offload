@@ -17,6 +17,7 @@ pub mod fcpxml;
 pub mod gopro;
 pub mod gopro_ble;
 pub mod history;
+pub mod index;
 pub mod host;
 pub mod http;
 pub mod job;

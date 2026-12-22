@@ -29,22 +29,15 @@ fn is_clip(path: &Path) -> bool {
 /// Every clip under `folder`, newest first by path, at most [`MOST_CLIPS`].
 /// Hidden files and folders (a leading `.`) are skipped.
 pub fn clips_in(folder: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut stack = vec![folder.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if entry.file_name().to_string_lossy().starts_with('.') {
-                continue;
-            }
-            match entry.file_type() {
-                Ok(t) if t.is_dir() => stack.push(path),
-                Ok(t) if t.is_file() && is_clip(&path) => found.push(path),
-                _ => {}
-            }
-        }
-    }
+    let hidden = |e: &walkdir::DirEntry| e.depth() > 0 && e.file_name().to_string_lossy().starts_with('.');
+    let mut found: Vec<PathBuf> = walkdir::WalkDir::new(folder)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| !hidden(e))
+        .flatten()
+        .filter(|e| e.file_type().is_file() && is_clip(e.path()))
+        .map(walkdir::DirEntry::into_path)
+        .collect();
     found.sort();
     found.reverse();
     found.truncate(MOST_CLIPS);

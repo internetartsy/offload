@@ -11,6 +11,19 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **The copy index is a cache of the ledgers, in redb.** `camera::index`
+  keeps one row per ledger entry in `history.redb` in the data folder, so a
+  search still finds clips on a drive that isn't plugged in. Each search
+  refreshes first: a reachable folder's rows are replaced by its ledger, an
+  unreachable or unreadable one keeps its last rows. The ledger in each save
+  folder stays the record; deleting `history.redb` loses nothing that the next
+  search with the drives plugged in can't rebuild. redb over rusqlite: pure
+  Rust, no C build, and the data is a plain key-value list. It is opened once
+  per run (`OnceLock` in `lib.rs`) because redb allows one handle per file.
+  The "copies" count (same file name and size in more than one place) is only
+  shown; the transfer does not yet skip a clip saved from another card, since
+  a name and size match is not proof of the same clip.
+
 - **Settings in eight groups; usage data opt-in; FCPXML for editors.** The
   order is General, Notifications, Where copies go, Cloud backup, Connected
   apps, Billing, Storage, About, as the owner set it. Usage data goes to Umami

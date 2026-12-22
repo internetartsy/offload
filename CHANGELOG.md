@@ -11,6 +11,13 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-21 — Find a clip: a searchable copy history (#84)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
+- Settings → Storage gains Find a clip: search every clip Offload has copied by file name, camera or folder, including clips on a drive that isn't plugged in (marked so), and see when the same clip was saved more than once.
+- The index is one redb file (`history.redb`) in the app's data folder, rebuilt from each save folder's record; the record in the folder stays the source.
+- The FCPXML export walks folders with walkdir.
+- Left out from the catalogue's group B: rusqlite (redb does the same job in pure Rust), jiff (overlaps the `time` crate already in), tauri-plugin-store (overlaps the settings file).
+
 ### 2026-12-21 — Settings redesign (#83)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
 - Settings has eight groups: General, Notifications, Where copies go, Cloud backup, Connected apps, Billing, Storage, About.

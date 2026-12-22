@@ -6,6 +6,7 @@
   import SecondCopy from "./SecondCopy.svelte";
   import CloudSettings from "./CloudSettings.svelte";
   import HistoryPanel from "./HistoryPanel.svelte";
+  import HistorySearch from "./HistorySearch.svelte";
   import BillingPanel from "./BillingPanel.svelte";
   import GeneralSettings from "./GeneralSettings.svelte";
   import ConnectedApps from "./ConnectedApps.svelte";
@@ -202,6 +203,7 @@
   <BillingPanel />
 
   {@render group("settings-storage")}
+  <HistorySearch />
   <HistoryPanel />
 
   {@render group("settings-about")}

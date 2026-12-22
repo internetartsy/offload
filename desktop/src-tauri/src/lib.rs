@@ -465,6 +465,27 @@ fn copy_history(state: Shared) -> Value {
     camera::history::summarise(&folders)
 }
 
+/// The copy index (`history.redb` in the data folder), opened once: redb
+/// allows one open handle per file, and two Settings searches can overlap.
+static INDEX: std::sync::OnceLock<Result<camera::index::Index, String>> = std::sync::OnceLock::new();
+
+/// Search every clip Offload has copied, including ones on drives that are
+/// not plugged in now. Each word must match the file name, camera or path.
+#[tauri::command]
+async fn search_history(state: Shared<'_>, query: String) -> Result<Value, String> {
+    let (folders, path) = {
+        let st = state.lock().unwrap();
+        (st.places.history_folders(), st.data_dir.join("history.redb"))
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let index = INDEX.get_or_init(|| camera::index::Index::open(&path)).as_ref().map_err(Clone::clone)?;
+        index.refresh(&folders)?;
+        index.search(&query, &folders)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // ---- paid plan (license) ----------------------------------------------------
 
 /// How often a saved licence is checked with the license service again, so a
@@ -949,6 +970,7 @@ pub fn run() {
             set_notifications,
             export_to_editor,
             copy_history,
+            search_history,
             clip_info,
             launch_at_login,
             set_launch_at_login,
