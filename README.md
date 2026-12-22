@@ -25,7 +25,7 @@ and on which platforms: [`docs/PLATFORMS.md`](docs/PLATFORMS.md).
 | --- | --- | --- |
 | [`desktop/`](desktop/) | **Offload**, camera → computer | Tauri 2, Rust, Svelte 5, Tailwind, shadcn-svelte |
 
-Work goes feature branch → `dev` → `master` → `main`; the rules are in
+Work goes feature branch → `master` → `main`; the rules are in
 [`CLAUDE.md`](CLAUDE.md) and every change is in [`CHANGELOG.md`](CHANGELOG.md).
 Build and run it with [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 

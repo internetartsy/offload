@@ -15,11 +15,11 @@ updates:
         patterns: ["*"]
 
   # Rust crates and npm packages for the desktop app. One grouped PR per
-  # ecosystem a month, into dev, at most one open at a time, so updates
+  # ecosystem a month, into master, at most one open at a time, so updates
   # arrive slowly and never as a pile of PRs that clash with each other.
   - package-ecosystem: cargo
     directory: /desktop/src-tauri
-    target-branch: dev
+    target-branch: master
     schedule:
       interval: monthly
     open-pull-requests-limit: 1
@@ -30,7 +30,7 @@ updates:
         patterns: ["*"]
   - package-ecosystem: npm
     directory: /desktop
-    target-branch: dev
+    target-branch: master
     schedule:
       interval: monthly
     open-pull-requests-limit: 1

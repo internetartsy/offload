@@ -138,7 +138,7 @@ not record task progress — that is what PRs are for.
   error types derive their messages with thiserror; the words are unchanged
   because the screens and the logs show them. The timing log reads sizes as
   SI units and times with humantime. Dependabot proposes cargo and npm updates
-  monthly into dev, one PR per ecosystem, after a 7-day cooldown. cargo-nextest,
+  monthly into master, one PR per ecosystem, after a 7-day cooldown. cargo-nextest,
   cargo-llvm-cov and cargo-mutants are local commands only (`npm run test:rust`,
   `coverage:rust`, `mutants`): Actions jobs don't start while billing blocks
   them, and a full mutants run takes hours (about 1150 mutants with the config,

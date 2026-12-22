@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — One working branch: `master`
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `chore`, `documentation`
+- The `dev` branch is retired. Work branches from `master` and merges back into it; `main` still holds releases. Dependabot's app updates go to `master`.
+
 ### 2026-12-21 — A search box for every action, and confetti on a clean copy (#89)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`, `plugin`
 - ⌘K on a Mac, Ctrl+K on Windows and Ubuntu, or Search in the footer, opens one search box for every action (Find my camera, Find a clip, Check for updates, Send feedback, the guide, licences) and every Settings group. It uses bits-ui's Command, already in the app, so no new package.
