@@ -62,6 +62,10 @@ const native = {
    * Never overwrites: a second export gets -1, -2.
    */
   exportToEditor: (folder, editor) => invoke("export_to_editor", { folder, editor }),
+  feedbackState: () => invoke("feedback_state"),
+  // Tauri maps includeLog to the command's include_log.
+  feedbackPreview: (message, email, includeLog) => invoke("feedback_preview", { message, email, includeLog }),
+  feedbackSend: (message, email, includeLog) => invoke("feedback_send", { message, email, includeLog }),
   copyHistory: () => invoke("copy_history"),
   /** Find copied clips by name, camera or path, even on unplugged drives; resolves to {total, clips}. */
   searchHistory: (query) => invoke("search_history", { query }),

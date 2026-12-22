@@ -11,6 +11,7 @@
   import GeneralSettings from "./GeneralSettings.svelte";
   import ConnectedApps from "./ConnectedApps.svelte";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
+  import FeedbackPanel from "./FeedbackPanel.svelte";
   import SectionHead from "./SectionHead.svelte";
   import LandingPath from "./LandingPath.svelte";
   import { landing, modeOf } from "$lib/filing.js";
@@ -207,6 +208,8 @@
   <HistoryPanel />
 
   {@render group("settings-about")}
+  <FeedbackPanel />
+
   <section class="rounded-2xl border bg-card p-5 shadow-sm">
     <SectionHead icon={Info} title="Help and licences">The short tour of the start screen, and the open-source libraries Offload is built on.</SectionHead>
     <div class="mt-3 flex flex-wrap gap-2">
@@ -216,6 +219,6 @@
   </section>
 
   {#if busy}
-    <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder and filing can change once it finishes.</p>
+    <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder, filing and checking can change once it finishes.</p>
   {/if}
 </div>

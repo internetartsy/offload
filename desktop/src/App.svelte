@@ -250,7 +250,7 @@
          colour; anything that lights them would read as a dull photo. -->
     <div class="hero-sky pointer-events-none absolute inset-0 -z-10" aria-hidden="true"></div>
   {/if}
-  <AppHeader {busy} bind:tab />
+  <AppHeader {busy} bind:tab onFeedback={() => (showFeedback = true)} />
 
   <main class="pane relative min-h-0 min-w-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
