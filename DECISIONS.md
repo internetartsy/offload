@@ -11,6 +11,21 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **Dragging a file out goes through our own `drag_out` command, copy only.**
+  It uses the `drag` crate (the one behind tauri-plugin-drag) rather than the
+  plugin, so the window can't start a drag of any path: the engine first
+  checks the file is a clip or photo in a save folder (`saved::saved_media`).
+  The mode is always Copy, so dropping into Finder never moves footage out
+  of the save folder. `drag` is pinned `~2.1.1` because 2.2 needs Tauri 2.13
+  and the app is on `~2.12`. Untested on a real Mac or Windows drag here.
+
+- **The find-my-camera key is opt-in and saved only once it is registered.**
+  `CommandOrControl+Shift+O`, off by default. `set_find_shortcut` registers
+  or drops the key first and writes the setting only if that worked; at
+  launch, a key another app has taken since turns the setting back off
+  rather than failing quietly. The plugin is used from Rust only, so the
+  window has no global-shortcut permission and can't register keys itself.
+
 - **The waveform is the engine's, not the window's.** `camera::waveform`
   decodes the clip's audio with symphonia (AAC and PCM in MP4/MOV only, to
   keep the build small), keeps a peak per 10 ms and folds them into 600 bars

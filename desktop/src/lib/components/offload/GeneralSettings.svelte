@@ -3,16 +3,18 @@
   import User from "@lucide/svelte/icons/user";
   import LogIn from "@lucide/svelte/icons/log-in";
   import ChartBar from "@lucide/svelte/icons/chart-no-axes-column";
+  import Keyboard from "@lucide/svelte/icons/keyboard";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api, inTauri } from "$lib/native.js";
-  import { platform } from "$lib/platform.js";
+  import { platform, os } from "$lib/platform.js";
   import { PRIVACY_URL } from "$lib/plans.js";
   import { EVENTS } from "$lib/usage.js";
   import SectionHead from "./SectionHead.svelte";
 
   /**
-   * Settings → General: the person's name, open at login and the usage-data
+   * Settings → General: the person's name, open at login, the find-my-camera
+   * key and the usage-data
    * opt-in (off until turned on).
    * `settings` is the engine's settings view; `onchange` gets the new one.
    */
@@ -65,6 +67,9 @@
     }
   }
 
+  // The find-my-camera key, shown the way this computer writes it.
+  const findKey = os === "macos" ? "⌘ ⇧ O" : "Ctrl + Shift + O";
+
   async function privacy() {
     try {
       await api.openUrl(PRIVACY_URL);
@@ -89,6 +94,15 @@
       Offload opens when you log in, ready for the next camera.
       {#snippet aside()}
         <Switch aria-labelledby="login-label" aria-describedby="login-help" checked={atLogin === true} disabled={atLogin === null} onCheckedChange={setLogin} />
+      {/snippet}
+    </SectionHead>
+  </section>
+
+  <section class="rounded-2xl border bg-card p-5 shadow-sm">
+    <SectionHead icon={Keyboard} title="Find my camera key" id="findkey-label" helpId="findkey-help">
+      Press <kbd class="rounded border px-1 font-mono text-[12px]">{findKey}</kbd> anywhere to bring Offload forward and look for your camera. Off until you turn it on.
+      {#snippet aside()}
+        <Switch aria-labelledby="findkey-label" aria-describedby="findkey-help" checked={settings?.find_shortcut === true} disabled={!settings} onCheckedChange={(on) => save(api.setFindShortcut, on)} />
       {/snippet}
     </SectionHead>
   </section>

@@ -24,6 +24,16 @@ pub fn saved_photo(folders: &[PathBuf], path: &Path) -> Result<PathBuf, String> 
     saved_file(folders, path, &VIEWABLE_PHOTO, "Only JPEG and PNG photos can be opened here.")
 }
 
+/// Every file a person may drag out of Offload: a clip, or a photo of any
+/// kind the camera makes.
+pub const DRAGGABLE: [&str; 9] = ["mp4", "mov", "insv", "360", "osv", "jpg", "jpeg", "dng", "heic"];
+
+/// The canonical path of `path` if it is a clip or photo inside one of
+/// `folders`, for dragging out to another app.
+pub fn saved_media(folders: &[PathBuf], path: &Path) -> Result<PathBuf, String> {
+    saved_file(folders, path, &DRAGGABLE, "Only clips and photos can be dragged out.")
+}
+
 fn saved_file(folders: &[PathBuf], path: &Path, exts: &[&str], wrong_kind: &str) -> Result<PathBuf, String> {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     if name.ends_with(".part") || name.starts_with('.') {
@@ -103,6 +113,22 @@ mod tests {
         let outside = root.join("Elsewhere.jpg");
         std::fs::write(&outside, b"x").unwrap();
         assert!(saved_photo(&[save], &outside).is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn clips_and_every_photo_kind_can_be_dragged_out_but_nothing_else() {
+        let (root, save) = tree("drag");
+        for name in ["DJI_0008.MP4", "DJI_0009.DNG", "DJI_0010.HEIC"] {
+            let p = save.join(name);
+            std::fs::write(&p, b"x").unwrap();
+            assert!(saved_media(&[save.clone()], &p).is_ok(), "{name}");
+        }
+        for name in ["notes.txt", "DJI_0011.MP4.part"] {
+            let p = save.join(name);
+            std::fs::write(&p, b"x").unwrap();
+            assert!(saved_media(&[save.clone()], &p).is_err(), "{name}");
+        }
         let _ = std::fs::remove_dir_all(root);
     }
 }
