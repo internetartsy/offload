@@ -3,7 +3,8 @@
 //! (`app.py` in the `v1.1.1-python` tag), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
-pub use offload_core::{account, bundle, camera, cloud, license, redact};
+pub use offload_core::{account, bundle, camera, cloud, license, redact, usage};
+pub mod feedback;
 
 mod watch;
 
@@ -131,7 +132,14 @@ fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model:
     };
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     env.mirror = st.places.secondary_destination();
-    env.verify_checksum = st.places.verify_copies();
+    // Paid features. "Check each copy" is one now, so on the free plan it is
+    // forced off whatever the setting says. Without a running licence the
+    // first offload starts the one-month free trial (unlimited copying); once
+    // it is over the free plan copies up to the monthly cap (`usage`),
+    // enforced in the job between files. All of it is counted on this machine.
+    env.verify_checksum = st.places.verify_copies() && license::allows(&st.data_dir, license::Feature::Verify);
+    let paid = license::allows(&st.data_dir, license::Feature::UnlimitedCopy);
+    env.free_cap = camera::job::FreeCap::for_offload(paid, &st.data_dir, license::now());
     let job = Offload::new(&id, &label, camera_model, env);
     follow(app, job.clone());
     job.start();
@@ -226,6 +234,10 @@ fn finish_notice(snap: &Value) -> Option<(String, String)> {
 /// attention: a notification on top of the screen they're looking at is noise.
 fn notify_finish(app: &AppHandle, snap: &Value) {
     use tauri_plugin_notification::NotificationExt;
+    // Settings → Notifications: the person's own switch comes first.
+    if !app.state::<Mutex<AppState>>().lock().unwrap().places.notifications() {
+        return;
+    }
     let focused = app.get_webview_window("main").and_then(|w| w.is_focused().ok()).unwrap_or(false);
     let Some((title, body)) = finish_notice(snap).filter(|_| !focused) else { return };
     if let Err(e) = app.notification().builder().title(title).body(body).show() {
@@ -389,6 +401,95 @@ fn set_verify_copies(state: Shared, enabled: bool) -> Result<Value, String> {
     Ok(st.places.view())
 }
 
+/// Settings → General: the name the app greets the person by (never sent).
+#[tauri::command]
+fn set_name(state: Shared, name: String) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_name(&name)?;
+    Ok(st.places.view())
+}
+
+/// Settings → General → Help us improve. Off by default; the window sends
+/// usage events only while this is on.
+#[tauri::command]
+fn set_share_usage(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_share_usage(enabled)?;
+    Ok(st.places.view())
+}
+
+/// The key that brings Offload forward and looks for the camera.
+#[cfg(desktop)]
+const FIND_KEY: &str = "CommandOrControl+Shift+O";
+
+/// Register or drop the find-my-camera key. Fails when another app already
+/// holds that combination; the setting is then left off.
+#[cfg(desktop)]
+fn apply_find_shortcut(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+    let keys = app.global_shortcut();
+    if !enabled {
+        return if keys.is_registered(FIND_KEY) { keys.unregister(FIND_KEY).map_err(|e| e.to_string()) } else { Ok(()) };
+    }
+    if keys.is_registered(FIND_KEY) {
+        return Ok(());
+    }
+    keys.on_shortcut(FIND_KEY, |app, _key, event| {
+        if event.state == ShortcutState::Pressed {
+            show_main(app);
+            let _ = app.emit("offload://find-camera", ());
+        }
+    })
+    .map_err(|_| "Another app already uses that key combination, so the shortcut is off.".to_string())
+}
+
+/// Settings → General: the find-my-camera key on or off. Saved only once
+/// the key is actually registered (or dropped).
+#[tauri::command]
+fn set_find_shortcut(app: AppHandle, state: Shared, enabled: bool) -> Result<Value, String> {
+    #[cfg(desktop)]
+    apply_find_shortcut(&app, enabled)?;
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        if enabled {
+            return Err("The shortcut is only on Mac, Windows and Ubuntu.".into());
+        }
+    }
+    let st = state.lock().unwrap();
+    st.places.set_find_shortcut(enabled)?;
+    Ok(st.places.view())
+}
+
+/// Settings → Notifications: the "copy finished" notification on or off.
+#[tauri::command]
+fn set_notifications(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_notifications(enabled)?;
+    Ok(st.places.view())
+}
+
+/// Settings → Connected apps: write an FCPXML listing the clips in `folder`
+/// (the save folder when empty) beside them, then, for Final Cut Pro on a Mac,
+/// open it there. `opened` is false when the editor isn't installed or this
+/// isn't a Mac; the window then shows the file instead.
+#[tauri::command]
+async fn export_to_editor(state: Shared<'_>, folder: Option<String>, editor: String) -> Result<Value, String> {
+    if !matches!(editor.as_str(), "final_cut" | "davinci") {
+        return Err(format!("{editor} is not an editor Offload can send to"));
+    }
+    let folder = match folder.filter(|f| !f.trim().is_empty()) {
+        Some(f) => std::path::PathBuf::from(f),
+        None => state.lock().unwrap().places.destination(),
+    };
+    let event = camera::fcpxml::event_name();
+    let written = tauri::async_runtime::spawn_blocking(move || camera::fcpxml::write(&folder, &event)).await.map_err(|e| e.to_string())??;
+    let opened = editor == "final_cut"
+        && cfg!(target_os = "macos")
+        && std::process::Command::new("open").args(["-a", "Final Cut Pro"]).arg(&written.path).status().is_ok_and(|s| s.success());
+    Ok(json!({"path": written.path.to_string_lossy(), "clips": written.clips, "skipped": written.skipped, "opened": opened}))
+}
+
 /// Pick a folder layout: `flat`, `by_quality`, `by_date` or `by_date_and_quality`.
 #[tauri::command]
 fn set_sort_mode(state: Shared, mode: String) -> Result<Value, String> {
@@ -413,6 +514,27 @@ fn clip_info(path: String) -> Result<camera::clip_info::ClipInfo, String> {
 fn copy_history(state: Shared) -> Value {
     let folders = state.lock().unwrap().places.history_folders();
     camera::history::summarise(&folders)
+}
+
+/// The copy index (`history.redb` in the data folder), opened once: redb
+/// allows one open handle per file, and two Settings searches can overlap.
+static INDEX: std::sync::OnceLock<Result<camera::index::Index, String>> = std::sync::OnceLock::new();
+
+/// Search every clip Offload has copied, including ones on drives that are
+/// not plugged in now. Each word must match the file name, camera or path.
+#[tauri::command]
+async fn search_history(state: Shared<'_>, query: String) -> Result<Value, String> {
+    let (folders, path) = {
+        let st = state.lock().unwrap();
+        (st.places.history_folders(), st.data_dir.join("history.redb"))
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let index = INDEX.get_or_init(|| camera::index::Index::open(&path)).as_ref().map_err(Clone::clone)?;
+        index.refresh(&folders)?;
+        index.search(&query, &folders)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // ---- paid plan (license) ----------------------------------------------------
@@ -453,6 +575,50 @@ fn license_state(state: Shared) -> Value {
     license_view(&state.lock().unwrap().data_dir)
 }
 
+/// What the current plan buys, for the trial and usage notes and the
+/// Settings lock badges. `paid` is a running licence (or a development
+/// build, via `license::allows`). Without one, `trial` says where the
+/// one-month free trial stands; while it runs `unlimited` is true, and once
+/// it is over `cap` and `used` give the monthly limit. `features` says which
+/// paid switches are unlocked. Nothing here needs the network.
+#[tauri::command]
+fn plan_state(state: Shared) -> Value {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    let now = license::now();
+    let allows = |f| license::allows(&data_dir, f);
+    let paid = allows(license::Feature::UnlimitedCopy);
+    let trial = (!paid).then(|| usage::trial(&data_dir, now));
+    let in_trial = trial.is_some_and(|t| t.active);
+    let unlimited = paid || in_trial;
+    let (cap, used) = if unlimited {
+        (Value::Null, Value::Null)
+    } else {
+        let cap = usage::FREE_CLIPS_PER_MONTH;
+        let used = usage::count(&data_dir, now);
+        (json!(cap), json!(used.min(cap)))
+    };
+    json!({
+        "paid": paid,
+        "unlimited": unlimited,
+        "trial": trial.map(|t| json!({
+            "started": t.started_at.is_some(),
+            "active": t.active,
+            "ends_at": t.ends_at,
+            "days_left": t.days_left,
+            "days": usage::TRIAL_DAYS,
+        })),
+        "cap": cap,
+        "used": used,
+        "features": {
+            "unlimited_copy": unlimited,
+            "verify": allows(license::Feature::Verify),
+            "cleanup": allows(license::Feature::Cleanup),
+            "cloud": allows(license::Feature::Cloud),
+        },
+        "license": license_view(&data_dir),
+    })
+}
+
 /// Turn on a paid plan: a license key (`OFFL-…`, swapped for a token at the
 /// checkout Worker) or a token pasted as is. Saved only once it checks out.
 #[tauri::command]
@@ -468,6 +634,49 @@ async fn license_activate(state: Shared<'_>, code: String) -> Result<Value, Stri
     license::verify(&token, license::PUBLIC_KEY, license::now()).map_err(|e| e.message())?;
     license::save(&data_dir, &token)?;
     Ok(license_view(&data_dir))
+}
+
+// ---- feedback -----------------------------------------------------------------
+
+/// The report `feedback_preview` shows and `feedback_send` sends: one helper,
+/// so what the person reviewed is exactly what goes.
+fn feedback_body(st: &AppState, message: &str, email: &str, include_log: bool) -> Result<Value, String> {
+    // Secrets the app holds, removed from the log wherever they appear.
+    let wifi_password = st.job.as_ref().and_then(|j| j.snapshot()["wifi"]["password"].as_str().map(str::to_string));
+    let licence_key = license::current(&st.data_dir, license::PUBLIC_KEY, license::now()).ok().map(|l| l.key);
+    let licence_token = license::saved_token(&st.data_dir);
+    let owned: Vec<String> = [wifi_password, licence_key, licence_token].into_iter().flatten().collect();
+    let secrets: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).ok();
+    let log = if include_log {
+        Some(std::fs::read_to_string(st.data_dir.join("logs").join("last-connection.log")).unwrap_or_else(|_| "(no connection log yet)".into()))
+    } else {
+        None
+    };
+    let install = feedback::install_id(&st.data_dir);
+    feedback::build(
+        &feedback::Report { message, email, log: log.as_deref() },
+        &feedback::Context { install: &install, app_version: app_version(), os: std::env::consts::OS, home: home.as_deref(), secrets: &secrets },
+    )
+}
+
+/// Whether reports can be sent from this build (the feedback Worker is set).
+#[tauri::command]
+fn feedback_state() -> Value {
+    json!({ "configured": feedback::FEEDBACK_ENDPOINT.is_some() })
+}
+
+/// Exactly what Send would send, for the person to read first.
+#[tauri::command]
+fn feedback_preview(state: Shared, message: String, email: String, include_log: bool) -> Result<Value, String> {
+    feedback_body(&state.lock().unwrap(), &message, &email, include_log)
+}
+
+#[tauri::command]
+async fn feedback_send(state: Shared<'_>, message: String, email: String, include_log: bool) -> Result<(), String> {
+    let endpoint = feedback::FEEDBACK_ENDPOINT.ok_or("Feedback can't be sent from this version yet.")?;
+    let body = feedback_body(&state.lock().unwrap(), &message, &email, include_log)?;
+    feedback::send(endpoint, &body).await
 }
 
 // ---- app sign-in (account) --------------------------------------------------
@@ -598,7 +807,41 @@ fn cloud_state(state: Shared) -> Value {
         "google_drive": cloud::gdrive::OAuthClient::built_in().is_some(),
         "upload": upload,
         "offerable": offerable,
+        // Megabits per second, or null for no cap (applies to every destination).
+        "upload_limit": cloud::throttle::UploadLimit::load(&st.data_dir).mbit_per_second,
     })
+}
+
+/// Cap cloud upload speed for every destination, in megabits per second, so a
+/// backup doesn't slow the home internet. `None` or 0 removes the cap. Takes
+/// effect from the next upload.
+#[tauri::command]
+fn cloud_set_upload_limit(state: Shared, mbit_per_second: Option<u32>) -> Result<Value, String> {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    let limit = cloud::throttle::UploadLimit::save(&data_dir, mbit_per_second)?;
+    Ok(json!({"upload_limit": limit.mbit_per_second}))
+}
+
+/// Drives a second copy could go to, with free space; plugged-in ones first.
+#[tauri::command]
+async fn list_drives() -> Result<Value, String> {
+    let drives = tauri::async_runtime::spawn_blocking(camera::drives::list).await.map_err(|e| e.to_string())?;
+    Ok(json!({"drives": drives}))
+}
+
+/// This computer's battery, `null` on a desktop or a tablet build.
+#[tauri::command]
+fn computer_battery() -> Value {
+    json!(camera::power::read().map(|b| json!({"percent": b.percent, "plugged_in": b.plugged_in, "warning": b.warning()})))
+}
+
+/// List WebDAV servers and SMB shares that answer on the local network, as
+/// starting points for a new destination. Only asks; connects to nothing.
+#[tauri::command]
+async fn find_network_drives(seconds: Option<f64>) -> Result<Value, String> {
+    let wait = std::time::Duration::from_secs_f64(seconds.unwrap_or(3.0).clamp(0.5, 10.0));
+    let found = tauri::async_runtime::spawn_blocking(move || cloud::discover::find(wait)).await.map_err(|e| e.to_string())??;
+    Ok(json!({"found": found}))
 }
 
 /// Add or update a destination. `secret` (password or secret key) goes to the
@@ -689,6 +932,7 @@ fn cloud_start(state: Shared, destination_id: String, selection: cloud::Selectio
         return Err("None of the copied files match that choice.".into());
     }
     let (dest, target) = open_destination(&st.data_dir, &destination_id)?;
+    let target = cloud::throttle::Throttled::when_capped(target, cloud::throttle::UploadLimit::load(&st.data_dir));
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
     let up = Uploader::start(Batch::new(&dest.id, &dest.label(), items), target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
@@ -706,6 +950,7 @@ fn cloud_resume_interrupted(state: Shared) -> Result<Value, String> {
     }
     let batch = Batch::load_unfinished(&cloud_queue_file(&st.data_dir)).ok_or("There is no unfinished upload.")?;
     let (_, target) = open_destination(&st.data_dir, &batch.destination_id)?;
+    let target = cloud::throttle::Throttled::when_capped(target, cloud::throttle::UploadLimit::load(&st.data_dir));
     let ledger = cloud::ledger::Ledger::open(&st.data_dir);
     let up = Uploader::start(batch, target, cloud_queue_file(&st.data_dir), Some(ledger));
     let snap = up.snapshot();
@@ -827,6 +1072,61 @@ fn allow_preview(app: AppHandle, state: Shared, path: String) -> Result<String, 
     Ok(clip.to_string_lossy().into_owned())
 }
 
+/// The peaks of a saved clip's audio for the preview's waveform. Read after
+/// the copy, only when the preview opens; an error means no waveform.
+#[tauri::command]
+async fn clip_waveform(state: Shared<'_>, path: String) -> Result<camera::waveform::Waveform, String> {
+    let clip = camera::saved::saved_clip(&save_folders(&state.lock().unwrap()), std::path::Path::new(&path))?;
+    tauri::async_runtime::spawn_blocking(move || camera::waveform::of(&clip)).await.map_err(|e| e.to_string())?
+}
+
+/// Let the window show saved photos in the viewer: each is checked the same
+/// way as a clip for the preview, then opened up to the asset protocol.
+/// Returns the paths to load, in the same order; one that fails is left out.
+#[tauri::command]
+fn allow_photos(app: AppHandle, state: Shared, paths: Vec<String>) -> Vec<String> {
+    let folders = save_folders(&state.lock().unwrap());
+    paths
+        .iter()
+        .filter_map(|p| camera::saved::saved_photo(&folders, std::path::Path::new(p)).ok())
+        .filter(|photo| app.asset_protocol_scope().allow_file(photo).is_ok())
+        .map(|photo| photo.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Drag a copied clip or photo out of Offload into Finder, Explorer or an
+/// editor. Called as the mouse goes down on a row's handle; the operating
+/// system then copies the file where it is dropped (never moves it).
+#[tauri::command]
+fn drag_out(app: AppHandle, window: tauri::Window, state: Shared, path: String) -> Result<(), String> {
+    let file = camera::saved::saved_media(&save_folders(&state.lock().unwrap()), std::path::Path::new(&path))?;
+    #[cfg(desktop)]
+    {
+        let icon = include_bytes!("../icons/64x64.png").to_vec();
+        app.run_on_main_thread(move || {
+            #[cfg(target_os = "linux")]
+            let handle = window.gtk_window();
+            #[cfg(not(target_os = "linux"))]
+            let handle: tauri::Result<tauri::Window> = Ok(window.clone());
+            let options = drag::Options { skip_animatation_on_cancel_or_failure: false, mode: drag::DragMode::Copy };
+            match handle {
+                Ok(h) => {
+                    if let Err(e) = drag::start_drag(&h, drag::DragItem::Files(vec![file]), drag::Image::Raw(icon), |_, _| {}, options) {
+                        log::warn!("drag out: {e}");
+                    }
+                }
+                Err(e) => log::warn!("drag out: {e}"),
+            }
+        })
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, window, file);
+        Err("dragging files out is only on Mac, Windows and Ubuntu".into())
+    }
+}
+
 /// The license key an offload:// link brought, once: the window fills it in
 /// and the person still presses Activate.
 #[tauri::command]
@@ -867,6 +1167,7 @@ pub fn run() {
             .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED).build())
             // macOS uses a LaunchAgent, the plugin's default (its setter only exists on macOS).
             .plugin(tauri_plugin_autostart::Builder::new().app_name("Offload").build())
+            .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     };
     builder
         .plugin(tauri_plugin_notification::init())
@@ -894,6 +1195,12 @@ pub fn run() {
             let settings = data_dir.join("settings.json");
             camera::places::adopt_legacy_settings(&settings);
             let places = Places::new(settings);
+            // The find-my-camera key, if the person turned it on. If another
+            // app took the combination since, the switch goes back to off.
+            #[cfg(desktop)]
+            if places.find_shortcut() && apply_find_shortcut(app.handle(), true).is_err() {
+                let _ = places.set_find_shortcut(false);
+            }
             let st = AppState { job: None, places, data_dir: data_dir.clone(), upload: None, link_key: None };
             rewatch(app.handle(), &st);
             app.manage(Mutex::new(st));
@@ -935,11 +1242,21 @@ pub fn run() {
             set_sorting,
             set_sort_mode,
             set_verify_copies,
+            set_name,
+            set_share_usage,
+            set_find_shortcut,
+            set_notifications,
+            export_to_editor,
             copy_history,
+            search_history,
             clip_info,
             launch_at_login,
             set_launch_at_login,
             cloud_state,
+            cloud_set_upload_limit,
+            find_network_drives,
+            computer_battery,
+            list_drives,
             cloud_save_destination,
             cloud_remove_destination,
             cloud_test_destination,
@@ -951,6 +1268,7 @@ pub fn run() {
             cloud_cancel,
             license_state,
             license_activate,
+            plan_state,
             account_state,
             account_sign_in_google,
             account_sign_in_apple,
@@ -961,10 +1279,23 @@ pub fn run() {
             take_link_key,
             clip_route,
             save_clip_gpx,
-            allow_preview
+            allow_preview,
+            clip_waveform,
+            allow_photos,
+            drag_out,
+            feedback_state,
+            feedback_preview,
+            feedback_send
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Offload");
+        .build(tauri::generate_context!())
+        .expect("error while running Offload")
+        .run(|_app, event| {
+            // Quitting mid-copy, or right after one, must not leave the
+            // computer on the camera's network.
+            if let tauri::RunEvent::Exit = event {
+                offload_core::camera::wifi::go_back_to_previous(&|m| log::info!("{m}"));
+            }
+        });
 }
 
 #[cfg(test)]

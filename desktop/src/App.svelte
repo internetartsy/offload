@@ -17,6 +17,8 @@
   import { guideSeen, startGuide } from "$lib/guide.js";
   import { checkForUpdate } from "$lib/updates.js";
   import { viewport } from "$lib/layout.svelte.js";
+  import { track } from "$lib/usage.js";
+  import { os } from "$lib/platform.js";
 
   const TERMINAL = new Set(["done", "error", "cancelled"]);
 
@@ -30,6 +32,7 @@
   let tab = $state("transfer"); // "transfer" | "settings"
   let showFeedback = $state(false);
   let showLicences = $state(false);
+  let showPalette = $state(false);
 
   // Sign-in gate. `account` is null until the first read, so the window never
   // flashes before we know whether to show it. Gated only when the engine says
@@ -49,15 +52,83 @@
   refreshAccount();
   const locked = $derived(!!account?.require_login && !account?.signed_in);
 
-  // Cmd+, (macOS) or Ctrl+, (Windows/Linux) flips to the Settings tab and back.
+  // Cmd+, (macOS) or Ctrl+, (Windows/Linux) flips to the Settings tab and back;
+  // Cmd+K or Ctrl+K opens the command palette.
   function handleKeydown(e) {
     if ((e.metaKey || e.ctrlKey) && e.key === ",") {
       e.preventDefault();
       tab = tab === "settings" ? "transfer" : "settings";
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      showPalette = true;
     }
   }
 
-  appVersion().then((v) => (version = v)).catch(() => {});
+  // The command palette's pick (ids from $lib/commands.js).
+  async function runCommand(id) {
+    if (id.startsWith("settings-") || id === "find-clip") {
+      tab = "settings";
+      await tick();
+      const target = document.getElementById(id === "find-clip" ? "settings-storage" : id);
+      target?.scrollIntoView({ block: "start" });
+      if (id === "find-clip") document.getElementById("history-query")?.focus();
+      return;
+    }
+    if (id === "tab-transfer" || id === "find-camera") {
+      tab = "transfer";
+      await tick();
+      if (id === "find-camera") window.dispatchEvent(new CustomEvent("offload:find-camera"));
+      return;
+    }
+    if (id === "updates") lookForUpdate(true);
+    else if (id === "feedback") showFeedback = true;
+    else if (id === "licences") showLicences = true;
+    else if (id === "guide") showGuide();
+  }
+
+
+  // Usage data: only when the person turned it on in Settings → General, and
+  // only the three events in $lib/usage.js. Read fresh each time, so turning
+  // it off stops the next event.
+  async function usage(name) {
+    if (!inTauri) return;
+    try {
+      const { share_usage } = await api.settings();
+      await track(name, { enabled: share_usage === true, version, os });
+    } catch {
+      // never in the person's way
+    }
+  }
+  appVersion()
+    .then((v) => {
+      version = v;
+      usage("app_opened");
+    })
+    .catch(() => {});
+  let lastPhase = "idle";
+  $effect(() => {
+    const phase = offload.phase;
+    if (phase !== lastPhase && (phase === "done" || phase === "error")) usage(phase === "done" ? "copy_finished" : "copy_failed");
+    if (phase !== lastPhase && phase === "done") celebrate(/** @type {any} */ (offload).totals);
+    lastPhase = phase;
+  });
+
+  // A short burst of confetti when a card is done with every clip copied.
+  // Never with reduced motion, never for a copy that had nothing new or had
+  // problems, and loaded only then, so it costs the first screen nothing.
+  async function celebrate(totals) {
+    if (!(totals?.copied > 0) || totals?.failed > 0) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try {
+      const { default: confetti } = await import("canvas-confetti");
+      // No worker: the window's CSP allows no blob: workers.
+      const burst = confetti.create(undefined, { resize: true, useWorker: false, disableForReducedMotion: true });
+      await burst({ particleCount: 90, spread: 70, startVelocity: 38, origin: { y: 0.7 } });
+      burst.reset();
+    } catch {
+      // a nicety: never in the way of the result
+    }
+  }
 
   // Updates: checked quietly at launch and every 6 hours; by hand from the footer.
   let update = $state(null);
@@ -204,7 +275,7 @@
          colour; anything that lights them would read as a dull photo. -->
     <div class="hero-sky pointer-events-none absolute inset-0 -z-10" aria-hidden="true"></div>
   {/if}
-  <AppHeader {busy} bind:tab />
+  <AppHeader {busy} bind:tab onFeedback={() => (showFeedback = true)} />
 
   <main class="pane relative min-h-0 min-w-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
@@ -237,12 +308,22 @@
     <LicensesDialog onClose={() => (showLicences = false)} />
   {/if}
 
+  {#if showPalette}
+    {#await import("$lib/components/offload/CommandPalette.svelte") then { default: CommandPalette }}
+      <CommandPalette {busy} onRun={runCommand} onClose={() => (showPalette = false)} />
+    {/await}
+  {/if}
+
   {#if showFeedback}
     <FeedbackDialog {capabilities} {version} onClose={() => (showFeedback = false)} />
   {/if}
 
   <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>Copy only: your camera's clips stay untouched.</span>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showPalette = true)} title="Search actions and settings">
+      Search <kbd class="font-sans">{os === "macos" ? "⌘K" : "Ctrl+K"}</kbd>
+    </button>
+    <span>•</span>
     <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" data-guide="feedback" onclick={() => (showFeedback = true)}>
       Feedback
     </button>

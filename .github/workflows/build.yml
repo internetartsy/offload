@@ -71,6 +71,8 @@ jobs:
       UPDATER_SIGNING: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The Ubuntu runner has about 14 GB free, and the tests plus the release
       # build and AppImage now need more (the AppImage step ran out with 32 MB
@@ -99,13 +101,16 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: "24"
 
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           toolchain: stable
 
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # No cache on a release tag: a release is built from a clean slate.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2 # zizmor: ignore[cache-poisoning]
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         with:
           workspaces: desktop/src-tauri -> target
 
@@ -159,6 +164,21 @@ jobs:
           $config = @{ bundle = @{ windows = @{ certificateThumbprint = $cert.Thumbprint; digestAlgorithm = "sha256"; timestampUrl = "http://timestamp.digicert.com" } } } | ConvertTo-Json -Depth 5 -Compress
           Set-Content -Path (Join-Path $env:RUNNER_TEMP "windows-signing.json") -Value $config
 
+      # cargo-auditable records the crate list inside the app binary, so a
+      # shipped installer can be checked against later advisories with
+      # `cargo audit bin`. macOS and Linux only: Tauri's --runner takes the
+      # shell script in desktop/scripts, which Windows can't run.
+      - name: Cache cargo-auditable
+        id: auditable-cache
+        if: ${{ runner.os != 'Windows' && !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning]
+        with:
+          path: ~/.cargo/bin/cargo-auditable
+          key: cargo-auditable-${{ runner.os }}-v1
+      - name: Install cargo-auditable
+        if: runner.os != 'Windows' && steps.auditable-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-auditable --locked --version 0.7.8
+
       - name: Build
         env:
           SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -186,6 +206,9 @@ jobs:
           if [ "$UPDATER_SIGNING" = true ]; then
             export TAURI_SIGNING_PRIVATE_KEY="$UPDATER_KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
             EXTRA+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
+          if [ "${{ runner.os }}" != Windows ]; then
+            EXTRA+=(--runner "$PWD/scripts/cargo-auditable.sh")
           fi
           npm run tauri build -- --bundles "${{ matrix.bundles }}" "${EXTRA[@]}"
 
@@ -258,18 +281,22 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           toolchain: stable
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: "24"
 
       # cargo-audit is built from source rather than pulled from a third-party
       # action, so the scan adds no new supply-chain dependency of its own.
       - name: Cache cargo-audit
         id: audit-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning]
         with:
           path: ~/.cargo/bin/cargo-audit
           key: cargo-audit-${{ runner.os }}-v1
@@ -281,6 +308,39 @@ jobs:
         working-directory: desktop/src-tauri
         run: cargo audit
 
+      # cargo-deny checks every crate's licence against the list in
+      # desktop/src-tauri/deny.toml (kept in step with about.toml), and that
+      # every crate comes from crates.io. Advisories stay with cargo-audit.
+      - name: Cache cargo-deny
+        id: deny-cache
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning]
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ runner.os }}-0.22.3
+      - name: Install cargo-deny
+        if: steps.deny-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: Rust licences and sources
+        working-directory: desktop/src-tauri
+        run: cargo deny check licenses bans sources
+
+      # cargo-machete fails on a crate listed in Cargo.toml but never used.
+      # 0.9.1 is pinned: 0.10.1 uses a library feature stable Rust doesn't have.
+      - name: Cache cargo-machete
+        id: machete-cache
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning]
+        with:
+          path: ~/.cargo/bin/cargo-machete
+          key: cargo-machete-${{ runner.os }}-0.9.1
+      - name: Install cargo-machete
+        if: steps.machete-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-machete --locked --version 0.9.1
+      - name: Unused Rust crates
+        working-directory: desktop/src-tauri
+        run: cargo machete
+
       # The screens bundle a few npm packages (marked, DOMPurify, driver.js);
       # everything else is build toolchain, which still matters because a dev
       # server runs on a developer's own machine.
@@ -290,7 +350,9 @@ jobs:
 
   # The screens: svelte-check fails on names, imports, properties or engine
   # calls that don't exist (desktop/scripts/check-ui.mjs), ESLint finds
-  # mistakes, the layout and component tests run, then the screens must build. The website is its own repo with its
+  # mistakes, dependency-cruiser checks imports
+  # stay inside src/ (no engine or test files, no cycles), Knip finds unused files, exports and packages, the layout and component tests run, then the screens must build and stay
+  # under the sizes in desktop/.size-limit.json. The website is its own repo with its
   # own checks. The Tauri matrix above builds the screens too, but this
   # answers in a minute instead of after the installers.
   ui-checks:
@@ -298,18 +360,32 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
+          package-manager-cache: false
           node-version: "24"
+      # zizmor checks these workflows for security mistakes. The caches it
+      # flags are marked ignore because each is turned off on release tags.
+      - name: Workflow security
+        run: pipx run zizmor==1.33.1 --offline --min-severity low .
+      # typos spell-checks code, docs and on-screen words (_typos.toml says
+      # what is skipped). pipx runs the pinned release without installing it.
+      - name: Spelling
+        run: pipx run --spec typos==1.53.0 typos
       - name: Desktop screens
         working-directory: desktop
         run: |
           npm ci
           npm run check
           npm run lint
+          npm run deps
+          npm run knip
           npm run test:ui
           npm run test:components
           npm run build
+          npm run size
 
   release:
     name: publish installers

@@ -1,6 +1,7 @@
 <script>
-  import { fileManager } from "$lib/platform.js";
+  import { fileManager, os } from "$lib/platform.js";
   import { toast } from "svelte-sonner";
+  import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
@@ -135,6 +136,18 @@
   // A copied clip opens in a player or on a map; both load only when asked.
   let preview = $state(null);
   let mapped = $state(null);
+  /** The photo viewer: every copied JPEG/PNG in this list, opened at one. */
+  let viewing = $state(null);
+  const VIEWABLE = new Set(["jpg", "jpeg", "png"]);
+  /** Dragging files out only works on Mac, Windows and Ubuntu. */
+  const desktop = os === "macos" || os === "windows" || os === "linux";
+  /** @param {any} f */
+  const viewable = (f) => f.status === "done" && f.local && f.kind === "photo" && VIEWABLE.has(String(f.ext).toLowerCase());
+  /** @param {any} f */
+  function view(f) {
+    const photos = files.filter(viewable);
+    viewing = { paths: photos.map((p) => p.local), start: Math.max(0, photos.indexOf(f)) };
+  }
 
   // Keyboard: Ctrl/Cmd+F (or /) searches, Ctrl/Cmd+A ticks every file shown,
   // Ctrl/Cmd+Enter starts the download. None of them fire while typing.
@@ -293,6 +306,22 @@
               aria-label="Download {f.name}"
             />
           {/if}
+          {#if f.local && f.status === "done" && desktop}
+            <!-- Drag the copied file into Finder, Explorer or an editor; the
+                 engine checks it is in a save folder and copies, never moves. -->
+            <span
+              role="button"
+              tabindex="-1"
+              draggable="true"
+              class="-mx-1 cursor-grab text-muted-foreground active:cursor-grabbing"
+              title="Drag {f.name} into another app"
+              aria-label="Drag {f.name} into another app"
+              ondragstart={(e) => {
+                e.preventDefault();
+                api.dragOut(f.local).catch((err) => toast.error(err.message));
+              }}
+            ><GripVertical class="size-3.5" /></span>
+          {/if}
           <span class={["w-10 shrink-0 rounded-md py-0.5 text-center font-mono text-[10px] font-medium uppercase", f.kind === "video" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"]}>
             {f.ext || "file"}
           </span>
@@ -320,6 +349,9 @@
               {/if}
             {/await}
             <Button variant="ghost" size="xs" onclick={() => (preview = f)} title="Play {f.name}">Play</Button>
+          {/if}
+          {#if phase === "done" && viewable(f)}
+            <Button variant="ghost" size="xs" onclick={() => view(f)} title="View {f.name}">View</Button>
           {/if}
           <Badge variant={tone} class="justify-center sm:w-[88px]">{label}</Badge>
           {#if canStop}
@@ -385,6 +417,11 @@
 {#if preview}
   {#await import("./ClipPreview.svelte") then { default: ClipPreview }}
     <ClipPreview path={preview.local} name={preview.name} onClose={() => (preview = null)} />
+  {/await}
+{/if}
+{#if viewing}
+  {#await import("./PhotoViewer.svelte") then { default: PhotoViewer }}
+    <PhotoViewer paths={viewing.paths} start={viewing.start} onClose={() => (viewing = null)} />
   {/await}
 {/if}
 {#if mapped}

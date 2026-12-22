@@ -5,7 +5,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { toast } from "svelte-sonner";
   import { api } from "$lib/native.js";
-  import { routeBounds, routeLine } from "$lib/route.js";
+  import { describeStats, routeBounds, routeLine, routeStats } from "$lib/route.js";
 
   /**
    * A saved clip's GPS route on a map. Map tiles come from OpenFreeMap over
@@ -32,6 +32,7 @@
 
   const line = $derived(route?.length ? routeLine(route) : null);
   const bounds = $derived(route?.length ? routeBounds(route) : null);
+  const travelled = $derived(route?.length ? describeStats(routeStats(route)) : "");
 
   async function saveGpx() {
     saving = true;
@@ -51,7 +52,7 @@
     <Dialog.Header>
       <Dialog.Title class="truncate font-mono text-[14px]">{name}</Dialog.Title>
       <Dialog.Description class="text-[12px] text-muted-foreground">
-        {route?.length ? `${route.length} GPS points.` : ""} Map from OpenFreeMap and OpenStreetMap; it needs the internet.
+        {route?.length ? `${route.length} GPS points${travelled ? `, ${travelled}` : ""}.` : ""} Map from OpenFreeMap and OpenStreetMap; it needs the internet.
       </Dialog.Description>
     </Dialog.Header>
     {#if error}

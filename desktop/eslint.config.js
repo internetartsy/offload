@@ -6,7 +6,7 @@ import globals from "globals";
 // Svelte patterns). Formatting is left alone.
 export default [
   {
-    ignores: ["dist/**", "node_modules/**", "src-tauri/**", "src/lib/paraglide/**", "public/**"],
+    ignores: ["dist/**", "coverage/**", "node_modules/**", "src-tauri/**", "src/lib/paraglide/**", "public/**"],
   },
   js.configs.recommended,
   ...svelte.configs.recommended,
