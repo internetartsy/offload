@@ -40,8 +40,8 @@
   {:else if result}
     <p class="text-[12.5px] text-muted-foreground tabular-nums">
       {result.groups.length === 0
-        ? `No look-alikes among ${result.compared} photos.`
-        : `${result.groups.length} ${result.groups.length === 1 ? "set" : "sets"} of look-alikes among ${result.compared} photos. Nothing is deleted; show one to pick the keeper.`}
+        ? `No look-alike photos among ${result.compared}.`
+        : `${result.groups.length} ${result.groups.length === 1 ? "set" : "sets"} of look-alike photos among ${result.compared}. Nothing is deleted; show one to pick the keeper.`}
     </p>
     {#if result.groups.length}
       <ul class="grid gap-1" aria-label="Look-alike photos">

@@ -58,12 +58,12 @@ describe("SimilarPhotos", () => {
     vi.clearAllMocks();
   });
 
-  it("lists sets of look-alikes and deletes nothing", async () => {
+  it("lists sets of look-alike photos and deletes nothing", async () => {
     api.findSimilarPhotos.mockResolvedValue({ photos: 3, compared: 3, unreadable: 0, groups: [["/s/DJI_1.JPG", "/s/DJI_2.JPG"]] });
     api.reveal.mockResolvedValue();
     render(SimilarPhotos);
     await fireEvent.click(screen.getByText("Find look-alike photos"));
-    expect(await screen.findByText(/1 set of look-alikes among 3 photos/)).toBeTruthy();
+    expect(await screen.findByText(/1 set of look-alike photos among 3/)).toBeTruthy();
     await fireEvent.click(screen.getByText("DJI_2.JPG"));
     expect(api.reveal).toHaveBeenCalledWith("/s/DJI_2.JPG");
   });
