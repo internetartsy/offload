@@ -11,6 +11,8 @@ description = "Copy footage from DJI Osmo cameras to your computer over Wi-Fi"
 edition = "2021"
 rust-version = "1.90"
 license = "MIT"
+# Never published to crates.io (lets cargo-deny accept path dependencies).
+publish = false
 
 [lib]
 # The _lib suffix avoids a name clash with the binary on Windows.
@@ -51,7 +53,8 @@ tauri-plugin-prevent-default = "=6.0.1"
 notify = { version = "~8.2", default-features = false, features = ["macos_fsevent"] }
 # The engine: camera, cloud backup, licences (core/, no Tauri).
 offload-core = { path = "core" }
-serde = { version = "1", features = ["derive"] }
+# In-app feedback posts the report to the feedback Worker (src/feedback.rs).
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "blocking", "query", "form", "json"] }
 serde_json = "1"
 fs4 = "1.1"
 uuid = { version = "1", features = ["v4"] }
@@ -68,6 +71,13 @@ tauri-plugin-single-instance = "~2.5"
 tauri-plugin-window-state = "=2.5.0"
 # Open at login, only when the person turns it on in Settings.
 tauri-plugin-autostart = "~2.7"
+# Drag a copied clip out of Offload into Finder, Explorer or an editor's bin.
+# The crate behind tauri-plugin-drag, used through our own `drag_out` command
+# so the window can only drag files in a save folder. 2.2 needs Tauri 2.13.
+drag = "~2.1.1"
+# Settings → General: a key anywhere on the computer that brings Offload
+# forward and looks for the camera (off unless turned on).
+tauri-plugin-global-shortcut = "~2.3"
 # Keep the computer from idle-sleeping while a copy runs (the display may still sleep).
 keepawake = "~0.6"
 

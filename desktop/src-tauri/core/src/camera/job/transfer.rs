@@ -3,6 +3,24 @@
 use super::*;
 use super::store::Digests;
 
+/// How many times a file may fail without any new bytes before it is given up.
+const STALL_RETRIES: usize = 6;
+/// The longest wait between two of those tries.
+const STALL_WAIT_MAX: Duration = Duration::from_secs(8);
+
+/// The waits between tries when the camera's Wi-Fi drops a file and nothing
+/// new arrived: 1 s, 2 s, 4 s, then 8 s. A cut that did bring new bytes
+/// resumes at once and doesn't use one up.
+fn stall_waits() -> impl Iterator<Item = Duration> {
+    use backon::BackoffBuilder;
+    backon::ExponentialBuilder::default()
+        .with_min_delay(Duration::from_secs(1))
+        .with_factor(2.0)
+        .with_max_delay(STALL_WAIT_MAX)
+        .with_max_times(STALL_RETRIES)
+        .build()
+}
+
 impl Offload {
     pub(super) fn copy(&self) -> Result<(), Stop> {
         self.set_phase("copying");
@@ -10,6 +28,9 @@ impl Offload {
         if !self.state().files.iter().any(|f| f.status == Status::Queued) {
             self.step("copy", "done", if self.inner.env.choose { "Nothing chosen" } else { "Nothing new to copy" });
             return Ok(());
+        }
+        if let Some(w) = crate::camera::power::read().and_then(|b| b.warning()) {
+            self.log(&w);
         }
         let _ = fs::create_dir_all(&self.inner.env.destination);
         let mut handled: Vec<usize> = Vec::new();
@@ -60,6 +81,7 @@ impl Offload {
                 }
             }
         }
+        self.check_mirrors(&handled);
         let (copied, failed, stopped) = {
             let st = self.state();
             let count = |s: Status| handled.iter().filter(|&&i| st.files[i].status == s).count();
@@ -134,7 +156,7 @@ impl Offload {
         self.with_source(|s| s.prepare(&mut media, &host, port));
         let folder = self.folder_for(&media);
         let _ = fs::create_dir_all(&folder); // created on first use, reused after
-        let mut final_path = folder.join(safe_name(&media.name()));
+        let final_path = folder.join(safe_name(&media.name()));
         let part = part_path(&final_path);
         let loose = self.inner.env.destination.join(part.file_name().unwrap_or_default());
         if loose != part && loose.exists() && !part.exists() {
@@ -158,9 +180,22 @@ impl Offload {
             job.log(&format!("{display_name}: stopped at {received} bytes; resume picks up from there"));
             Ok(())
         };
-        let attempts = 6;
+        let attempts = STALL_RETRIES;
         let mut stalls = 0;
+        let mut waits = stall_waits();
         let log = self.logger();
+        if let Some(pieces) = self.pieces_for(&media, &part) {
+            let path = self.with_source(|s| s.path(&media)).unwrap_or_default();
+            match self.copy_in_pieces(index, &media, &host, port, &path, &part, pieces) {
+                pieces::Outcome::Done(received, digest) => return self.keep(index, &media, &part, final_path, received, digest, started),
+                pieces::Outcome::Stopped => {
+                    let got = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+                    return stopped(self, got);
+                }
+                pieces::Outcome::Cancelled => return Err(Stop::Cancelled),
+                pieces::Outcome::OneStream => {}
+            }
+        }
         while stalls < attempts {
             self.check()?;
             if self.wait_while_paused(Some(index))? || self.file_stopped(index) {
@@ -259,61 +294,7 @@ impl Offload {
                     let got = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
                     return stopped(self, got);
                 }
-                Ok(Some(received)) => {
-                    if final_path.exists() {
-                        // same name, different file: never overwrite — fail loudly if we run out of slots
-                        final_path = match unique(&final_path) {
-                            Ok(p) => p,
-                            Err(e) => return Err(Stop::Failed(e)),
-                        };
-                    }
-                    if let Err(e) = fs::rename(&part, &final_path) {
-                        return Err(Stop::Failed(format!("Could not save {}: {e}", media.name())));
-                    }
-                    {
-                        let mut st = self.state();
-                        let f = &mut st.files[index];
-                        f.status = Status::Done;
-                        f.local = Some(final_path.to_string_lossy().into_owned());
-                        f.received = received;
-                        if f.media.size == 0 {
-                            f.media.size = received;
-                        }
-                    }
-                    let secs = started.elapsed().as_secs_f64();
-                    {
-                        let mut t = self.inner.timing.lock().unwrap();
-                        t.files += 1;
-                        t.bytes += received;
-                        t.file_secs += secs;
-                    }
-                    self.log(&format!(
-                        "copied {} ({received} bytes) in {secs:.2}s · {:.1} MB/s",
-                        media.name(),
-                        if secs > 0.0 { mb(received) / secs } else { 0.0 }
-                    ));
-                    // `whole_file_digest` is set only when the bytes received were
-                    // hashed end to end and matched the file on disk, so it is proof
-                    // rather than a label. A resumed copy cannot produce one; it is
-                    // recorded as copied, not as verified.
-                    if let Some(d) = &whole_file_digest {
-                        self.state().files[index].verified = true;
-                        self.log(&format!("verified {} blake3 {}", media.name(), &d.blake3[..16]));
-                    } else if self.inner.env.verify_checksum {
-                        self.log(&format!("{} was resumed, so it could not be checked end to end", media.name()));
-                    }
-                    self.remember(&media, &final_path, received, whole_file_digest.as_ref());
-                    if self.inner.env.mirror.is_some() {
-                        let ok = self.mirror_one(&final_path);
-                        self.state().files[index].mirrored = Some(ok);
-                    }
-                    if may_remove_from_card(self.inner.env.cleanup_after_copy, whole_file_digest.as_ref().map(|d| d.blake3.as_str())) {
-                        self.cleanup_on_camera(&media);
-                    } else if self.inner.env.cleanup_after_copy {
-                        self.log(&format!("kept {} on the camera card: the copy was not verified", media.name()));
-                    }
-                    return Ok(());
-                }
+                Ok(Some(received)) => return self.keep(index, &media, &part, final_path, received, whole_file_digest, started),
                 Err(e) if e == "cancelled" => return Err(Stop::Cancelled),
                 Err(e) => {
                     let now_size = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
@@ -323,7 +304,7 @@ impl Offload {
                     } else {
                         stalls += 1;
                         self.log(&format!("{}: attempt failed ({e}); retry {stalls} of {attempts}", media.name()));
-                        self.sleep(Duration::from_secs_f64((0.5 * 2f64.powi(stalls)).min(8.0)))?;
+                        self.sleep(waits.next().unwrap_or(STALL_WAIT_MAX))?;
                     }
                 }
             }
@@ -332,6 +313,72 @@ impl Offload {
         let f = &mut st.files[index];
         f.status = Status::Error;
         f.error = Some("The camera kept dropping this file.".into());
+        Ok(())
+    }
+
+    /// A whole file has arrived in `part`: give it its name, its shoot time,
+    /// its ledger entry and its second copy.
+    #[allow(clippy::too_many_arguments)]
+    fn keep(&self, index: usize, media: &MediaFile, part: &Path, mut final_path: PathBuf, received: u64, whole_file_digest: Option<Digests>, started: Instant) -> Result<(), Stop> {
+        if final_path.exists() {
+            // same name, different file: never overwrite — fail loudly if we run out of slots
+            final_path = match unique(&final_path) {
+                Ok(p) => p,
+                Err(e) => return Err(Stop::Failed(e)),
+            };
+        }
+        // The camera's shoot time as the file's modified time, so
+        // Finder and editors sort clips by when they were filmed.
+        if let Some(t) = media.shoot_time() {
+            let _ = filetime::set_file_mtime(part, filetime::FileTime::from_unix_time(t, 0));
+        }
+        if let Err(e) = fs::rename(part, &final_path) {
+            return Err(Stop::Failed(format!("Could not save {}: {e}", media.name())));
+        }
+        {
+            let mut st = self.state();
+            let f = &mut st.files[index];
+            f.status = Status::Done;
+            f.local = Some(final_path.to_string_lossy().into_owned());
+            f.received = received;
+            if f.media.size == 0 {
+                f.media.size = received;
+            }
+        }
+        let secs = started.elapsed().as_secs_f64();
+        {
+            let mut t = self.inner.timing.lock().unwrap();
+            t.files += 1;
+            t.bytes += received;
+            t.file_secs += secs;
+        }
+        self.log(&format!(
+            "copied {} ({received} bytes) in {secs:.2}s · {:.1} MB/s",
+            media.name(),
+            if secs > 0.0 { mb(received) / secs } else { 0.0 }
+        ));
+        // `whole_file_digest` is set only when the bytes received were
+        // hashed end to end and matched the file on disk, so it is proof
+        // rather than a label. A resumed copy cannot produce one; it is
+        // recorded as copied, not as verified.
+        if let Some(d) = &whole_file_digest {
+            self.state().files[index].verified = true;
+            self.log(&format!("verified {} blake3 {}", media.name(), &d.blake3[..16]));
+        } else if self.inner.env.verify_checksum {
+            self.log(&format!("{} was resumed, so it could not be checked end to end", media.name()));
+        }
+        self.remember(media, &final_path, received, whole_file_digest.as_ref());
+        if self.inner.env.mirror.is_some() {
+            let copy = self.mirror_one(&final_path);
+            let mut st = self.state();
+            st.files[index].mirrored = Some(copy.is_some());
+            st.files[index].mirror_local = copy;
+        }
+        if may_remove_from_card(self.inner.env.cleanup_after_copy, whole_file_digest.as_ref().map(|d| d.blake3.as_str())) {
+            self.cleanup_on_camera(media);
+        } else if self.inner.env.cleanup_after_copy {
+            self.log(&format!("kept {} on the camera card: the copy was not verified", media.name()));
+        }
         Ok(())
     }
 
@@ -349,5 +396,16 @@ impl Offload {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waits_double_up_to_eight_seconds_and_stop_after_six_tries() {
+        let secs: Vec<u64> = stall_waits().map(|d| d.as_secs()).collect();
+        assert_eq!(secs, [1, 2, 4, 8, 8, 8]);
     }
 }

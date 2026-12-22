@@ -1,0 +1,11 @@
+# typos: run `typos` from the repo root (CI runs it too). It spell-checks
+# code, docs and on-screen words. Generated or copied files are skipped:
+# the licence list is other people's text, and the fixtures are captured data.
+[files]
+extend-exclude = [
+    "desktop/public/licenses/",
+    "desktop/src-tauri/fixtures/",
+    "desktop/src/lib/paraglide/",
+    "*.lock",
+    "package-lock.json",
+]

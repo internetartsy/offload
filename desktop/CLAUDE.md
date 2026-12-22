@@ -21,10 +21,21 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 | Interface only, no engine (calls fail outside the app) | `npm run dev` → http://localhost:1420 |
 | Run the app | `npm run tauri dev` |
 | Rust tests | `cd src-tauri && cargo test` |
+| Rust tests with cargo-nextest (each test in its own process, slow ones flagged; `.config/nextest.toml`; needs `cargo install cargo-nextest --locked`) | `npm run test:rust` |
+| Rust coverage report (HTML in `coverage/rust/html/`, no minimum yet; needs `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview`) | `npm run coverage:rust` |
+| Mutation tests on the copy engine, ledger and cloud code (`.cargo/mutants.toml`; hours for a full run; one file: `npm run mutants -- --no-config -f core/src/cloud/throttle.rs`; needs `cargo install cargo-mutants --locked`) | `npm run mutants` |
 | Layout tests | `npm run test:ui` (`node --test`, nothing to install) |
-| Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`) | `npm run test:components` |
+| Component tests (Vitest + Testing Library in jsdom, files named `*.spec.js`; `a11y.spec.js` runs axe-core accessibility checks, colour contrast aside) | `npm run test:components` |
 | Lint (ESLint with eslint-plugin-svelte; also in CI) | `npm run lint` |
 | Rebuild the Rust licence list (`public/licenses/rust.txt`, needs `cargo install cargo-about --locked --features cli`) | `npm run licenses` |
+| Rust licences, wildcard versions and crate sources (`deny.toml`; needs `cargo install cargo-deny --locked`; also in CI) | `npm run deny` |
+| Rust crates listed but never used (needs `cargo install cargo-machete --locked --version 0.9.1`; also in CI) | `npm run machete` |
+| Imports: screens import only from `src/` and npm, no test files, no cycles (`.dependency-cruiser.cjs`; also in CI) | `npm run deps` |
+| Which screen code the component tests run (report in `coverage/`, no minimum yet) | `npm run coverage` |
+| Unused files, exports and npm packages (Knip, `knip.json`; shadcn parts in `components/ui/` are skipped; mark an export kept on purpose `@public`; also in CI) | `npm run knip` |
+| Built screens stay under their size limits (`.size-limit.json`, brotli sizes, about 10% above today; run after `npm run build`; also in CI) | `npm run size` |
+| Spelling in code, docs and on-screen words, from the repo root (`_typos.toml`; `pipx run typos` or `pip install typos`; also in CI) | `typos` |
+| Security mistakes in the GitHub workflows, from the repo root (zizmor; `pipx run zizmor`; also in CI) | `zizmor --offline --min-severity low .` |
 | Check the screens (undefined names, missing engine calls; also in CI) | `npm run check` |
 | Update the installed app on this Mac (keeps all settings; zips the app and its data folder to `~/.offload/backups` first; refuses while Offload runs) | `npm run update:local` |
 | Windows + Ubuntu installers on this Mac (Docker / OrbStack running) | `npm run installers` (or `installers:linux`, `installers:windows`) → `dist-installers/` |
@@ -52,6 +63,11 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `src/lib/layout.svelte.js` keeps the current one on `<html data-layout>`
   with `--tap` for the platform's tap-target floor. The `safe-*` classes in
   `app.css` keep the layout clear of a tablet's status bar and home indicator.
+- `src/lib/billing.js` — the plan lines Billing shows (free month, clips left,
+  paid until); never a price. `src/lib/usage.js` — the opt-in usage events
+  (three of them) sent to Umami; sends nothing until `UMAMI_HOST` and
+  `UMAMI_SITE` are set and the CSP allows the host, and never while the
+  person's switch is off.
 - `src/lib/native.js` — the only file the screens use to reach the engine.
   Same calls as the Python app's `api.js`, plus `pause`/`resume` and
   `freeSpace`, `openBluetoothSettings`. A running job is followed with
@@ -59,11 +75,15 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   the engine's `Offload::on_change` fires), not by polling. Every call is a Tauri command on real
   cameras and folders; outside the app (a plain browser) calls fail with a
   message saying so. There is no stand-in data in the app.
-- `src/lib/components/offload/` — the screens: AppHeader (Transfer / Settings
+- `src/lib/components/offload/` — the screens: CommandPalette (⌘K / Ctrl+K and the footer's Search; its actions are the plain list in `$lib/commands.js`, run by `runCommand` in App.svelte, which also fires the confetti on a clean finish), AppHeader (Transfer / Settings
   tabs, appearance, quit), CameraPicker + SaveFolder, SaveDialog, OffloadView
-  + Stepper, FileList + StorageSummary, CloudPanel (paid cloud backup under a
-  finished copy), SettingsPanel (save folder, second copy, how clips are filed, check each copy, cameras, history, cloud) +
-  CloudSettings. CameraList shows the whole `support.rs` table by route, with a search box. Settings is grouped (Where copies go, How they're copied, Cameras, Cloud) and every card starts with `SectionHead` (icon tile, title, help, optional control); the red sky shows on Transfer only. The app shows no version number (footer: "Check for updates"); only Feedback's copied details carry it, for support. CloudDestinations holds the destination list and add form
+  + Stepper, FileList + StorageSummary (Play opens ClipPreview, with the
+  sound's waveform from `clip_waveform` / `camera/waveform.rs`; View opens
+  PhotoViewer for copied JPEG/PNG, over `allow_photos`; the grip on a copied row drags the file out through `drag_out`), CloudPanel (paid cloud backup under a
+  finished copy), SettingsPanel +
+  GeneralSettings (name, open at login, find-my-camera key `set_find_shortcut`, which CameraPicker hears as `offload://find-camera`, usage-data opt-in), ConnectedApps (FCPXML for Final Cut Pro and
+  DaVinci Resolve; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices), HistorySearch (Find a clip, over `search_history`),
+  CloudSettings. CameraList shows the whole `support.rs` table by route, with a search box. Settings is grouped (General, Notifications, Where copies go with Save folder / Second copy / Copy by the folders as tabs, Cloud backup, Connected apps, Billing, Storage, About) and every card starts with `SectionHead` (icon tile, title, help, optional control); the red sky shows on Transfer only. The app shows no version number (footer: "Check for updates"); only Feedback's copied details carry it, for support. CloudDestinations holds the destination list and add form
   that CloudPanel and CloudSettings share, so the two can't drift apart.
   The two tabs live in `App.svelte`; the Transfer panel is hidden rather than
   removed, so a running copy keeps its place while Settings is open.
@@ -76,11 +96,18 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   (media-list decoder, quality folders), `models` (DJI bodies, adverts),
   `pairing` (pure state machine). Engine: `ble` (btleplug scan + pairing,
   silent-camera reconnect), `wifi` (networksetup / nmcli / netsh behind a
-  swappable runner), `datalink` (UDP session, paged list, keep-alive),
+  swappable runner; notes the person's own network before the first camera
+  join and goes back to it when a job ends and when the app quits), `datalink` (UDP session, paged list, keep-alive),
   `http` (GET with Range, HEAD), `job/` (the transfer, split by stage:
-  `connect`, `plan`, `transfer`, `store`, plus `dji`; ledger
+  `connect`, `plan`, `transfer`, `pieces` (a big fresh file as 3 byte ranges
+  at once, falling back to one stream), `store`, plus `dji`; `index` (a redb cache of every save folder's ledger, `history.redb`, for
+  Find a clip; keeps an unplugged drive's rows), `fcpxml` (an FCPXML 1.10 of a folder's clips, written beside them,
+  never over an older one); ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
-  (settings.json in the app data folder). `ble::permission()` reads macOS's
+  (settings.json in the app data folder), `netinfo` (adapter line for the
+  log, netdev, never a MAC), `power` (this computer's battery,
+  starship-battery, desktop only), `drives` (drives and free space for the
+  second-copy picker, sysinfo, desktop only). `ble::permission()` reads macOS's
   Bluetooth permission without prompting.
   `core/tests/job.rs` runs the whole job against a stand-in camera in
   `core/tests/support/simulator.rs` (test code only).
@@ -114,12 +141,19 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
 ## Cloud backup (paid plans, step 1 of 4)
 
 After a copy finishes, `CloudPanel.svelte` offers "Enable cloud backup":
-pick a destination (WebDAV / Nextcloud, S3 / R2 / MinIO, or a folder / NAS),
+pick a destination (WebDAV / Nextcloud, S3 / R2 / MinIO, SFTP on macOS and
+Linux, or a folder / NAS),
 pick what to send (whole session, quality categories, slow motion only, or
 single files), and it uploads in the background with progress, pause and
 resume. Engine: `src-tauri/core/src/cloud/` on opendal; secrets in the OS keychain;
 queue in `<data>/cloud-queue.json`; each file is saved to a destination once
-only, by content (`<data>/cloud-ledger.json`). Rules and map: skill `cloud-backup`.
+only, by content (`<data>/cloud-ledger.json`). Optional upload cap in
+`<data>/cloud-upload-limit.json` (`cloud/throttle.rs`, governor; Settings →
+Cloud backup). `cloud/discover.rs` lists WebDAV and SMB servers answering on
+the network (mdns-sd, `find_network_drives`); it connects to nothing.
+SFTP (`Kind::Sftp`) signs in with the person's SSH key only, through the
+system `ssh`, and only to a server already in `~/.ssh/known_hosts`.
+Rules and map: skill `cloud-backup`.
 Paid plans: `src-tauri/core/src/license.rs` checks the checkout Worker's signed
 token offline (public key `PUBLIC_KEY`; the private half is the Worker secret,
 kept on the maintainer's Mac in `~/.offload/license-signing.key`). The cloud
@@ -132,7 +166,8 @@ Next step: share links.
 
 `src-tauri/core/src/cloud/gdrive.rs`, not opendal: opendal's Drive service has
 Google's addresses built in and sends a file in one request. Ours signs in
-with Google's desktop flow (browser → one-off server on 127.0.0.1, PKCE),
+with Google's desktop flow (browser → one-off server on 127.0.0.1, PKCE and
+the code swap by the `oauth2` crate, sent through our reqwest client),
 asks only for `drive.file`, keeps the refresh token in the keychain as the
 destination's secret, and uploads in 8 MiB resumable pieces (a dropped piece
 carries on from what Drive says it kept; Stop cancels the session). Files go

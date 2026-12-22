@@ -50,7 +50,25 @@ const native = {
   setSorting: (enabled) => invoke("set_sorting", { enabled }),
   setSortMode: (mode) => invoke("set_sort_mode", { mode }),
   setVerifyCopies: (enabled) => invoke("set_verify_copies", { enabled }),
+  /** The name shown in Settings → General; resolves to the new settings. */
+  setName: (name) => invoke("set_name", { name }),
+  /** Opt in or out of anonymous usage data; off until the person turns it on. */
+  setShareUsage: (enabled) => invoke("set_share_usage", { enabled }),
+  /** Turn the "copy finished" notification on or off. */
+  setNotifications: (enabled) => invoke("set_notifications", { enabled }),
+  /**
+   * Write an FCPXML of the clips in a folder (the save folder when empty) for
+   * Final Cut Pro or DaVinci Resolve; resolves to {path, clips, skipped, opened}.
+   * Never overwrites: a second export gets -1, -2.
+   */
+  exportToEditor: (folder, editor) => invoke("export_to_editor", { folder, editor }),
+  feedbackState: () => invoke("feedback_state"),
+  // Tauri maps includeLog to the command's include_log.
+  feedbackPreview: (message, email, includeLog) => invoke("feedback_preview", { message, email, includeLog }),
+  feedbackSend: (message, email, includeLog) => invoke("feedback_send", { message, email, includeLog }),
   copyHistory: () => invoke("copy_history"),
+  /** Find copied clips by name, camera or path, even on unplugged drives; resolves to {total, clips}. */
+  searchHistory: (query) => invoke("search_history", { query }),
   /** A saved clip's record time, length, frame size and GPS (when the camera wrote it). */
   clipInfo: (path) => invoke("clip_info", { path }),
   /** Whether Offload opens at login (Mac, Windows, Ubuntu); off unless turned on. */
@@ -70,6 +88,14 @@ const native = {
   cloudPause: () => invoke("cloud_pause"),
   cloudResume: () => invoke("cloud_resume"),
   cloudCancel: () => invoke("cloud_cancel"),
+  /** Cap cloud uploads at this many megabits a second; null or 0 lifts the cap. */
+  /** WebDAV servers and SMB shares answering on this network: {found: [{name, kind, host, port, url}]}. */
+  /** This computer's battery: {percent, plugged_in, warning} or null when it has none. */
+  /** Drives for a second copy: {drives: [{name, mount_point, file_system, total_bytes, free_bytes, removable}]}. */
+  listDrives: () => invoke("list_drives"),
+  computerBattery: () => invoke("computer_battery"),
+  findNetworkDrives: (seconds) => invoke("find_network_drives", { seconds }),
+  cloudSetUploadLimit: (mbitPerSecond) => invoke("cloud_set_upload_limit", { mbitPerSecond }),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),
   /** What the plan buys: { paid, unlimited, trial:{active, days_left, …}|null, cap, used, features:{…}, license }. For the trial and usage notes and Settings lock badges. */
@@ -85,6 +111,11 @@ const native = {
   saveClipGpx: (path) => invoke("save_clip_gpx", { path }),
   /** Let the window play one saved clip; resolves to the checked path. */
   allowPreview: (path) => invoke("allow_preview", { path }),
+  clipWaveform: (path) => invoke("clip_waveform", { path }),
+  allowPhotos: (paths) => invoke("allow_photos", { paths }),
+  dragOut: (path) => invoke("drag_out", { path }),
+  /** Settings → General: the find-my-camera key (desktop only). */
+  setFindShortcut: (enabled) => invoke("set_find_shortcut", { enabled }),
 };
 
 const engine = native;
@@ -196,6 +227,18 @@ export async function previewUrl(path) {
 }
 
 /**
+ * Window-loadable addresses for saved photos (JPEG and PNG in a save
+ * folder); any the engine refuses are left out.
+ * @param {string[]} paths
+ */
+export async function photoUrls(paths) {
+  if (!inTauri) throw new Error(OUTSIDE_APP);
+  const checked = await native.allowPhotos(paths);
+  const { convertFileSrc } = await import("@tauri-apps/api/core");
+  return checked.map((p) => ({ path: p, src: convertFileSrc(p) }));
+}
+
+/**
  * Footage moved, renamed or deleted in a save folder outside Offload:
  * `onChange` runs once per burst. Returns a stop function.
  * @param {() => void} onChange
@@ -204,4 +247,15 @@ export async function followFolderChanges(onChange) {
   if (!inTauri) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
   return listen("offload://folder-changed", () => onChange());
+}
+
+/**
+ * The find-my-camera key was pressed (Settings → General): `onPress` runs
+ * each time. Returns a stop function.
+ * @param {() => void} onPress
+ */
+export async function followFindKey(onPress) {
+  if (!inTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen("offload://find-camera", () => onPress());
 }

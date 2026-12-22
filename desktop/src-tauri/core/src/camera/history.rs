@@ -40,7 +40,7 @@ fn shot_month(remote_path: &str) -> Option<String> {
 }
 
 /// One folder's ledger, or why it could not be read.
-enum Ledger {
+pub(crate) enum Ledger {
     Entries(Map<String, Value>),
     /// The folder exists but Offload has never copied into it.
     Empty,
@@ -48,7 +48,7 @@ enum Ledger {
     Unreadable,
 }
 
-fn read_ledger(folder: &Path) -> Ledger {
+pub(crate) fn read_ledger(folder: &Path) -> Ledger {
     let Ok(text) = std::fs::read_to_string(folder.join(LEDGER)) else { return Ledger::Empty };
     match serde_json::from_str::<Value>(&text) {
         Ok(Value::Object(map)) if map.is_empty() => Ledger::Empty,

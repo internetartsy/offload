@@ -33,26 +33,26 @@ pub struct License {
     pub issued_at: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LicenseError {
     /// Not a token at all, or not one this app can read.
+    #[error("That doesn't look like an Offload license.")]
     Malformed,
     /// Not signed by the checkout Worker (or changed after signing).
+    #[error("That license isn't valid for Offload.")]
     BadSignature,
     /// A real license that has ended; carries the end date (YYYY-MM-DD).
+    #[error("Your plan ended on {0}. Renew it to keep using cloud backup.")]
     Expired(String),
     /// Nothing saved yet.
+    #[error("Cloud backup is part of the paid plans.")]
     Missing,
 }
 
 impl LicenseError {
+    /// The sentence the window shows; the same as `Display`.
     pub fn message(&self) -> String {
-        match self {
-            LicenseError::Malformed => "That doesn't look like an Offload license.".into(),
-            LicenseError::BadSignature => "That license isn't valid for Offload.".into(),
-            LicenseError::Expired(day) => format!("Your plan ended on {day}. Renew it to keep using cloud backup."),
-            LicenseError::Missing => "Cloud backup is part of the paid plans.".into(),
-        }
+        self.to_string()
     }
 }
 

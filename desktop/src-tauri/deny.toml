@@ -1,0 +1,50 @@
+# cargo-deny: run `cargo deny check licenses bans sources` here (npm run
+# deny). It checks every Rust crate Offload pulls in for licences (the same
+# list as about.toml), wildcard versions, and crates that come from anywhere
+# but crates.io. Security advisories stay with cargo-audit and its accepted
+# list in .cargo/audit.toml, so there is one list to keep, not two.
+[graph]
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+]
+
+[licenses]
+# Keep in step with `accepted` in about.toml.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "BSL-1.0",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+    "0BSD",
+    "MIT-0",
+    "Unlicense",
+    "OpenSSL",
+]
+confidence-threshold = 0.9
+
+# nom-exif names a LICENSE file instead of a licence id; the file is MIT.
+[[licenses.clarify]]
+crate = "nom-exif"
+expression = "MIT"
+license-files = [{ path = "LICENSE", hash = 0x0 }]
+
+[bans]
+# Two versions of one crate are common in a Tauri tree; report them, don't fail.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

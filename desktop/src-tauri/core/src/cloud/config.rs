@@ -24,6 +24,18 @@ pub enum Kind {
     },
     /// A folder: a mounted NAS share, an external drive, a synced cloud folder.
     Folder { path: String },
+    /// A NAS or server over SSH (SFTP), signed in with an SSH key rather than
+    /// a password: `key` is the private key's path, empty for the keys and
+    /// agent `ssh` already uses. The server must already be in known_hosts.
+    /// macOS and Linux only (it drives the system `ssh`).
+    Sftp {
+        endpoint: String,
+        user: String,
+        #[serde(default)]
+        key: String,
+        #[serde(default)]
+        root: String,
+    },
     /// A Google Drive, signed in through the browser. `account` is the
     /// address shown in the window; the refresh token is the keychain secret.
     /// `root` is the folder in My Drive (Offload unless they name another).
@@ -44,7 +56,7 @@ pub struct Destination {
 
 impl Destination {
     pub fn needs_secret(&self) -> bool {
-        !matches!(self.kind, Kind::Folder { .. })
+        !matches!(self.kind, Kind::Folder { .. } | Kind::Sftp { .. })
     }
 
     /// One line for the window: "WebDAV · cloud.example.com".
@@ -54,6 +66,7 @@ impl Destination {
             Kind::S3 { endpoint, bucket, .. } if endpoint.is_empty() => format!("S3 · {bucket}"),
             Kind::S3 { endpoint, bucket, .. } => format!("S3 · {bucket} on {}", host(endpoint)),
             Kind::Folder { path } => format!("Folder · {path}"),
+            Kind::Sftp { endpoint, user, .. } => format!("SFTP · {user}@{}", host(endpoint)),
             Kind::GoogleDrive { account, .. } => format!("Google Drive · {account}"),
         }
     }
@@ -81,6 +94,18 @@ impl Destination {
             Kind::Folder { path } => {
                 if !Path::new(path).is_absolute() {
                     return Err("Choose a folder.".into());
+                }
+            }
+            Kind::Sftp { endpoint, user, key, .. } => {
+                let host = endpoint.trim().strip_prefix("ssh://").unwrap_or(endpoint.trim());
+                if host.is_empty() || user.trim().is_empty() {
+                    return Err("Enter the server and the user name.".into());
+                }
+                if host.contains('@') || host.contains('/') {
+                    return Err("Enter only the server's name or address (and :port); the user name has its own box.".into());
+                }
+                if !key.trim().is_empty() && !Path::new(key.trim()).is_absolute() {
+                    return Err("Choose the SSH key file, or leave it empty to use your usual SSH keys.".into());
                 }
             }
             Kind::GoogleDrive { account, .. } => {
@@ -337,6 +362,28 @@ mod tests {
         let err = webdav_at("https://mic:hunter22@dav.example.com/dav").validate().unwrap_err();
         assert!(err.contains("keychain") && !err.contains("hunter22"), "{err}");
         assert_eq!(webdav_at("https://mic:hunter22@dav.example.com/dav").label(), "WebDAV · dav.example.com");
+    }
+
+    #[test]
+    fn sftp_needs_a_server_and_user_and_no_password() {
+        let sftp = |endpoint: &str, user: &str, key: &str| Destination {
+            id: "s1".into(),
+            name: "Home NAS".into(),
+            kind: Kind::Sftp { endpoint: endpoint.into(), user: user.into(), key: key.into(), root: "/Footage".into() },
+        };
+        let ok = sftp("nas.local:2222", "mic", "");
+        ok.validate().unwrap();
+        assert!(!ok.needs_secret(), "SFTP signs in with an SSH key, not a saved password");
+        assert_eq!(ok.label(), "SFTP · mic@nas.local:2222");
+        sftp("ssh://nas.local", "mic", "/Users/mic/.ssh/id_ed25519").validate().unwrap();
+        assert!(sftp("", "mic", "").validate().unwrap_err().contains("server"));
+        assert!(sftp("mic@nas.local", "mic", "").validate().unwrap_err().contains("own box"));
+        assert!(sftp("nas.local", "mic", "id_ed25519").validate().unwrap_err().contains("key file"));
+
+        // Saved and read back like the others, with nothing secret in the file.
+        let json = serde_json::to_value(&ok).unwrap();
+        assert_eq!(json["kind"], "sftp");
+        assert_eq!(serde_json::from_value::<Destination>(json).unwrap(), ok);
     }
 
     #[test]

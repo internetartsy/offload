@@ -41,6 +41,7 @@ use super::pairing::WifiCredentials;
 use super::wifi;
 
 mod clock;
+mod pieces;
 mod connect;
 mod dji;
 mod plan;
@@ -51,6 +52,7 @@ pub use dji::{quote_path, DjiSource, HANDSHAKE_WINDOW};
 pub use store::{may_remove_from_card, safe_name};
 use clock::chrono_like_now;
 use store::{part_path, unique};
+pub use pieces::Parallel;
 
 pub const LEDGER: &str = ".osmorelay-copied.json";
 const STEPS: [(&str, &str); 4] = [
@@ -157,6 +159,13 @@ pub struct Environment {
     /// starting a file once the month's count (in `dir`, see `crate::usage`)
     /// reaches `cap`, and records each finished copy toward that count.
     pub free_cap: Option<FreeCap>,
+    /// Put this computer back on the Wi-Fi it was on before the camera's,
+    /// once the job ends for any reason (finished, stopped, failed, or the
+    /// camera dropped). Tests pass one that does nothing.
+    pub rejoin: Box<dyn Fn(&Log) + Send + Sync>,
+    /// Fetch big fresh files as a few byte ranges at once while the camera
+    /// honours ranges; [`Parallel::OFF`] keeps every file to one stream.
+    pub parallel: Parallel,
 }
 
 /// The free plan's monthly copy cap and where its count is kept
@@ -223,6 +232,10 @@ pub fn real_environment(destination: PathBuf, sort_mode: SortMode, identity: Str
         log_file: None,
         mirror: None,
         free_cap: None,
+        rejoin: Box::new(|log| {
+            wifi::go_back_to_previous(&|m| log(m));
+        }),
+        parallel: Parallel::default(),
     }
 }
 
@@ -280,6 +293,8 @@ pub struct FileState {
     /// `Some(true)` once the second copy is saved, `Some(false)` if it failed;
     /// `None` when there is no second folder.
     pub mirrored: Option<bool>,
+    /// Where the second copy landed, for the check after the last file.
+    pub mirror_local: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -364,6 +379,20 @@ fn mb(bytes: u64) -> f64 {
     bytes as f64 / 1_000_000.0
 }
 
+/// "1.2 GB" (decimal units, as camera and drive makers use).
+pub(crate) fn size(bytes: u64) -> String {
+    bytesize::ByteSize::b(bytes).display().si().to_string()
+}
+
+/// "2m 3s 456ms", to the millisecond.
+pub(crate) fn took(secs: f64) -> String {
+    let ms = (secs.max(0.0) * 1000.0).round();
+    // Whole milliseconds, never negative, so the cast can't wrap.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let d = Duration::from_millis(ms as u64);
+    if d.is_zero() { "0ms".into() } else { humantime::format_duration(d).to_string() }
+}
+
 struct Inner {
     camera_id: String,
     camera_name: String,
@@ -372,6 +401,9 @@ struct Inner {
     started_at: f64,
     state: Mutex<State>,
     cancel: AtomicBool,
+    /// Set once the camera answers a range with the whole file: every later
+    /// file in this job goes as one stream.
+    no_ranges: AtomicBool,
     timing: Mutex<Timing>,
     ledger: Mutex<LedgerCache>,
     /// Called after every change to `state` (see [`Offload::on_change`]).
@@ -458,6 +490,7 @@ impl Offload {
                     capped: false,
                 }),
                 cancel: AtomicBool::new(false),
+                no_ranges: AtomicBool::new(false),
                 watcher: Mutex::new(None),
                 timing: Mutex::new(Timing::default()),
                 ledger: Mutex::new(LedgerCache::default()),
@@ -741,6 +774,7 @@ impl Offload {
         if let Some(mut p) = pairing {
             p.close();
         }
+        (self.inner.env.rejoin)(&self.logger());
     }
 
     fn take_source(&self) -> Option<Box<dyn MediaSource>> {
@@ -761,6 +795,20 @@ impl Offload {
 // The open media source per job, kept outside the job's lock so a long
 // listing or keep-alive never blocks the interface's polling.
 static SOURCES: std::sync::LazyLock<Mutex<HashMap<usize, Box<dyn MediaSource>>>> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+#[cfg(test)]
+mod size_tests {
+    use super::{size, took};
+
+    #[test]
+    fn sizes_and_times_read_plainly() {
+        assert_eq!(size(1_234_000_000), "1.2 GB");
+        assert_eq!(size(512), "512 B");
+        assert_eq!(took(123.4567), "2m 3s 457ms");
+        assert_eq!(took(0.0), "0ms");
+        assert_eq!(took(-1.0), "0ms");
+    }
+}
 
 #[cfg(test)]
 mod tests {

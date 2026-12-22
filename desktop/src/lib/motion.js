@@ -19,7 +19,8 @@ export const DURATION = { quick: 160, base: 240, slow: 320 };
 
 /** Settle without bounce, for anything that enters or grows. */
 export const settle = quartOut;
-/** A small overshoot, for the one thing that should feel alive (a result arriving). */
+/** A small overshoot, for the one thing that should feel alive (a result arriving).
+ * @public Kept for that one place, though nothing uses it yet. */
 export const lift = backOut;
 
 /** `fly` parameters for item `i` of a list that arrives together. */
