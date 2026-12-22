@@ -11,6 +11,23 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-21
 
+- **The waveform is the engine's, not the window's.** `camera::waveform`
+  decodes the clip's audio with symphonia (AAC and PCM in MP4/MOV only, to
+  keep the build small), keeps a peak per 10 ms and folds them into 600 bars
+  scaled to the loudest. wavesurfer.js only draws those peaks and follows the
+  `<video>`; it never fetches or decodes the file, which on a 4K clip would
+  load gigabytes into the window. A clip it can't read gets no waveform, not
+  an error. The fixture `fixtures/audio/quiet-then-tone.mp4` is one silent
+  second then a 440 Hz tone, made with ffmpeg; the tests don't need ffmpeg.
+
+- **The photo viewer opens only JPEG and PNG from a save folder.**
+  `saved::saved_photo` checks each path the same way as a clip for the
+  preview, then `allow_photos` adds it to the asset scope (which starts
+  empty); the window's `img-src` now allows the asset protocol for this.
+  DNG and HEIC are left to the person's photo app because not every webview
+  can show them. PhotoSwipe needs each photo's size, so the viewer opens with
+  a placeholder size and corrects each one as it loads.
+
 - **SFTP backup is key-only, strict about the server, and macOS/Linux only.**
   `Kind::Sftp` stores no password (`needs_secret` false): opendal's SFTP drives
   the system `ssh`, so it signs in with the person's key or agent, and
