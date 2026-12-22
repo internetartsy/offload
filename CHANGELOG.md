@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-22 — Find near-duplicate photos in a save folder (#PR)
+### 2026-12-22 — Find near-duplicate photos in a save folder (#100)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - The engine can now group look-alike photos (a burst, or one shot copied from two cards) with image_hasher, so the person can pick the keeper. Read only: it never deletes or moves a photo. JPG only; videos need a frame reader Offload doesn't have yet. There is no screen for it yet: the window can call `find_similar_photos`, and the button comes with the Find my drives screen work.
 
