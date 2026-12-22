@@ -17,7 +17,7 @@ impl Offload {
             let mut st = self.state();
             st.files = media
                 .into_iter()
-                .map(|media| FileState { media, status: Status::Queued, received: 0, local: None, error: None, stop_requested: false, verified: false, mirrored: None })
+                .map(|media| FileState { media, status: Status::Queued, received: 0, local: None, error: None, stop_requested: false, verified: false, mirrored: None, mirror_local: None })
                 .collect();
         }
         self.mark_existing();

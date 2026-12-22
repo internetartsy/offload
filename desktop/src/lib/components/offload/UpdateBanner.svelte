@@ -5,12 +5,16 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Progress } from "$lib/components/ui/progress/index.js";
   import { installAndRestart } from "$lib/updates.js";
+  import { releaseNotes } from "$lib/notes.js";
 
   /**
    * "Offload X is available": update in place and restart. Waits while a
    * copy is running, so a transfer is never cut off by an update.
    */
   let { update, busy = false, onLater } = $props();
+
+  // Sanitised by releaseNotes: no links, pictures, scripts or attributes.
+  const notes = $derived(releaseNotes(update?.body));
 
   let installing = $state(false);
   let fraction = $state(0);
@@ -34,6 +38,13 @@
       <span class="text-muted-foreground">
         {busy ? "It can install when the current copy finishes." : "Updating keeps your save folder, camera pairing and plan."}
       </span>
+      {#if notes}
+        <details class="mt-1.5">
+          <summary class="cursor-pointer text-[12.5px] text-muted-foreground hover:text-foreground">What's new</summary>
+          <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitised by releaseNotes -->
+          <div class="release-notes mt-1.5 max-h-48 overflow-auto text-[12.5px] leading-5">{@html notes}</div>
+        </details>
+      {/if}
       {#if installing}<Progress value={fraction * 100} class="mt-2 h-1" />{/if}
     </div>
     {#if !installing}
@@ -44,3 +55,14 @@
     {/if}
   </div>
 </div>
+
+<style>
+  .release-notes :global(ul) { list-style: disc; padding-left: 1.1rem; }
+  .release-notes :global(ol) { list-style: decimal; padding-left: 1.1rem; }
+  .release-notes :global(h1),
+  .release-notes :global(h2),
+  .release-notes :global(h3),
+  .release-notes :global(h4) { font-weight: 600; margin-top: 0.4rem; }
+  .release-notes :global(p + p) { margin-top: 0.35rem; }
+  .release-notes :global(code) { font-family: var(--font-mono, monospace); font-size: 0.92em; }
+</style>

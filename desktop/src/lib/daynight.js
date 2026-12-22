@@ -40,7 +40,9 @@ export function applyAppearance(now = new Date()) {
   if (now.getTime() < overrideUntil()) return;
   try {
     localStorage.removeItem(KEY);
-  } catch {}
+  } catch {
+    // storage switched off: the clock still decides
+  }
   if (mode.current !== byClock(now)) setMode(byClock(now));
 }
 
@@ -49,7 +51,9 @@ export function flipAppearance(now = new Date()) {
   setMode(mode.current === "dark" ? "light" : "dark");
   try {
     localStorage.setItem(KEY, String(nextChange(now).getTime()));
-  } catch {}
+  } catch {
+    // storage switched off: the clock still decides
+  }
 }
 
 /** Start following the clock; re-checks every minute and when the window wakes. */

@@ -21,6 +21,11 @@ fn sha256_hex(path: &Path) -> String {
     format!("{:x}", sha2::Sha256::digest(&bytes))
 }
 
+fn blake3_hex(path: &Path) -> String {
+    let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    blake3::hash(&bytes).to_hex().to_string()
+}
+
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("offload-job-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -340,6 +345,10 @@ fn checksum_pass_marks_files_verified_and_records_the_hash() {
         let sum = entry["sha256"].as_str().unwrap_or_else(|| panic!("{key} has no sha256"));
         let saved = entry["local"].as_str().unwrap();
         assert_eq!(sum, &sha256_hex(Path::new(saved)), "{key}: the ledger hash is not the file's hash");
+        // The BLAKE3 marker says this copy was checked with BLAKE3, and it too
+        // must be the real hash of the saved file.
+        let b3 = entry["blake3"].as_str().unwrap_or_else(|| panic!("{key} has no blake3"));
+        assert_eq!(b3, &blake3_hex(Path::new(saved)), "{key}: the ledger blake3 is not the file's hash");
     }
     std::fs::remove_dir_all(&dest).unwrap();
 }
@@ -353,7 +362,7 @@ fn without_the_checksum_pass_nothing_is_marked_verified() {
     let files = snap["files"].as_array().unwrap();
     assert!(files.iter().all(|f| f["verified"] == false));
     let ledger: Value = serde_json::from_str(&std::fs::read_to_string(dest.join(LEDGER)).unwrap()).unwrap();
-    assert!(ledger.as_object().unwrap().values().all(|e| e["sha256"].is_null()));
+    assert!(ledger.as_object().unwrap().values().all(|e| e["sha256"].is_null() && e["blake3"].is_null()));
     std::fs::remove_dir_all(&dest).unwrap();
 }
 
@@ -415,6 +424,38 @@ fn a_resumed_copy_is_never_claimed_as_verified() {
     std::fs::remove_dir_all(&dest).unwrap();
 }
 
+/// The time in a DJI file name (`DJI_YYYYMMDDHHMMSS_…`), read as local time.
+fn shoot_time_in(name: &str) -> Option<i64> {
+    use chrono::TimeZone;
+    let stamp = name.split('_').find(|s| s.len() >= 14 && s[..14].bytes().all(|b| b.is_ascii_digit()))?;
+    let naive = chrono::NaiveDateTime::parse_from_str(&stamp[..14], "%Y%m%d%H%M%S").ok()?;
+    chrono::Local.from_local_datetime(&naive).earliest().map(|t| t.timestamp())
+}
+
+fn modified(path: &Path) -> i64 {
+    let t = std::fs::metadata(path).unwrap().modified().unwrap();
+    t.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
+}
+
+#[test]
+fn saved_clips_keep_the_cameras_shoot_time() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("shoot-time");
+    let snap = run(env_with(&cam, &dest, SortMode::Flat, false));
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    let clips = files_named(&dest, "MP4");
+    let mut dated = 0;
+    for clip in &clips {
+        let name = clip.file_name().unwrap().to_string_lossy().into_owned();
+        if let Some(expected) = shoot_time_in(&name) {
+            assert_eq!(modified(clip), expected, "{name}");
+            dated += 1;
+        }
+    }
+    assert!(dated > 0, "the stand-in camera's clips carry DJI dates");
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
 #[test]
 fn second_folder_gets_its_own_copy_and_never_overwrites() {
     let cam = FakeCamera::start(40_000, None).unwrap();
@@ -430,6 +471,7 @@ fn second_folder_gets_its_own_copy_and_never_overwrites() {
     for f in &main {
         let copy = ssd.join(f.strip_prefix(&dest).unwrap());
         assert_eq!(std::fs::read(&copy).unwrap(), std::fs::read(f).unwrap(), "{}", copy.display());
+        assert_eq!(modified(&copy), modified(f), "the second copy keeps the shoot time: {}", copy.display());
     }
     assert!(snap["files"].as_array().unwrap().iter().all(|f| f["mirrored"] == true));
     assert!(files_named(&ssd, "part").is_empty());
@@ -448,6 +490,23 @@ fn second_folder_gets_its_own_copy_and_never_overwrites() {
     assert_eq!(std::fs::read(&on_drive).unwrap(), b"keep me");
     let stem = on_drive.file_stem().unwrap().to_string_lossy().into_owned();
     assert!(on_drive.with_file_name(format!("{stem}-1.MP4")).exists());
+    std::fs::remove_dir_all(&dest).unwrap();
+    std::fs::remove_dir_all(&ssd).unwrap();
+}
+
+#[test]
+fn with_checks_on_every_second_copy_is_read_back() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let (dest, ssd) = (temp("mirror-check-main"), temp("mirror-check-ssd"));
+    let mut e = env_with(&cam, &dest, SortMode::Flat, true);
+    e.mirror = Some(ssd.clone());
+    let job = job(e);
+    job.join();
+    let snap = job.snapshot();
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert!(snap["files"].as_array().unwrap().iter().all(|f| f["mirrored"] == true));
+    let log: Vec<String> = snap["log"].as_array().unwrap().iter().map(|l| l.as_str().unwrap_or_default().to_string()).collect();
+    assert!(log.iter().any(|l| l.contains("second copies checked: 45 of 45 match")), "{log:#?}");
     std::fs::remove_dir_all(&dest).unwrap();
     std::fs::remove_dir_all(&ssd).unwrap();
 }
@@ -609,5 +668,157 @@ fn snapshot_cost() {
     );
     job.cancel();
     job.join();
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+/// The engine asks for the person's own Wi-Fi back however a copy ends:
+/// finished, cancelled, or never reaching the camera.
+#[test]
+fn the_previous_wifi_is_asked_for_however_the_copy_ends() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let counted = |e: &mut Environment| {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let seen = calls.clone();
+        e.rejoin = Box::new(move |_| {
+            seen.fetch_add(1, Ordering::SeqCst);
+        });
+        calls
+    };
+    let cam = FakeCamera::start(40_000, None).unwrap();
+
+    let dest = temp("rejoin-done");
+    let mut e = env(&cam, &dest, false, false);
+    let calls = counted(&mut e);
+    assert_eq!(run(e)["phase"], "done");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    std::fs::remove_dir_all(&dest).unwrap();
+
+    let dest = temp("rejoin-cancel");
+    let mut e = env(&cam, &dest, false, true);
+    let calls = counted(&mut e);
+    let job = job(e);
+    wait_for(&job, "choosing", |s| s["phase"] == "choosing");
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "not while the copy is still going");
+    job.cancel();
+    job.join();
+    assert_eq!(job.snapshot()["phase"], "cancelled");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    std::fs::remove_dir_all(&dest).unwrap();
+
+    let dest = temp("rejoin-fail");
+    let mut e = env(&cam, &dest, false, false);
+    e.join = Box::new(|_, _| false);
+    e.reachable = Box::new(|| false);
+    e.manual_join_timeout = Duration::from_millis(200);
+    let calls = counted(&mut e);
+    assert_eq!(run(e)["phase"], "error");
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+/// Big files in pieces: every byte right, checked when checks are on, and the
+/// camera really served more than one range at once.
+fn in_pieces(e: &mut Environment) {
+    e.parallel = offload_core::camera::job::Parallel { pieces: 3, min_size: 0 };
+}
+
+#[test]
+fn big_files_arrive_whole_when_fetched_in_pieces() {
+    let cam = FakeCamera::start(300_000, None).unwrap();
+    let dest = temp("pieces");
+    let mut e = env_with(&cam, &dest, SortMode::Flat, true);
+    in_pieces(&mut e);
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(snap["totals"]["copied"], 45);
+    for f in snap["files"].as_array().unwrap() {
+        let path = f["path"].as_str().unwrap();
+        let local = f["local"].as_str().unwrap();
+        assert_eq!(std::fs::read(local).unwrap(), cam.content(path), "{path}");
+        assert_eq!(f["verified"], true, "{path}: checked piece by piece and read back");
+    }
+    assert!(cam.most_at_once.load(std::sync::atomic::Ordering::SeqCst) >= 2, "pieces went at the same time");
+    let log: Vec<&str> = snap["log"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+    // The snapshot shows only the latest 120 log lines; none of them is a fallback.
+    assert!(log.iter().filter(|l| l.contains("in 3 pieces")).count() >= 30, "{log:?}");
+    assert!(!log.iter().any(|l| l.contains("one stream")), "{log:?}");
+    assert!(walk(&dest).iter().all(|p| !p.to_string_lossy().contains(".part")), "no piece or part file is left");
+    // The ledger knows them, so a second connect copies nothing.
+    let mut again = env_with(&cam, &dest, SortMode::Flat, true);
+    in_pieces(&mut again);
+    assert_eq!(run(again)["totals"]["skipped"], 45);
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn a_cut_piece_carries_on_as_one_stream_from_what_arrived_in_order() {
+    // Every file's first GET is cut after 20 KB: with pieces, that is one of them.
+    let cam = FakeCamera::start(300_000, Some(20_000)).unwrap();
+    let dest = temp("piececut");
+    let mut e = env_with(&cam, &dest, SortMode::Flat, false);
+    in_pieces(&mut e);
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!((snap["totals"]["copied"].as_u64(), snap["totals"]["failed"].as_u64()), (Some(45), Some(0)));
+    for f in snap["files"].as_array().unwrap() {
+        assert_eq!(std::fs::read(f["local"].as_str().unwrap()).unwrap(), cam.content(f["path"].as_str().unwrap()));
+    }
+    assert!(snap["log"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().contains("carrying on as one stream")));
+    assert!(walk(&dest).iter().all(|p| !p.to_string_lossy().contains(".part")));
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn a_camera_that_ignores_ranges_gets_one_stream_for_every_file() {
+    let cam = FakeCamera::start(300_000, None).unwrap();
+    cam.ignore_ranges.store(true, std::sync::atomic::Ordering::SeqCst);
+    let dest = temp("noranges");
+    let mut e = env_with(&cam, &dest, SortMode::Flat, true);
+    in_pieces(&mut e);
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done", "{}", snap["error"]);
+    assert_eq!(snap["totals"]["copied"], 45);
+    for f in snap["files"].as_array().unwrap() {
+        assert_eq!(std::fs::read(f["local"].as_str().unwrap()).unwrap(), cam.content(f["path"].as_str().unwrap()));
+        assert_eq!(f["verified"], true);
+    }
+    let log: Vec<&str> = snap["log"].as_array().unwrap().iter().map(|l| l.as_str().unwrap()).collect();
+    assert_eq!(log.iter().filter(|l| l.contains("in 3 pieces")).count(), 1, "tried once, then never again in this job");
+    assert!(log.iter().any(|l| l.contains("does not send parts of a file")));
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn files_under_the_size_stay_one_stream() {
+    let cam = FakeCamera::start(40_000, None).unwrap();
+    let dest = temp("piecesmall");
+    let mut e = env(&cam, &dest, false, false);
+    e.parallel = offload_core::camera::job::Parallel { pieces: 3, min_size: 1 << 20 };
+    let snap = run(e);
+    assert_eq!(snap["phase"], "done");
+    assert!(!snap["log"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().contains("pieces")));
+    assert_eq!(cam.most_at_once.load(std::sync::atomic::Ordering::SeqCst), 1);
+    std::fs::remove_dir_all(&dest).unwrap();
+}
+
+#[test]
+fn cancelling_mid_pieces_leaves_only_a_clean_part_file() {
+    let cam = FakeCamera::start(6_000_000, None).unwrap();
+    let dest = temp("piececancel");
+    let mut e = env(&cam, &dest, false, false);
+    in_pieces(&mut e);
+    let job = job(e);
+    wait_for(&job, "a file in pieces", |s| s["files"].as_array().unwrap().iter().any(|f| f["received"].as_u64().unwrap_or(0) > 0));
+    job.cancel();
+    job.join();
+    assert_eq!(job.snapshot()["phase"], "cancelled");
+    let left = walk(&dest);
+    assert!(left.iter().all(|p| !p.extension().is_some_and(|x| x.to_string_lossy().parse::<u32>().is_ok())), "no piece file is left: {left:?}");
+    for part in left.iter().filter(|p| p.extension().is_some_and(|x| x == "part")) {
+        let name = part.file_name().unwrap().to_string_lossy().trim_end_matches(".part").to_string();
+        let file = job.snapshot()["files"].as_array().unwrap().iter().find(|f| f["name"] == name.as_str()).unwrap().clone();
+        let bytes = std::fs::read(part).unwrap();
+        assert_eq!(&cam.content(file["path"].as_str().unwrap())[..bytes.len()], &bytes[..], "the part file is a clean start of the clip");
+    }
     std::fs::remove_dir_all(&dest).unwrap();
 }

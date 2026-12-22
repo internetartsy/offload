@@ -10,9 +10,9 @@ The two share a palette and nothing else — see [Kept in step with the site](#k
 
 ## The idea in one line
 
-A Mac window, not a web page: record-red sky at the top fading to the window
-background, soft grey cards, ink-black actions, and the camera's REC red used
-only for recording and danger.
+A Mac window, not a web page: warm paper lit from the top of the Transfer
+screen, soft warm-grey cards,
+ink-black actions, and the camera's REC red used only for recording and danger.
 
 ## Tokens
 
@@ -24,30 +24,44 @@ shadcn-svelte picks up the Offload look with no edits.
 
 | Token | Light | Dark | What it is |
 | --- | --- | --- | --- |
-| `--sky-1` | `#f0443a` | `#8f1d17` | top of the hero gradient |
-| `--sky-2` | `#ff8a7a` | `#4a1210` | middle, at 52% |
-| `--sky-3` | `#ffe6e1` | `#1f0c0b` | the fade out, at 84% |
+| `--sky-1` | `#f0443a` | `#8f1d17` | shared with the site; the window no longer paints a red sky |
+| `--sky-2` | `#ff8a7a` | `#4a1210` | as above |
+| `--sky-3` | `#ffe6e1` | `#1f0c0b` | as above |
 | `--rec` | `#e5352b` | `#ff5a5a` | the REC light: recording, errors, destructive |
 | `--ok` | `#22a06b` | `#4cc38a` | finished, verified |
 | `--glow` | `rgb(240 68 58 / 0.4)` | `rgb(230 70 60 / 0.35)` | the red bloom under the primary button |
 
-`.hero-sky` is the gradient itself: `sky-1 → sky-2 52% → sky-3 84% → background`.
-It sits behind the top 620px of the window, `pointer-events: none`,
-`aria-hidden`.
+The Transfer screen's `.hero-sky` backdrop in `App.svelte` is
+`pointer-events: none`, `aria-hidden`, and absent on Settings. It covers the
+window with a white bloom and warm edges in light mode. Dark mode keeps a
+black background with a soft light-orange glow at the edges, not a red wash.
+Photo borders and floating icon tiles use dark surfaces in dark mode.
+
+Below 1024px, both bundled photos sit above the headline and scale with the
+window, with smaller camera and memory-card tiles beside them. On wider
+windows they float at the sides; none of these decorations are hidden.
+
+**It is a wash, not a band.** The old version was a hard red gradient that
+ended in a visible line partway down the window; whatever replaces this must
+keep the window reading as one sheet of paper.
 
 ### Surfaces and text
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `--background` | `#ffffff` | `#0b0c0e` |
+| `--background` | `#faf7f5` | `#080808` |
 | `--foreground` | `#16181b` | `#e8eaed` |
-| `--card` | `#f4f5f6` | `#15171a` |
-| `--muted` | `#eceef0` | `#1c1f23` |
+| `--card` | `#f2ecea` | `#15171a` |
+| `--muted` | `#efe8e5` | `#1c1f23` |
 | `--muted-foreground` | `#6b7178` | `#9aa0a8` |
 | `--primary` | `#0e1012` | `#f2f3f5` |
-| `--primary-foreground` | `#ffffff` | `#0b0c0e` |
-| `--border` / `--input` | `#e4e6e9` | `#262a2f` |
+| `--primary-foreground` | `#ffffff` | `#080808` |
+| `--border` / `--input` | `#ebe3df` | `#262a2f` |
 | `--ring` | `#0e1012` | `#f2f3f5` |
+
+Light's surfaces are **warm**, a hair off white: the window is paper the hero's
+light falls on. White is left to the things that should lift off it — the
+selected toolbar tab, popovers and dialogs.
 
 `--destructive` tracks `--rec`. `--popover` is white in light, `--card` in dark.
 
@@ -96,7 +110,12 @@ toggles in Svelte.
 `success` = tested on hardware, `warning` = untested, `destructive` = not
 supported. The camera picker uses all three, and they come from the camera
 table in `src-tauri/src/camera/support.rs` — never hard-code a verdict in a
-component.
+   component.
+
+Settings presents only the curated DJI Osmo and GoPro models in
+`src/lib/cameras.js`, in two brand tabs. GoPro is labelled "coming soon";
+support and verification still come from the engine catalogue. This does
+not restrict camera detection.
 
 ## Layout
 
@@ -182,17 +201,18 @@ else is named differently because the two have different jobs.
 
 | This repo | offload-site | Value (light) |
 | --- | --- | --- |
-| `--background` | `--bg` | `#ffffff` |
+| `--background` | `--bg` | `#faf7f5` here, `#ffffff` on the site |
 | `--foreground` | `--text` | `#16181b` |
 | `--primary` | `--ink` | `#0e1012` |
 | `--muted-foreground` | `--muted` | `#6b7178` |
-| `--border` | `--line` | `#e4e6e9` |
-| `--muted` | `--card-2` | `#eceef0` |
+| `--border` | `--line` | `#ebe3df` here, `#e4e6e9` on the site |
+| `--muted` | `--card-2` | `#efe8e5` here, `#eceef0` on the site |
 
 **`--card` is the trap.** Both repos have a token by that name and the values
-differ on purpose: `#f4f5f6` here, `#ffffff` on the site. A card here sits on
-a white window, so it is light grey; a card on the site sits on the warm
-`--page` (`#f6f2ef`), so it is white. Making them equal would flatten one of
+differ on purpose: `#f2ecea` here, `#ffffff` on the site. The window's own
+background is the warm paper (close to the site's `--page`, `#f6f2ef`), so a
+card here is a warm grey *on* that paper; a card on the site sits on `--page`
+and so is white. Making them equal would flatten one of
 them. The site also has `--page`, `--chip`, `--faint`, `--card-shadow`,
 `--hero-ink` and `--hero-sub`, which the window has no use for.
 

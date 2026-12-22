@@ -7,7 +7,7 @@
 //! `/v2?storage=N&path=…` with Range support. The file list is the captured
 //! Osmo Pocket 4 Pro manifest (`fixtures/osmosis/op4_45.bin`, compiled in);
 //! file sizes are scaled down so a demo copy takes seconds.
-//! Port of the Python app's `camera/simulator.py` (branch `python`).
+//! Port of the Python app's `camera/simulator.py` (tag `v1.1.1-python`).
 
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -59,6 +59,11 @@ pub struct FakeCamera {
     pub file_size: usize,
     /// Cut each file's first GET after this many bytes, to exercise resume.
     pub drop_after: Option<usize>,
+    /// Answer every GET with the whole file, as a camera without range support would.
+    pub ignore_ranges: AtomicBool,
+    /// The most GETs this camera served at the same moment.
+    pub most_at_once: std::sync::atomic::AtomicUsize,
+    serving: std::sync::atomic::AtomicUsize,
     files: HashSet<String>,
     manifest: Vec<u8>,
     state: Mutex<State>,
@@ -79,6 +84,9 @@ impl FakeCamera {
             poke_port: poke.local_addr()?.port(),
             file_size,
             drop_after,
+            ignore_ranges: AtomicBool::new(false),
+            most_at_once: std::sync::atomic::AtomicUsize::new(0),
+            serving: std::sync::atomic::AtomicUsize::new(0),
             files,
             manifest: DEMO_MANIFEST.to_vec(),
             state: Mutex::new(State { playback: false, session: 0, channel: 0x5000, dropped: HashSet::new() }),
@@ -242,15 +250,19 @@ impl FakeCamera {
         reader.read_line(&mut line)?;
         let mut parts = line.split_whitespace();
         let (method, path) = (parts.next().unwrap_or("").to_string(), parts.next().unwrap_or("").to_string());
-        let mut start = 0usize;
+        let mut range: Option<(usize, Option<usize>)> = None;
         loop {
             let mut h = String::new();
             if reader.read_line(&mut h)? == 0 || h.trim().is_empty() {
                 break;
             }
             if let Some(v) = h.trim().strip_prefix("Range: bytes=") {
-                start = v.split('-').next().and_then(|s| s.parse().ok()).unwrap_or(0);
+                let (first, last) = v.split_once('-').unwrap_or((v, ""));
+                range = Some((first.parse().unwrap_or(0), last.parse().ok()));
             }
+        }
+        if self.ignore_ranges.load(Ordering::SeqCst) {
+            range = None;
         }
         let mut out = stream;
         let Some(file) = self.target(&path) else {
@@ -260,8 +272,15 @@ impl FakeCamera {
             return out.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", self.file_size).as_bytes());
         }
         let body = self.content(&file);
-        let chunk = &body[start.min(body.len())..];
-        let status = if start > 0 { "206 Partial Content" } else { "200 OK" };
+        let (start, end) = match range {
+            Some((first, last)) => (first.min(body.len()), last.map_or(body.len(), |l| (l + 1).min(body.len()))),
+            None => (0, body.len()),
+        };
+        let chunk = &body[start..end.max(start)];
+        let status = if range.is_some() { "206 Partial Content" } else { "200 OK" };
+        let now = self.serving.fetch_add(1, Ordering::SeqCst) + 1;
+        self.most_at_once.fetch_max(now, Ordering::SeqCst);
+        let _served = Served(&self.serving);
         out.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\n\r\n", chunk.len()).as_bytes())?;
         let cut = {
             let mut st = self.state.lock().unwrap();
@@ -279,6 +298,15 @@ impl FakeCamera {
             std::thread::sleep(Duration::from_millis(4)); // camera-like pacing so progress is visible
         }
         Ok(())
+    }
+}
+
+/// Counts a GET as finished however `serve` returns.
+struct Served<'a>(&'a std::sync::atomic::AtomicUsize);
+
+impl Drop for Served<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -370,5 +398,8 @@ pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, 
         choose,
         log_file: None,
         mirror: None,
+        free_cap: None,
+        rejoin: Box::new(|_| {}),
+        parallel: offload_core::camera::job::Parallel::OFF,
     }
 }

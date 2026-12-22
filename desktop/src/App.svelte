@@ -1,5 +1,6 @@
 <script>
   // Offload's screens. Talks to the Rust engine only through $lib/native.js.
+  import { tick } from "svelte";
   import { ModeWatcher } from "mode-watcher";
   import { toast } from "svelte-sonner";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
@@ -11,8 +12,12 @@
   import SettingsPanel from "$lib/components/offload/SettingsPanel.svelte";
   import FeedbackDialog from "$lib/components/offload/FeedbackDialog.svelte";
   import UpdateBanner from "$lib/components/offload/UpdateBanner.svelte";
+  import LicensesDialog from "$lib/components/offload/LicensesDialog.svelte";
+  import { guideSeen, startGuide } from "$lib/guide.js";
   import { checkForUpdate } from "$lib/updates.js";
   import { viewport } from "$lib/layout.svelte.js";
+  import { track } from "$lib/usage.js";
+  import { os } from "$lib/platform.js";
 
   const TERMINAL = new Set(["done", "error", "cancelled"]);
 
@@ -25,16 +30,86 @@
   let asking = $state(null); // the camera whose save folder is being chosen
   let tab = $state("transfer"); // "transfer" | "settings"
   let showFeedback = $state(false);
+  let showLicences = $state(false);
+  let showPalette = $state(false);
 
-  // Cmd+, (macOS) or Ctrl+, (Windows/Linux) flips to the Settings tab and back.
+  // Cmd+, (macOS) or Ctrl+, (Windows/Linux) flips to the Settings tab and back;
+  // Cmd+K or Ctrl+K opens the command palette.
   function handleKeydown(e) {
     if ((e.metaKey || e.ctrlKey) && e.key === ",") {
       e.preventDefault();
       tab = tab === "settings" ? "transfer" : "settings";
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      showPalette = true;
     }
   }
 
-  appVersion().then((v) => (version = v)).catch(() => {});
+  // The command palette's pick (ids from $lib/commands.js).
+  async function runCommand(id) {
+    if (id.startsWith("settings-") || id === "find-clip") {
+      tab = "settings";
+      await tick();
+      const target = document.getElementById(id === "find-clip" ? "settings-storage" : id);
+      target?.scrollIntoView({ block: "start" });
+      if (id === "find-clip") document.getElementById("history-query")?.focus();
+      return;
+    }
+    if (id === "tab-transfer" || id === "find-camera") {
+      tab = "transfer";
+      await tick();
+      if (id === "find-camera") window.dispatchEvent(new CustomEvent("offload:find-camera"));
+      return;
+    }
+    if (id === "updates") lookForUpdate(true);
+    else if (id === "feedback") showFeedback = true;
+    else if (id === "licences") showLicences = true;
+    else if (id === "guide") showGuide();
+  }
+
+
+  // Usage data: only when the person turned it on in Settings → General, and
+  // only the three events in $lib/usage.js. Read fresh each time, so turning
+  // it off stops the next event.
+  async function usage(name) {
+    if (!inTauri) return;
+    try {
+      const { share_usage } = await api.settings();
+      await track(name, { enabled: share_usage === true, version, os });
+    } catch {
+      // never in the person's way
+    }
+  }
+  appVersion()
+    .then((v) => {
+      version = v;
+      usage("app_opened");
+    })
+    .catch(() => {});
+  let lastPhase = "idle";
+  $effect(() => {
+    const phase = offload.phase;
+    if (phase !== lastPhase && (phase === "done" || phase === "error")) usage(phase === "done" ? "copy_finished" : "copy_failed");
+    if (phase !== lastPhase && phase === "done") celebrate(/** @type {any} */ (offload).totals);
+    lastPhase = phase;
+  });
+
+  // A short burst of confetti when a card is done with every clip copied.
+  // Never with reduced motion, never for a copy that had nothing new or had
+  // problems, and loaded only then, so it costs the first screen nothing.
+  async function celebrate(totals) {
+    if (!(totals?.copied > 0) || totals?.failed > 0) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try {
+      const { default: confetti } = await import("canvas-confetti");
+      // No worker: the window's CSP allows no blob: workers.
+      const burst = confetti.create(undefined, { resize: true, useWorker: false, disableForReducedMotion: true });
+      await burst({ particleCount: 90, spread: 70, startVelocity: 38, origin: { y: 0.7 } });
+      burst.reset();
+    } catch {
+      // a nicety: never in the way of the result
+    }
+  }
 
   // Updates: checked quietly at launch and every 6 hours; by hand from the footer.
   let update = $state(null);
@@ -105,6 +180,29 @@
   const busy = $derived(offload.phase !== "idle" && !TERMINAL.has(offload.phase));
   const showOffload = $derived(offload.phase !== "idle" && !leaving && !(dismissed && TERMINAL.has(offload.phase)));
 
+  // First-run guide: once, on the first launch, when the start screen is up.
+  // Settings has "Show the guide again".
+  let guiding = false;
+  async function showGuide() {
+    if (guiding) return;
+    guiding = true;
+    tab = "transfer";
+    await tick();
+    try {
+      await startGuide();
+    } catch {
+      // the guide is a nicety: if it can't load, the app carries on as it is
+    } finally {
+      guiding = false;
+    }
+  }
+  let guideOffered = false;
+  $effect(() => {
+    if (guideOffered || showOffload || tab !== "transfer" || guideSeen()) return;
+    guideOffered = true;
+    setTimeout(showGuide, 600); // after the start screen's entrance
+  });
+
   async function start(cam) {
     dismissed = false;
     leaving = false;
@@ -145,18 +243,20 @@
 <Toaster position="bottom-center" offset={48} />
 
 <!-- The window: a fixed toolbar, one scrolling content pane, a status bar. -->
-<div class="relative grid h-full grid-rows-[auto_minmax(0,1fr)_auto]">
-  <!-- The red sky is the Transfer screen's; Settings reads better on plain ground. -->
+<div class="relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
+  <!-- The hero's light is the Transfer screen's; Settings keeps a plain surface. -->
   {#if tab === "transfer"}
-    <div class="hero-sky pointer-events-none absolute inset-x-0 top-0 h-[620px] max-h-full" aria-hidden="true"></div>
+    <!-- -z-10: the wash is the bottom layer. Above it the stills keep their own
+         colour; anything that lights them would read as a dull photo. -->
+    <div class="hero-sky pointer-events-none absolute inset-0 -z-10" aria-hidden="true"></div>
   {/if}
-  <AppHeader {busy} bind:tab />
+  <AppHeader {busy} bind:tab onFeedback={() => (showFeedback = true)} />
 
-  <main class="pane relative min-h-0">
+  <main class="pane relative min-h-0 min-w-0">
     {#if update}<UpdateBanner {update} {busy} onLater={() => (update = null)} />{/if}
     {#if tab === "settings"}
       <div class="safe-x mx-auto w-full py-6 sm:py-8" style="--gutter: 1.25rem; max-width: {viewport.columnMax}px">
-        <SettingsPanel {busy} />
+        <SettingsPanel {busy} onShowGuide={showGuide} onShowLicences={() => (showLicences = true)} />
       </div>
     {/if}
     <!-- Hidden, not removed, on the Settings tab so a running copy's screen keeps its place. -->
@@ -165,10 +265,10 @@
       <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
     {:else}
       {#if leaving && busy}
-        <div class="mb-4 text-center text-[13px] text-white/85" role="status">Stopping the last connection…</div>
+        <div class="mb-4 text-center text-[13px] text-muted-foreground" role="status">Stopping the last connection…</div>
       {/if}
       {#if !inTauri}
-        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900" role="alert">{OUTSIDE_APP}</div>
+        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200" role="alert">{OUTSIDE_APP}</div>
       {/if}
       <CameraPicker {capabilities} onConnect={(cam) => (asking = cam)} onScanned={refreshCapabilities} {busy} />
     {/if}
@@ -179,14 +279,32 @@
     <SaveDialog camera={asking} onConfirm={() => start(asking)} onCancel={() => (asking = null)} />
   {/if}
 
+  {#if showLicences}
+    <LicensesDialog onClose={() => (showLicences = false)} />
+  {/if}
+
+  {#if showPalette}
+    {#await import("$lib/components/offload/CommandPalette.svelte") then { default: CommandPalette }}
+      <CommandPalette {busy} onRun={runCommand} onClose={() => (showPalette = false)} />
+    {/await}
+  {/if}
+
   {#if showFeedback}
     <FeedbackDialog {capabilities} {version} onClose={() => (showFeedback = false)} />
   {/if}
 
   <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>Copy only: your camera's clips stay untouched.</span>
-    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showFeedback = true)}>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showPalette = true)} title="Search actions and settings">
+      Search <kbd class="font-sans">{os === "macos" ? "⌘K" : "Ctrl+K"}</kbd>
+    </button>
+    <span>•</span>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" data-guide="feedback" onclick={() => (showFeedback = true)}>
       Feedback
+    </button>
+    <span>•</span>
+    <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showLicences = true)}>
+      Licences
     </button>
     <span>•</span>
     <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60" disabled={checking || !inTauri} onclick={() => lookForUpdate(true)}>

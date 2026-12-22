@@ -1,4 +1,5 @@
 <script>
+  import { animateList } from "$lib/animate.js";
   import Plus from "@lucide/svelte/icons/plus";
   import Folder from "@lucide/svelte/icons/folder";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -8,6 +9,7 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
   import { api } from "$lib/native.js";
+  import { os } from "$lib/platform.js";
 
   /**
    * The saved cloud destinations and the form that adds one. Shared by the
@@ -24,15 +26,19 @@
   let busy = $state(false);
   let adding = $state(false);
   let kind = $state("webdav");
-  let form = $state({ name: "", endpoint: "", username: "", root: "Offload", region: "auto", bucket: "", access_key_id: "", path: "" });
+  let form = $state({ name: "", endpoint: "", username: "", root: "Offload", region: "auto", bucket: "", access_key_id: "", path: "", key: "" });
   let secret = $state("");
 
   const KINDS = [
     ["webdav", "WebDAV / Nextcloud"],
     ["s3", "S3 / R2 / MinIO"],
     ["folder", "Folder / NAS"],
+    // SFTP drives the system ssh, which the engine only has on macOS and Linux.
+    ...(os === "macos" || os === "linux" ? [["sftp", "SFTP (SSH)"]] : []),
     ["google_drive", "Google Drive"],
   ];
+  // Kinds that sign in without a password Offload keeps.
+  const NO_SECRET = new Set(["folder", "sftp"]);
 
   // Google Drive: the sign-in happens in the browser; this waits for it.
   let signingIn = $state(false);
@@ -66,7 +72,7 @@
   }
 
   function reset() {
-    form = { name: "", endpoint: "", username: "", root: "Offload", region: "auto", bucket: "", access_key_id: "", path: "" };
+    form = { name: "", endpoint: "", username: "", root: "Offload", region: "auto", bucket: "", access_key_id: "", path: "", key: "" };
     secret = "";
     adding = false;
   }
@@ -104,8 +110,10 @@
         ? { id: "", name: form.name, kind, endpoint: form.endpoint.trim(), username: form.username.trim(), root: form.root }
         : kind === "s3"
           ? { id: "", name: form.name, kind, endpoint: form.endpoint.trim(), region: form.region.trim(), bucket: form.bucket.trim(), access_key_id: form.access_key_id.trim(), root: form.root }
-          : { id: "", name: form.name, kind, path: form.path };
-    const saved = await act(() => api.cloudSaveDestination(destination, kind === "folder" ? null : secret));
+          : kind === "sftp"
+            ? { id: "", name: form.name, kind, endpoint: form.endpoint.trim(), user: form.username.trim(), key: form.key.trim(), root: form.root }
+            : { id: "", name: form.name, kind, path: form.path };
+    const saved = await act(() => api.cloudSaveDestination(destination, NO_SECRET.has(kind) ? null : secret));
     if (!saved) return;
     reset();
     selected = saved.id;
@@ -133,7 +141,7 @@
       {/each}
     </RadioGroup.Root>
   {:else}
-    <ul class="grid gap-1">
+    <ul class="grid gap-1" use:animateList>
       {#each destinations as d (d.id)}
         <li class="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-muted/60">
           <span class="min-w-0 flex-1">
@@ -195,6 +203,13 @@
         <label class="grid gap-1 text-[12.5px]">Access key ID<input class="cloud-input" bind:value={form.access_key_id} /></label>
         <label class="grid gap-1 text-[12.5px]">Secret access key<input class="cloud-input" type="password" bind:value={secret} /></label>
       </div>
+    {:else if kind === "sftp"}
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label class="grid gap-1 text-[12.5px]">Server<input class="cloud-input" bind:value={form.endpoint} placeholder="nas.local or nas.local:2222" autocomplete="off" spellcheck="false" /></label>
+        <label class="grid gap-1 text-[12.5px]">User name<input class="cloud-input" bind:value={form.username} autocomplete="username" /></label>
+      </div>
+      <label class="grid gap-1 text-[12.5px]">SSH key file (empty for your usual keys)<input class="cloud-input font-mono" bind:value={form.key} placeholder="/Users/you/.ssh/id_ed25519" autocomplete="off" spellcheck="false" /></label>
+      <p class="text-[12px] text-muted-foreground">Signs in with your SSH key; no password is kept. Connect to the server once with ssh in Terminal first, so it's a server this computer already trusts.</p>
     {:else}
       <div class="flex items-center gap-2">
         <code class="min-w-0 flex-1 truncate rounded-md border px-2 py-1.5 font-mono text-[12px]">{form.path || "No folder chosen"}</code>
@@ -203,7 +218,7 @@
     {/if}
     {#if kind !== "folder" && kind !== "google_drive"}
       <label class="grid gap-1 text-[12.5px]">Folder on the server<input class="cloud-input" bind:value={form.root} /></label>
-      <p class="text-[12px] text-muted-foreground">The password is kept in this computer's keychain, never in Offload's settings.</p>
+      {#if kind !== "sftp"}<p class="text-[12px] text-muted-foreground">The password is kept in this computer's keychain, never in Offload's settings.</p>{/if}
     {/if}
     {#if kind !== "google_drive"}
     <div class="flex gap-2">

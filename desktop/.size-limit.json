@@ -1,0 +1,5 @@
+[
+  { "name": "First screen code", "path": "dist/assets/index-*.js", "limit": "185 kB" },
+  { "name": "Styles", "path": "dist/assets/*.css", "limit": "31 kB" },
+  { "name": "All screen code, map and charts included", "path": "dist/assets/*.js", "limit": "655 kB" }
+]
