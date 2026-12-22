@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — Turn a clip's speech into subtitles (#PR)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
+- The engine can turn a saved clip's speech into a `.srt` subtitle file beside it, with whisper-rs and a Whisper model file the person picks. Everything runs on the computer: no upload, and Offload downloads no model. It never replaces an existing `.srt` and never touches the clip. Off in normal builds: it needs `--features transcribe` (cmake and a C compiler). No screen yet; the window can call `transcribe_clip`.
+
 ### 2026-12-22 — Find near-duplicate photos in a save folder (#100)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - The engine can now group look-alike photos (a burst, or one shot copied from two cards) with image_hasher, so the person can pick the keeper. Read only: it never deletes or moves a photo. JPG only; videos need a frame reader Offload doesn't have yet. There is no screen for it yet: the window can call `find_similar_photos`, and the button comes with the Find my drives screen work.
