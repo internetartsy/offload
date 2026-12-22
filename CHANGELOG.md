@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-22 — Find my drives, and find look-alike photos (#PR)
+### 2026-12-22 — Find my drives, and find look-alike photos (#103)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
 - Settings → Second copy has a **Find my drives** button: it lists the drives plugged into the computer with their free space, and one tap makes a drive the second copy.
 - Cloud backup has **Find on my network**: it lists WebDAV and SMB servers that answer on the home network (a NAS, Nextcloud). Tapping one opens the add form filled in, so the person only signs in once; the password goes to the system keychain as before. An SMB share is connected in the file manager first, then picked as a folder.
