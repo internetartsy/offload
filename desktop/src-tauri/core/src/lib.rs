@@ -13,3 +13,4 @@ pub mod camera;
 pub mod cloud;
 pub mod license;
 pub mod redact;
+pub mod usage;

@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — Free month, then 30 clips a month; paid features gated (#67)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- The first offload starts a one-month free trial with unlimited clips; after it the free plan copies 30 clips a calendar month. A paid plan copies without limit. "Check each copy" is now a paid feature, in the free month too. Counted on the computer, no prices in the app.
+
 ### 2026-12-22 — One working branch: `master` (#92)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `chore`, `documentation`
 - The `dev` branch is retired. Work branches from `master` and merges back into it; `main` still holds releases. Dependabot's app updates go to `master`.

@@ -98,6 +98,8 @@ const native = {
   cloudSetUploadLimit: (mbitPerSecond) => invoke("cloud_set_upload_limit", { mbitPerSecond }),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),
+  /** What the plan buys: { paid, unlimited, trial:{active, days_left, …}|null, cap, used, features:{…}, license }. For the trial and usage notes and Settings lock badges. */
+  planState: () => invoke("plan_state"),
   /** Motion (gyro) and GPS data in a saved clip; null when it carries none. */
   clipTelemetry: (path) => invoke("clip_telemetry", { path }),
   /** A license key an offload:// link brought, once (null when none). */

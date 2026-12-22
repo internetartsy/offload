@@ -228,6 +228,78 @@ not record task progress — that is what PRs are for.
   Don't loosen this to "any http://" for a NAS reached by a public name; that
   NAS can use https://.
 
+## 2026-12-21
+
+- **The free plan starts with a one-month free trial with unlimited clips;
+  after it, an unpaid install copies `usage::FREE_CLIPS_PER_MONTH` (**30**)
+  clips a calendar month.** Paid stays unlimited. This replaces "30 a month from
+  day one" in the 2026-12-09 entry below; the paid feature set is unchanged
+  (Check each copy, card cleanup and cloud backup stay paid during the trial).
+  The trial lasts `usage::TRIAL_DAYS` (30) days from the **first offload**, not
+  from install, so someone who installs and connects a camera weeks later still
+  gets the whole month. Clips copied during the trial don't count toward the
+  month's 30. The decision is one function, `FreeCap::for_offload`, so the
+  engine still only sees "a cap or no cap" and the trial is tested end to end
+  in `core/tests/plan_gating.rs`.
+- **Trial, monthly limit and auto-lock all work with no internet.** The trial
+  start and the monthly count live in `<data>/usage.json`; the paid licence is
+  the existing offline Ed25519 token, which stops unlocking by itself at its end
+  date, putting the install back on the free plan (the trial already used, so
+  30 a month). *Clock guard:* `usage.json` also keeps the latest time the
+  install has recorded, and the free-plan checks use whichever is later, that
+  or the clock, so setting the clock back gives back neither trial days nor
+  clips. *Trade-offs, accepted for an offline design:* deleting the data folder
+  (or `usage.json`) starts a new trial; a clock set wrongly far ahead ends the
+  trial early and sticks; and the paid licence's end-date check still reads the
+  raw clock, so setting the clock back keeps an expired licence working offline
+  (the guard is deliberately not applied there, so a wrong future clock can
+  never lock out someone who paid).
+
+## 2026-12-09
+
+- **What a paid plan buys changed: the free plan now has a monthly copy cap,
+  and "Check each copy" became paid.** Free: copy up to
+  `usage::FREE_CLIPS_PER_MONTH` (**30**) clips a calendar month, sorted, with
+  pause and resume. Paid: unlimited copying, Check each copy (verify), card
+  cleanup, and cloud backup. *Why 30, and why these four:* the free tier has to
+  be useful enough that a casual user offloading a small shoot never pays, yet
+  tight enough that a working creator — whose cards hold dozens of clips per
+  session — meets it within a shoot or two. 30 is one comfortable small shoot a
+  month. The paid set is exactly the four features that cost the user nothing to
+  gate and clearly add value: the three that already existed (verify, cleanup,
+  cloud) plus removing the cap. Sorting and pause/resume stay free because they
+  are table stakes, not a reason to pay. Change the number in one place
+  (`usage::FREE_CLIPS_PER_MONTH`); the UI reads it, never hard-codes it.
+- **The monthly count lives in `<data>/usage.json`, by UTC calendar month —
+  never in the save folder's copy ledger.** The ledger
+  (`.osmorelay-copied.json`) answers "does this destination already hold this
+  file?" so a copy is never fetched twice; it is per-destination, lives in the
+  footage folder, and the person may move or delete it. The cap needs a count
+  that is per-install, survives a changed save folder, and is nobody's footage.
+  So `usage.rs` keeps its own tiny file. The reset is lazy: a stored count from
+  an earlier month reads as zero, so there is no scheduler to run. The month is
+  UTC, not local, so the boundary is identical on every machine and the reset
+  test is deterministic; a few hours' skew at month-end on a free counter is not
+  worth a time-zone dependency (the crate deliberately has no `chrono`).
+- **The cap stops the job *between* files, never mid-copy.** The free check runs
+  at the top of the transfer loop (`job/transfer.rs`): if the month is at the
+  cap and files are still queued, the rest are marked stopped (with why) and the
+  job ends with the limit flagged in the snapshot. A file already downloading is
+  never interrupted — a half-written `.part` must never be left looking like a
+  cap decision. Each finished fetch bumps the count once; skips and resumes do
+  not (they are not freshly copied bytes). The paid/dev gate is applied once, in
+  `start` (`lib.rs`), by setting `env.free_cap`; the engine itself only sees a
+  cap or no cap, which keeps it testable with temp folders (CLAUDE.md rule 2).
+- **`license::plan_allows(&result, Feature)` is the one place that reads the
+  license result into a yes/no, and it does not touch the Ed25519 check.** The
+  offline signature + end-date verification in `license::verify`/`current` is
+  unchanged; `plan_allows` only maps its `Ok`/`Err` onto the four `Feature`s,
+  all of which unlock together with any running licence. `license::allows(dir,
+  f)` adds the development-build override (debug builds unlock everything, like
+  `cloud::plan`), so the free-plan UI and cap are invisible in a dev or locally
+  licensed build and are exercised by tests, not by eye. Keep new paid features
+  going through `Feature` + `plan_allows`; don't scatter `license.is_ok()`.
+
 ## 2026-12-07
 
 - **Settings is a curated camera list, not the entire engine catalogue.**

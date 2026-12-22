@@ -3,7 +3,7 @@
 //! (`app.py` in the `v1.1.1-python` tag), so the screens port unchanged; `pause`
 //! and `resume` are new.
 
-pub use offload_core::{bundle, camera, cloud, license, redact};
+pub use offload_core::{bundle, camera, cloud, license, redact, usage};
 pub mod feedback;
 
 mod watch;
@@ -132,7 +132,14 @@ fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model:
     };
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
     env.mirror = st.places.secondary_destination();
-    env.verify_checksum = st.places.verify_copies();
+    // Paid features. "Check each copy" is one now, so on the free plan it is
+    // forced off whatever the setting says. Without a running licence the
+    // first offload starts the one-month free trial (unlimited copying); once
+    // it is over the free plan copies up to the monthly cap (`usage`),
+    // enforced in the job between files. All of it is counted on this machine.
+    env.verify_checksum = st.places.verify_copies() && license::allows(&st.data_dir, license::Feature::Verify);
+    let paid = license::allows(&st.data_dir, license::Feature::UnlimitedCopy);
+    env.free_cap = camera::job::FreeCap::for_offload(paid, &st.data_dir, license::now());
     let job = Offload::new(&id, &label, camera_model, env);
     follow(app, job.clone());
     job.start();
@@ -566,6 +573,50 @@ fn license_view(data_dir: &std::path::Path) -> Value {
 #[tauri::command]
 fn license_state(state: Shared) -> Value {
     license_view(&state.lock().unwrap().data_dir)
+}
+
+/// What the current plan buys, for the trial and usage notes and the
+/// Settings lock badges. `paid` is a running licence (or a development
+/// build, via `license::allows`). Without one, `trial` says where the
+/// one-month free trial stands; while it runs `unlimited` is true, and once
+/// it is over `cap` and `used` give the monthly limit. `features` says which
+/// paid switches are unlocked. Nothing here needs the network.
+#[tauri::command]
+fn plan_state(state: Shared) -> Value {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    let now = license::now();
+    let allows = |f| license::allows(&data_dir, f);
+    let paid = allows(license::Feature::UnlimitedCopy);
+    let trial = (!paid).then(|| usage::trial(&data_dir, now));
+    let in_trial = trial.is_some_and(|t| t.active);
+    let unlimited = paid || in_trial;
+    let (cap, used) = if unlimited {
+        (Value::Null, Value::Null)
+    } else {
+        let cap = usage::FREE_CLIPS_PER_MONTH;
+        let used = usage::count(&data_dir, now);
+        (json!(cap), json!(used.min(cap)))
+    };
+    json!({
+        "paid": paid,
+        "unlimited": unlimited,
+        "trial": trial.map(|t| json!({
+            "started": t.started_at.is_some(),
+            "active": t.active,
+            "ends_at": t.ends_at,
+            "days_left": t.days_left,
+            "days": usage::TRIAL_DAYS,
+        })),
+        "cap": cap,
+        "used": used,
+        "features": {
+            "unlimited_copy": unlimited,
+            "verify": allows(license::Feature::Verify),
+            "cleanup": allows(license::Feature::Cleanup),
+            "cloud": allows(license::Feature::Cloud),
+        },
+        "license": license_view(&data_dir),
+    })
 }
 
 /// Turn on a paid plan: a license key (`OFFL-…`, swapped for a token at the
@@ -1140,6 +1191,7 @@ pub fn run() {
             cloud_cancel,
             license_state,
             license_activate,
+            plan_state,
             clip_telemetry,
             copy_text,
             save_support_bundle,

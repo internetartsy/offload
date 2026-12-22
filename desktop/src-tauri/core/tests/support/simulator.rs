@@ -398,6 +398,7 @@ pub fn demo_environment(cam: &Arc<FakeCamera>, destination: std::path::PathBuf, 
         choose,
         log_file: None,
         mirror: None,
+        free_cap: None,
         rejoin: Box::new(|_| {}),
         parallel: offload_core::camera::job::Parallel::OFF,
     }

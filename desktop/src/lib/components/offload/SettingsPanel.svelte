@@ -2,6 +2,8 @@
   import { toast } from "svelte-sonner";
   import { api, inTauri, OUTSIDE_APP } from "$lib/native.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
+  import { Badge } from "$lib/components/ui/badge/index.js";
+  import Lock from "@lucide/svelte/icons/lock";
   import SaveFolder from "./SaveFolder.svelte";
   import SecondCopy from "./SecondCopy.svelte";
   import CloudSettings from "./CloudSettings.svelte";
@@ -44,6 +46,9 @@
   }
 
   let settings = $state(null);
+  // What the plan buys, for the paid-feature lock badges. null until loaded.
+  let plan = $state(null);
+  const verifyLocked = $derived(plan ? !plan.features?.verify : false);
   const mode = $derived(modeOf(settings));
 
   // Two independent switches compose into the engine's four sort modes.
@@ -61,6 +66,11 @@
       settings = await api.settings();
     } catch (e) {
       toast.error(e.message);
+    }
+    try {
+      plan = await api.planState();
+    } catch {
+      /* the switch just stays unlocked if the plan can't be read */
     }
   }
   load();
@@ -187,9 +197,19 @@
   <section class="rounded-2xl border bg-card p-5 shadow-sm">
     <SectionHead icon={ShieldCheck} title="Check each copy" id="verify-label" helpId="verify-help">
       Reads every saved clip back and compares it with what the camera sent, so a damaged copy is fetched again. Adds about a second per GB.
-      {#if settings?.verify_copies}Checked clips are marked Verified; a clip that resumed part-way is saved but can't be checked.{/if}
+      {#if verifyLocked}A paid-plan feature. On the free plan copies are saved without the extra read-back.{:else if settings?.verify_copies}Checked clips are marked Verified; a clip that resumed part-way is saved but can't be checked.{/if}
       {#snippet aside()}
-        <Switch aria-labelledby="verify-label" aria-describedby="verify-help" checked={settings?.verify_copies !== false} disabled={!settings || busy} onCheckedChange={setVerify} />
+        {#if verifyLocked}
+          <Badge variant="muted"><Lock class="mr-1 size-3" />Paid plans</Badge>
+        {:else}
+          <Switch
+            aria-labelledby="verify-label"
+            aria-describedby="verify-help"
+            checked={settings?.verify_copies !== false}
+            disabled={!settings || busy}
+            onCheckedChange={setVerify}
+          />
+        {/if}
       {/snippet}
     </SectionHead>
   </section>

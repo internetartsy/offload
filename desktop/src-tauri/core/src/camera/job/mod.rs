@@ -154,6 +154,11 @@ pub struct Environment {
     /// overwrites: a clash gets `-1`, `-2` … A failure here never fails the
     /// main copy; it is counted and shown.
     pub mirror: Option<PathBuf>,
+    /// The free plan's monthly copy cap, or `None` for a paid (or development)
+    /// install, which copies without limit. When set, the job stops before
+    /// starting a file once the month's count (in `dir`, see `crate::usage`)
+    /// reaches `cap`, and records each finished copy toward that count.
+    pub free_cap: Option<FreeCap>,
     /// Put this computer back on the Wi-Fi it was on before the camera's,
     /// once the job ends for any reason (finished, stopped, failed, or the
     /// camera dropped). Tests pass one that does nothing.
@@ -161,6 +166,29 @@ pub struct Environment {
     /// Fetch big fresh files as a few byte ranges at once while the camera
     /// honours ranges; [`Parallel::OFF`] keeps every file to one stream.
     pub parallel: Parallel,
+}
+
+/// The free plan's monthly copy cap and where its count is kept
+/// (`<data>/usage.json`). Absent on a paid or development install.
+#[derive(Debug, Clone)]
+pub struct FreeCap {
+    pub cap: u32,
+    pub dir: PathBuf,
+}
+
+impl FreeCap {
+    /// The cap for one offload, decided on this machine with no network. A
+    /// paid (or development) install has none. Otherwise this offload counts
+    /// toward the free trial (`crate::usage::begin_trial`, which starts it the
+    /// first time): while the trial runs there is no cap either, and after it
+    /// the cap is [`crate::usage::FREE_CLIPS_PER_MONTH`] clips a month.
+    pub fn for_offload(paid: bool, data_dir: &Path, now: i64) -> Option<Self> {
+        if paid || crate::usage::begin_trial(data_dir, now).active {
+            None
+        } else {
+            Some(Self { cap: crate::usage::FREE_CLIPS_PER_MONTH, dir: data_dir.to_path_buf() })
+        }
+    }
 }
 
 pub fn disk_free(path: &Path) -> u64 {
@@ -203,6 +231,7 @@ pub fn real_environment(destination: PathBuf, sort_mode: SortMode, identity: Str
         cleanup_after_copy: false,
         log_file: None,
         mirror: None,
+        free_cap: None,
         rejoin: Box::new(|log| {
             wifi::go_back_to_previous(&|m| log(m));
         }),
@@ -296,6 +325,14 @@ struct State {
     queue_closed: bool,
     battery_percent: Option<u8>,
     low_battery_warning: bool,
+    /// The free plan's monthly cap, mirrored from `env.free_cap` so the
+    /// snapshot can show it; `None` on a paid or development install.
+    free_cap: Option<u32>,
+    /// Copies counted toward the month so far (seeded from `crate::usage` at
+    /// start, then one per finished copy). Only meaningful when `free_cap` is set.
+    copied_this_month: u32,
+    /// Set when the job stopped before a file because the monthly cap was reached.
+    capped: bool,
 }
 
 fn now() -> f64 {
@@ -419,6 +456,12 @@ pub struct Offload {
 impl Offload {
     pub fn new(camera_id: &str, camera_name: &str, model: CameraModel, env: Environment) -> Self {
         let steps = STEPS.iter().map(|(key, label)| Step { key, label, status: "pending", detail: String::new() }).collect();
+        // Seed the free-plan counter so the cap shows (and is enforced) from
+        // the first phase, not only once copying starts.
+        let (free_cap, copied_this_month) = match &env.free_cap {
+            Some(fc) => (Some(fc.cap), crate::usage::count(&fc.dir, crate::license::now())),
+            None => (None, 0),
+        };
         Self {
             inner: Arc::new(Inner {
                 camera_id: camera_id.into(),
@@ -442,6 +485,9 @@ impl Offload {
                     queue_closed: false,
                     battery_percent: None,
                     low_battery_warning: false,
+                    free_cap,
+                    copied_this_month,
+                    capped: false,
                 }),
                 cancel: AtomicBool::new(false),
                 no_ranges: AtomicBool::new(false),
@@ -607,6 +653,14 @@ impl Offload {
                 "eta_seconds": eta_seconds,
             },
             "files": files,
+            // The free plan's monthly allowance, for the usage meter and the
+            // "Get a plan" prompt; `null` on a paid or development install.
+            "limit": st.free_cap.map(|cap| json!({
+                "cap": cap,
+                "used": st.copied_this_month,
+                "remaining": cap.saturating_sub(st.copied_this_month),
+                "reached": st.capped,
+            })),
             "destination": self.inner.env.destination.to_string_lossy(),
             "started_at": self.inner.started_at,
             "finished_at": st.finished_at,
