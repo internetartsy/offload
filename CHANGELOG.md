@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-22 — Claude and other AI agents can read what Offload copied (#PR)
+### 2026-12-22 — Claude and other AI agents can read what Offload copied (#99)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - A small separate program, `offload-mcp`, answers AI agents over the Model Context Protocol (rmcp, the official Rust SDK). Three tools: list the save folders, total what was copied per camera and folder, and find clips by name, camera or path. Read only: it never opens, moves or deletes a clip, and goes on no network. Not yet bundled with the app; `docs/MCP.md` says how to add it to Claude Desktop or Claude Code.
 
