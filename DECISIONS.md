@@ -98,8 +98,8 @@ not record task progress — that is what PRs are for.
   apps, Billing, Storage, About, as the owner set it. Usage data goes to Umami
   and is off by default (`share_usage` false); only the three events in
   `usage.js` are sent, with the app version and OS, never paths, clip names,
-  camera names or the person's name, and nothing is sent until `UMAMI_HOST`,
-  `UMAMI_SITE` and the CSP `connect-src` are filled in. Final Cut Pro and
+  camera names or the person's name, and nothing is sent unless the build had
+  `VITE_UMAMI_HOST` and `VITE_UMAMI_SITE` (and the CSP allows the host). Final Cut Pro and
   DaVinci Resolve take FCPXML 1.10 (one file, written beside the clips with
   `create_new`, so an older export is never replaced); CapCut and Edits have
   no import format Offload can write, so they get the folder. The licence key
@@ -120,9 +120,13 @@ not record task progress — that is what PRs are for.
   bytes read back, and the whole-file digests come from that read-back. A
   resumed file always goes as one stream. Not measured on a camera yet: three
   connections may be no faster over one Wi-Fi radio, so `Parallel::OFF` turns
-  it off. Pausing AWDL on macOS was left out: `ifconfig awdl0 down` needs
-  administrator rights, Offload runs without them, and macOS turns AWDL back on
-  for AirDrop and Handoff anyway.
+  it off.
+- **Pausing AWDL is opt-in** ("Faster Wi-Fi", macOS, off by default).
+  `ifconfig awdl0 down` needs administrator rights and macOS turns AWDL back
+  on by itself, so one admin prompt per copy starts a root loop that keeps it
+  down and restores it when the job's flag file or Offload's process goes
+  (`camera/awdl.rs`). No privileged helper is installed. Not measured on a
+  camera: it may make no difference.
 
 - **Back on the person's own Wi-Fi after a copy.** Before the first camera
   join the engine notes the network the computer is on (macOS network name,

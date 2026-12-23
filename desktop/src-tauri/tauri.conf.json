@@ -27,7 +27,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://tiles.openfreemap.org; media-src 'self' asset: http://asset.localhost; worker-src blob:; child-src blob:",
+      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://tiles.openfreemap.org https://cloud.umami.is; media-src 'self' asset: http://asset.localhost; worker-src blob:; child-src blob:",
       "assetProtocol": { "enable": true, "scope": [] }
     }
   },
