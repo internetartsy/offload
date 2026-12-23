@@ -31,7 +31,7 @@ fn is_photo(path: &Path) -> bool {
 
 /// The JPGs in `folder` and its sub-folders, sorted by path, at most
 /// `MOST_PHOTOS`. Hidden files (the ledger, `._` files) are left out.
-fn photos(folder: &Path) -> (Vec<PathBuf>, usize) {
+pub(crate) fn photos(folder: &Path) -> (Vec<PathBuf>, usize) {
     let mut found: Vec<PathBuf> = walkdir::WalkDir::new(folder)
         .into_iter()
         .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'))

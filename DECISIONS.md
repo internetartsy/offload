@@ -11,6 +11,13 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-22
 
+- **Photo labels are an opt-in build feature with a model the person picks.**
+  tract-onnx adds about 160 crates, so it sits behind `photo-labels` in core
+  and the app. tract is pinned to 0.22: 0.23 needs Rust 1.91. The tests use a
+  282-byte model in `fixtures/onnx/` (the average of each colour channel), made
+  with the onnx Python package, so they need no download. It labels JPGs only
+  and reads nothing but the save folder the window names.
+
 - **Speech to text is an opt-in build feature with a model the person picks.**
   whisper-rs builds whisper.cpp with cmake at compile time, which every
   contributor and CI runner would otherwise need, so it sits behind the

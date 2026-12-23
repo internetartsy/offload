@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — Label photos with a local image model (#102)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
+- The engine can label the photos in a save folder ("beach", "dog") with tract and an ONNX image classifier the person picks, such as MobileNet. Runs on the computer, goes on no network, downloads no model, and never moves or changes a photo. Off in normal builds: it needs `--features photo-labels`, because tract is large. No screen yet; the window can call `label_photos`.
+
 ### 2026-12-22 — Turn a clip's speech into subtitles (#101)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - The engine can turn a saved clip's speech into a `.srt` subtitle file beside it, with whisper-rs and a Whisper model file the person picks. Everything runs on the computer: no upload, and Offload downloads no model. It never replaces an existing `.srt` and never touches the clip. Off in normal builds: it needs `--features transcribe` (cmake and a C compiler). No screen yet; the window can call `transcribe_clip`.
