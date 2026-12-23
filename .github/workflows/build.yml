@@ -188,6 +188,9 @@ jobs:
           UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           OFFLOAD_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           OFFLOAD_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          # Usage sharing (opt-in in the app). Public values, so repo variables.
+          VITE_UMAMI_HOST: ${{ vars.UMAMI_HOST }}
+          VITE_UMAMI_SITE: ${{ vars.UMAMI_SITE }}
         run: |
           # Tauri signs (and notarizes) whenever these are set, even to "",
           # so export them only when signing is configured.
