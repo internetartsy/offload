@@ -197,7 +197,7 @@
   };
 
   const chip = (active) => [
-    "rounded-md border px-2 py-0.5 text-[12px] font-medium tabular-nums transition-colors",
+    "rounded-md border px-2 py-0.5 text-small font-medium tabular-nums transition-colors",
     active ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-foreground/40",
   ];
 </script>
@@ -219,17 +219,17 @@
       type="search"
       placeholder="Search by name or day"
       aria-label="Search files by name or shoot day"
-      class="h-8 min-w-0 flex-1 rounded-md border bg-background px-2.5 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      class="h-8 min-w-0 flex-1 rounded-md border bg-background px-2.5 text-help outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       onkeydown={(e) => e.key === "Escape" && (query = "")}
     />
     {#if query}
-      <span class="whitespace-nowrap text-[12px] tabular-nums text-muted-foreground">{found.length} found</span>
+      <span class="whitespace-nowrap text-small tabular-nums text-muted-foreground">{found.length} found</span>
     {/if}
   </div>
   <div class="flex items-center gap-1 overflow-x-auto border-b px-2 py-1.5">
     {#each FILTERS as [key, label] (key)}
       <button
-        class={["whitespace-nowrap rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors", filter === key ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground"]}
+        class={["whitespace-nowrap rounded-md px-2.5 py-1 text-help font-medium transition-colors", filter === key ? "bg-background text-foreground" : "text-muted-foreground hover:text-foreground"]}
         onclick={() => (filter = key)}
       >
         {label}<span class="ml-1.5 tabular-nums text-muted-foreground/70">{counts[key]}</span>
@@ -241,7 +241,7 @@
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-2">
       {#if resolutions.length}
         <div class="flex items-center gap-1.5" role="group" aria-label="Resolution">
-          <span class="mr-0.5 text-[12px] text-muted-foreground">Resolution</span>
+          <span class="mr-0.5 text-small text-muted-foreground">Resolution</span>
           <button class={chip(resolution == null)} onclick={() => (resolution = null)}>Any</button>
           {#each resolutions as v (v)}
             <button class={chip(resolution === v)} onclick={() => (resolution = resolution === v ? null : v)}>{v}</button>
@@ -250,7 +250,7 @@
       {/if}
       {#if rates.length}
         <div class="flex items-center gap-1.5" role="group" aria-label="Frame rate">
-          <span class="mr-0.5 text-[12px] text-muted-foreground">Frame rate</span>
+          <span class="mr-0.5 text-small text-muted-foreground">Frame rate</span>
           <button class={chip(fps == null)} onclick={() => (fps = null)}>Any</button>
           {#each rates as v (v)}
             <button class={chip(fps === v)} onclick={() => (fps = fps === v ? null : v)}>{v} fps</button>
@@ -262,12 +262,12 @@
 
   {#if choosing}
     <div class="flex items-center gap-3 border-b px-4 py-2">
-      <label class="flex cursor-pointer items-center gap-2 text-[13px] font-medium">
+      <label class="flex cursor-pointer items-center gap-2 text-help font-medium">
         <Checkbox checked={allShownPicked} onCheckedChange={() => pickShown(!allShownPicked)} disabled={!shownChoosable.length} />
         {allShownPicked ? "Untick" : "Tick"} {shown.length === files.length ? "all" : "these"} ({shownChoosable.length})
       </label>
       {#if picked.size}
-        <button class="text-[12px] text-muted-foreground hover:text-foreground" onclick={() => { touched = true; picked = new Set(); }}>
+        <button class="text-small text-muted-foreground hover:text-foreground" onclick={() => { touched = true; picked = new Set(); }}>
           Clear
         </button>
       {/if}
@@ -283,8 +283,8 @@
               aria-label="Download every new clip from {g.label}"
             />
           {/if}
-          <span class="text-[12px] font-semibold">{g.label}</span>
-          <span class="text-[12px] tabular-nums text-muted-foreground">
+          <span class="text-small font-semibold">{g.label}</span>
+          <span class="text-small tabular-nums text-muted-foreground">
             {g.files.length} {g.files.length === 1 ? "clip" : "clips"} · {bytes(dayBytes(g))}
           </span>
   {/snippet}
@@ -326,16 +326,16 @@
             {f.ext || "file"}
           </span>
           <span class="min-w-[7rem] flex-1">
-            <span class="block truncate font-mono text-[12.5px]" title={f.path}>{f.name}</span>
+            <span class="block truncate font-mono text-small" title={f.path}>{f.name}</span>
             <!-- narrow windows: format and size under the name instead of in columns -->
-            <span class="block truncate text-[11.5px] tabular-nums text-muted-foreground md:hidden">
+            <span class="block truncate text-label tabular-nums text-muted-foreground md:hidden">
               {[formatOf(f), bytes(f.size)].filter(Boolean).join(" · ")}
             </span>
           </span>
           {#if formatOf(f)}
-            <span class="hidden whitespace-nowrap text-[12px] tabular-nums text-muted-foreground md:block">{formatOf(f)}</span>
+            <span class="hidden whitespace-nowrap text-small tabular-nums text-muted-foreground md:block">{formatOf(f)}</span>
           {/if}
-          <span class="hidden w-24 text-right text-[12px] tabular-nums text-muted-foreground md:block">
+          <span class="hidden w-24 text-right text-small tabular-nums text-muted-foreground md:block">
             {f.status === "stopped" && f.received ? `${bytes(f.received)} / ` : ""}{bytes(f.size)}
           </span>
           {#if phase === "done" && f.status === "done" && f.local && f.kind === "video"}
@@ -367,7 +367,7 @@
           {/if}
         </div>
         {#if f.status === "copying"}<Progress value={f.size ? (f.received / f.size) * 100 : 0} class="mt-2" />{/if}
-        {#if f.error}<div class="mt-1 text-[12px] text-rec">{f.error}</div>{/if}
+        {#if f.error}<div class="mt-1 text-small text-rec">{f.error}</div>{/if}
   {/snippet}
 
   {#if big}
@@ -391,7 +391,7 @@
   {:else}
   <ul class="max-h-[360px] divide-y overflow-y-auto">
     {#if shown.length === 0}
-      <li class="px-4 py-8 text-center text-[13px] text-muted-foreground">Nothing here.</li>
+      <li class="px-4 py-8 text-center text-help text-muted-foreground">Nothing here.</li>
     {/if}
     {#each groups as g (g.key)}
       {#if g.label}
@@ -406,7 +406,7 @@
 
   {#if choosing}
     <div class="flex items-center gap-3 border-t bg-background/70 px-4 py-3">
-      <div class="min-w-0 flex-1 text-[13px] tabular-nums text-muted-foreground">
+      <div class="min-w-0 flex-1 text-help tabular-nums text-muted-foreground">
         <span class="font-medium text-foreground"><NumberFlow value={pickedFiles.length} /></span> of {choosable.length} new files · {bytes(pickedBytes)}
       </div>
       <Button onclick={download} disabled={!pickedFiles.length || sending}>Download {pickedFiles.length || ""}</Button>

@@ -11,6 +11,13 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — One type scale for the window (#104)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `enhancement`
+- The window's text now uses eight named sizes (`text-label` to `text-display`, listed in `desktop/src/app.css`) instead of fifteen hand-typed pixel sizes. Most text moves by half a pixel at most; small badges and kickers grow from 11px to 11.5px.
+- Headings wrap into even lines and paragraphs avoid a lone last word.
+- Sizes, counts and times keep their width as they change, so rows don't shift while a copy runs.
+- Release notes and licence texts stop at about 70 characters a line, which is easier to read.
+- **Where should the files go?** asks two things, Day and Quality, instead of listing four folder layouts; the path below shows what they add up to. Same choices as Settings → Where copies go.
 ### 2026-12-22 — Find my drives, and find look-alike photos (#103)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
 - Settings → Second copy has a **Find my drives** button: it lists the drives plugged into the computer with their free space, and one tap makes a drive the second copy.

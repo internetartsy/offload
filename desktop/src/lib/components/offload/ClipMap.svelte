@@ -50,17 +50,17 @@
 <Dialog.Root bind:open onOpenChange={(o) => !o && onClose()}>
   <Dialog.Content class="gap-3 p-4 sm:max-w-[760px]">
     <Dialog.Header>
-      <Dialog.Title class="truncate font-mono text-[14px]">{name}</Dialog.Title>
-      <Dialog.Description class="text-[12px] text-muted-foreground">
+      <Dialog.Title class="truncate font-mono text-body">{name}</Dialog.Title>
+      <Dialog.Description class="text-small text-muted-foreground">
         {route?.length ? `${route.length} GPS points${travelled ? `, ${travelled}` : ""}.` : ""} Map from OpenFreeMap and OpenStreetMap; it needs the internet.
       </Dialog.Description>
     </Dialog.Header>
     {#if error}
-      <p class="py-8 text-center text-[13px] text-rec" role="alert">{error}</p>
+      <p class="py-8 text-center text-help text-rec" role="alert">{error}</p>
     {:else if !route}
-      <p class="py-8 text-center text-[13px] text-muted-foreground" role="status">Reading the route…</p>
+      <p class="py-8 text-center text-help text-muted-foreground" role="status">Reading the route…</p>
     {:else if !route.length}
-      <p class="py-8 text-center text-[13px] text-muted-foreground">This clip has no GPS positions.</p>
+      <p class="py-8 text-center text-help text-muted-foreground">This clip has no GPS positions.</p>
     {:else}
       <div class="h-[420px] overflow-hidden rounded-lg">
         <MapLibre class="h-full w-full" style={STYLE} {bounds} fitBoundsOptions={{ padding: 40 }} autoloadGlobalCss={false} attributionControl={{ compact: true }}>

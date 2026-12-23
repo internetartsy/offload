@@ -97,8 +97,18 @@
   color-scheme: dark;
 }
 
-/* Type sizes the screens name instead of hard-coding pixels
-   (text-title, text-help, text-label, text-dialog). */
+/* The one type scale. Screens name a step instead of hard-coding pixels;
+   eight steps, smallest to largest:
+     text-label   11.5px  badges, kickers, column heads
+     text-small   12.5px  secondary lines: sizes, dates, hints
+     text-help    13px    body copy in panels and settings
+     text-body    14px    primary rows and inputs
+     text-title   15px    panel and card titles
+     text-lede    16px    the front page's sentence
+     text-dialog  17px    dialog titles
+     text-display 44px    the front page's headline
+   Only the first-run headline (CameraPicker) and the shadcn-svelte
+   primitives in components/ui keep their own sizes. */
 @theme {
   /* Front page: one display size and one lede, so the hero reads as two
      steps (headline, sentence), not a ramp of sizes. */
@@ -112,6 +122,10 @@
   --text-dialog--line-height: 1.3;
   --text-title: 0.9375rem;
   --text-title--line-height: 1.35;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.78125rem;
+  --text-small--line-height: 1.45;
   --text-help: 0.8125rem;
   --text-help--line-height: 1.5;
   --text-label: 0.71875rem;
@@ -216,6 +230,32 @@
   pre {
     user-select: text;
   }
+  /* Headings break into even lines instead of leaving one word alone;
+     paragraphs avoid a lone last word. Both only change where lines wrap. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  /* Figures that change while you watch (sizes, counts, times, progress)
+     keep their width, so a row doesn't jiggle as they tick. */
+  time,
+  progress,
+  meter,
+  [role="progressbar"],
+  [data-figures] {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Long reading (Help, Terms, release notes): about 70 characters a line. */
+.measure {
+  max-width: 70ch;
 }
 
 /* The website's hero: record red fading to white behind the top of the window. */

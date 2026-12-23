@@ -11,6 +11,13 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-22
 
+- **One type scale, named in `app.css`; no `text-[Npx]` in Offload's own
+  screens.** Fifteen pixel sizes had crept in, some half a pixel apart. They
+  now map to eight steps (label 11.5, small 12.5, help 13, body 14, title 15,
+  lede 16, dialog 17, display 44). The two exceptions are the first-run
+  headline in CameraPicker, which is tuned by hand for its breakpoints, and
+  the shadcn-svelte primitives in `components/ui`, kept as copied so updates
+  drop in. A new size needs a new step in `@theme`, not an arbitrary value.
 - **Photo labels are an opt-in build feature with a model the person picks.**
   tract-onnx adds about 160 crates, so it sits behind `photo-labels` in core
   and the app. tract is pinned to 0.22: 0.23 needs Rust 1.91. The tests use a

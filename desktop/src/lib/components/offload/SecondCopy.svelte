@@ -47,8 +47,8 @@
       <HardDrive class="size-[18px]" />
     </span>
     <div class="min-w-0 flex-1">
-      <div class="truncate font-mono text-[13px]" title={places.secondary_destination}>{places.secondary_display || places.secondary_destination}</div>
-      <div class="text-[12px] text-muted-foreground">
+      <div class="truncate font-mono text-help" title={places.secondary_destination}>{places.secondary_display || places.secondary_destination}</div>
+      <div class="text-small text-muted-foreground">
         {places.secondary_connected ? "Each clip is copied here too, in the same folders." : "Not connected. Plug it in before you copy, or clips go to the save folder only."}
       </div>
     </div>
@@ -59,7 +59,7 @@
   </div>
 {:else if places}
   <div class="flex items-center justify-between gap-3">
-    <span class="text-[13px] text-muted-foreground">Off</span>
+    <span class="text-help text-muted-foreground">Off</span>
     <Button size="sm" variant="outline" onclick={choose} disabled={disabled || busy}><HardDrive />Choose drive…</Button>
   </div>
 {/if}

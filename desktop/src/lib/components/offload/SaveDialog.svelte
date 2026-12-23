@@ -52,19 +52,19 @@
     }
   }
 
-  // Folder layouts, in the order they are offered. `by_quality` stays the
-  // default so an existing install keeps the folders it already has.
-  const LAYOUTS = [
-    ["by_quality", "By quality", "4K 60fps Landscape, 1080p 30fps Portrait, Photos\u2026"],
-    ["by_date", "By date", "2026-10-14 \u2014 one folder per shoot day."],
-    ["by_date_and_quality", "By date, then quality", "2026-10-14/4K 60fps Landscape"],
-    ["flat", "No folders", "Every clip straight into the folder above."],
-  ];
+  // Two choices that add up to the engine's four layouts, the same two
+  // switches as Settings → Where copies go: a folder for each day, a folder
+  // for each quality. Both off is "no folders".
+  const mode = $derived(modeOf(places));
+  const byDay = $derived(mode === "by_date" || mode === "by_date_and_quality");
+  const byQuality = $derived(mode === "by_quality" || mode === "by_date_and_quality");
+  const modeFor = (day, quality) =>
+    day && quality ? "by_date_and_quality" : day ? "by_date" : quality ? "by_quality" : "flat";
 
   // Before the first copy: the path a clip shot today would get, in the
   // folder and layout chosen above, so sorting is visible before it happens.
   const chosenFolder = $derived(places?.recent?.find((o) => o.path === selected)?.display ?? places?.display);
-  const preview = $derived(places ? landing(chosenFolder, modeOf(places)) : []);
+  const preview = $derived(places ? landing(chosenFolder, mode) : []);
 
   async function setSortMode(mode) {
     places = { ...places, sort_mode: mode };
@@ -93,7 +93,7 @@
   <Dialog.Content class="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-md" showCloseButton={false}>
     <Dialog.Header class="px-5 pb-3 pt-5 text-left">
       <Dialog.Title class="text-dialog font-semibold tracking-tight">Where should the files go?</Dialog.Title>
-      <Dialog.Description class="text-[13px]">
+      <Dialog.Description class="text-help">
         New files from {camera.model || camera.name} are copied here. Files already in the folder are skipped.
       </Dialog.Description>
     </Dialog.Header>
@@ -108,11 +108,11 @@
             <Folder class="size-4 shrink-0 text-muted-foreground" />
             <span class="min-w-0 flex-1">
               <span class="flex items-baseline gap-2">
-                <span class="truncate text-[14px] font-medium">{o.path.split("/").filter(Boolean).pop()}</span>
-                <span class="shrink-0 text-[11px] text-muted-foreground">{label(o, i)}</span>
+                <span class="truncate text-body font-medium">{o.path.split("/").filter(Boolean).pop()}</span>
+                <span class="shrink-0 text-label text-muted-foreground">{label(o, i)}</span>
               </span>
               <!-- rtl keeps the END of a long path visible; bdi stops it reordering -->
-              <span class="block truncate text-left font-mono text-[11.5px] text-muted-foreground" style="direction: rtl"><bdi>{o.display}</bdi></span>
+              <span class="block truncate text-left font-mono text-label text-muted-foreground" style="direction: rtl"><bdi>{o.display}</bdi></span>
             </span>
             <RadioGroup.Item value={o.path} />
           </label>
@@ -123,7 +123,7 @@
       {#if places.can_choose}
         <div class="px-2">
           <button
-            class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium hover:bg-muted/60 disabled:opacity-50"
+            class="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-help font-medium hover:bg-muted/60 disabled:opacity-50"
             onclick={chooseOther}
             disabled={busy}
           >
@@ -133,34 +133,31 @@
       {/if}
 
       <div class="mx-5 mt-3 rounded-lg border p-3">
-        <span class="block text-[13px] font-medium">Folders inside the save folder</span>
-        <div class="mt-2 grid gap-1.5">
-          {#each LAYOUTS as [value, title, detail] (value)}
-            <label class="flex cursor-pointer items-start gap-2.5 rounded-md p-1.5 hover:bg-muted/60">
-              <input
-                type="radio"
-                name="sort-mode"
-                class="mt-1 accent-primary"
-                checked={modeOf(places) === value}
-                onchange={() => setSortMode(value)}
-              />
-              <span>
-                <span class="block text-[12.5px] font-medium">{title}</span>
-                <span class="mt-0.5 block font-mono text-[11.5px] leading-snug text-muted-foreground">{detail}</span>
-              </span>
-            </label>
-          {/each}
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-help font-medium" id="sort-label">Sort into folders by</span>
+          <div class="flex gap-1.5" role="group" aria-labelledby="sort-label">
+            {#each [["day", "Day", byDay], ["quality", "Quality", byQuality]] as [key, name, on] (key)}
+              <button
+                type="button"
+                aria-pressed={on}
+                class={["h-8 rounded-full border px-3 text-small font-medium transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted/60"]}
+                onclick={() => setSortMode(key === "day" ? modeFor(!byDay, byQuality) : modeFor(byDay, !byQuality))}
+              >
+                {name}
+              </button>
+            {/each}
+          </div>
         </div>
+        <!-- What the two choices add up to, so they need no explaining. -->
         <LandingPath parts={preview} class="mt-2.5" />
-        <span class="mt-2 block text-[11.5px] leading-snug text-muted-foreground">
-          Folders are created when needed and reused after. Changing this only
-          affects the next copy; nothing already saved is moved.
+        <span class="mt-2 block text-label leading-snug text-muted-foreground">
+          {byDay || byQuality ? "Only the next copy is sorted this way; nothing saved is moved." : "Every clip goes straight into the folder above."}
         </span>
       </div>
     {/if}
 
     {#if error}
-      <p class="flex items-center gap-2 px-5 pt-2 text-[12px] text-rec" role="alert">
+      <p class="flex items-center gap-2 px-5 pt-2 text-small text-rec" role="alert">
         <span class="flex-1">{error}</span>
         {#if !places}<Button size="sm" variant="outline" onclick={load}>Try again</Button>{/if}
       </p>

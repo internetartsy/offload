@@ -297,10 +297,10 @@
       <OffloadView job={offload} onCancel={cancel} onBack={back} onReset={() => (dismissed = true)} {cancelling} />
     {:else}
       {#if leaving && busy}
-        <div class="mb-4 text-center text-[13px] text-muted-foreground" role="status">Stopping the last connection…</div>
+        <div class="mb-4 text-center text-help text-muted-foreground" role="status">Stopping the last connection…</div>
       {/if}
       {#if !inTauri}
-        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200" role="alert">{OUTSIDE_APP}</div>
+        <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-help text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200" role="alert">{OUTSIDE_APP}</div>
       {/if}
       <CameraPicker {capabilities} onConnect={(cam) => (asking = cam)} onScanned={refreshCapabilities} {busy} />
     {/if}
@@ -325,7 +325,7 @@
     <FeedbackDialog {capabilities} {version} onClose={() => (showFeedback = false)} />
   {/if}
 
-  <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-[11.5px] text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
+  <footer class="safe-x safe-bottom relative flex items-center gap-2 border-t bg-background/85 py-1.5 text-label text-muted-foreground backdrop-blur" style="--gutter: 1rem; --gutter-b: 0.375rem" data-tauri-drag-region>
     <span class="min-w-0 flex-1 truncate" data-tauri-drag-region>Copy only: your camera's clips stay untouched.</span>
     <button class="shrink-0 underline-offset-2 hover:text-foreground hover:underline" onclick={() => (showPalette = true)} title="Search actions and settings">
       Search <kbd class="font-sans">{os === "macos" ? "⌘K" : "Ctrl+K"}</kbd>

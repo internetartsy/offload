@@ -99,7 +99,7 @@
   {#if inTauri && license && !license.active}
     <div class="mt-4 grid gap-3 rounded-lg bg-background p-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-[13px]">A paid plan adds cloud backup and unlimited clips.</p>
+        <p class="text-help">A paid plan adds cloud backup and unlimited clips.</p>
         <Button size="sm" onclick={getPlan}><ExternalLink class="mr-1.5 size-3.5" />See plans</Button>
       </div>
       <form class="flex flex-wrap gap-2" onsubmit={(e) => { e.preventDefault(); if (code.trim()) activate(); }}>

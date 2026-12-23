@@ -49,10 +49,10 @@
   </div>
 
   {#if problem}
-    <p class="text-[12.5px] text-destructive" role="alert">{problem}</p>
+    <p class="text-small text-destructive" role="alert">{problem}</p>
   {/if}
   {#if nothing}
-    <p class="text-[12.5px] text-muted-foreground">
+    <p class="text-small text-muted-foreground">
       {onServer && !onDrive ? "No server answered on this network." : "No drive found. Plug one in and look again."}
     </p>
   {/if}
@@ -63,8 +63,8 @@
         <li class="flex items-center gap-3 rounded-lg bg-card px-3 py-2">
           <HardDrive class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[13px] font-medium">{d.name || d.mount_point}</div>
-            <div class="truncate text-[12px] text-muted-foreground tabular-nums">{bytes(d.free_bytes)} free of {bytes(d.total_bytes)}{d.removable ? " · removable" : ""}</div>
+            <div class="truncate text-help font-medium">{d.name || d.mount_point}</div>
+            <div class="truncate text-small text-muted-foreground tabular-nums">{bytes(d.free_bytes)} free of {bytes(d.total_bytes)}{d.removable ? " · removable" : ""}</div>
           </div>
           <Button size="sm" variant="ghost" {disabled} onclick={() => onDrive(d)} aria-label={`Use ${d.name || d.mount_point}`}>Use</Button>
         </li>
@@ -78,8 +78,8 @@
         <li class="flex items-center gap-3 rounded-lg bg-card px-3 py-2">
           <Server class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[13px] font-medium">{s.name}</div>
-            <div class="truncate text-[12px] text-muted-foreground">{KIND[s.kind] ?? s.kind} · {s.host}</div>
+            <div class="truncate text-help font-medium">{s.name}</div>
+            <div class="truncate text-small text-muted-foreground">{KIND[s.kind] ?? s.kind} · {s.host}</div>
           </div>
           <Button size="sm" variant="ghost" {disabled} onclick={() => onServer(s)} aria-label={`Set up ${s.name}`}>Set up</Button>
         </li>

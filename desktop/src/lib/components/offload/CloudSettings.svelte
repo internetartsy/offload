@@ -80,35 +80,35 @@
         {#if cloud && !paid}<Badge variant="muted"><Lock class="mr-1 size-3" />Paid plans</Badge>{/if}
       </h3>
       {#if cloud?.license?.active}
-        <p class="mt-0.5 text-[12px] font-medium text-ok">Paid until {cloud.license.expires_at.slice(0, 10)}</p>
+        <p class="mt-0.5 text-small font-medium text-ok">Paid until {cloud.license.expires_at.slice(0, 10)}</p>
       {/if}
-      <p class="mt-0.5 text-[13px] text-muted-foreground">
+      <p class="mt-0.5 text-help text-muted-foreground">
         Set up where finished copies can be sent on: Nextcloud or any WebDAV server, S3-compatible storage, or a NAS folder. Copying from the camera works on every plan.
       </p>
     </div>
   </div>
 
   {#if !inTauri}
-    <p class="mt-4 text-[13px] text-muted-foreground">Cloud settings need the Offload app.</p>
+    <p class="mt-4 text-help text-muted-foreground">Cloud settings need the Offload app.</p>
   {:else if cloud && !paid}
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background p-3">
-      <p class="text-[13px]">{cloud.plan.reason}</p>
+      <p class="text-help">{cloud.plan.reason}</p>
       <Button size="sm" variant="outline" href="#settings-billing" onclick={toBilling}>Go to Billing</Button>
     </div>
   {:else if cloud}
     <div class="mt-4">
-      <div class="mb-2 text-[13px] font-medium">Destinations</div>
+      <div class="mb-2 text-help font-medium">Destinations</div>
       {#if !destinations.length}
-        <p class="mb-1 text-[13px] text-muted-foreground">None yet. Add one and Offload can send copies on once a transfer finishes.</p>
+        <p class="mb-1 text-help text-muted-foreground">None yet. Add one and Offload can send copies on once a transfer finishes.</p>
       {/if}
       <CloudDestinations {destinations} googleDrive={cloud?.google_drive} mode="manage" onchange={refresh} />
       <form class="mt-4 flex flex-wrap items-center gap-2" onsubmit={(e) => { e.preventDefault(); saveCap(); }}>
-        <label class="text-[13px] font-medium" for="settings-upload-cap">Upload speed cap</label>
+        <label class="text-help font-medium" for="settings-upload-cap">Upload speed cap</label>
         <input id="settings-upload-cap" class="cloud-input w-24" bind:value={cap} inputmode="numeric" placeholder="No cap" autocomplete="off" />
-        <span class="text-[13px] text-muted-foreground">Mbit/s</span>
+        <span class="text-help text-muted-foreground">Mbit/s</span>
         <Button size="sm" variant="outline" type="submit">Save</Button>
       </form>
-      <p class="mt-3 text-[12px] text-muted-foreground">
+      <p class="mt-3 text-small text-muted-foreground">
         What to send is chosen after a copy finishes, on the Transfer tab. Files on this computer are only ever read, never moved or deleted.
       </p>
     </div>

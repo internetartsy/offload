@@ -162,16 +162,16 @@
   <div class="flex items-start gap-3">
     <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-background text-rec"><Cloud class="size-[18px]" /></span>
     <div class="min-w-0 flex-1">
-      <h3 id="cloud-title" class="flex flex-wrap items-center gap-2 text-[15px] font-semibold tracking-tight">
+      <h3 id="cloud-title" class="flex flex-wrap items-center gap-2 text-title font-semibold tracking-tight">
         Cloud backup
         {#if cloud && !cloud.plan.cloud_backup}<Badge variant="muted"><Lock class="mr-1 size-3" />Paid plans</Badge>{/if}
       </h3>
-      {#if cloud?.license?.active}<p class="mt-0.5 text-[12px] font-medium text-ok">Paid until {cloud.license.expires_at.slice(0, 10)}</p>{/if}
-      <p class="mt-0.5 text-[13px] text-muted-foreground">
+      {#if cloud?.license?.active}<p class="mt-0.5 text-small font-medium text-ok">Paid until {cloud.license.expires_at.slice(0, 10)}</p>{/if}
+      <p class="mt-0.5 text-help text-muted-foreground">
         Send finished copies on to your own cloud: Nextcloud or any WebDAV server, S3-compatible storage, or a NAS folder.
       </p>
       {#if cloud?.plan.cloud_backup && destinations.length > 0}
-        <div class="mt-2 flex items-center gap-2 text-[12px] text-muted-foreground">
+        <div class="mt-2 flex items-center gap-2 text-small text-muted-foreground">
           <Switch checked={autoSync} onCheckedChange={(v) => (autoSync = v)} aria-label="Auto-stream to cloud" />
           <span>Auto-stream to cloud after local copy</span>
         </div>
@@ -185,7 +185,7 @@
   {#if cloud && !cloud.plan.cloud_backup}
     <div class="mt-4 grid gap-3 rounded-lg bg-background p-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-[13px]">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
+        <p class="text-help">{cloud.plan.reason} Your files are copied to this computer as usual on every plan.</p>
         <Button size="sm" disabled={buyBusy} onclick={openCheckout}>
           <ExternalLink class="mr-1.5 size-3.5" />Get a plan
         </Button>
@@ -198,7 +198,7 @@
     </div>
   {:else if upload?.phase === "interrupted"}
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background p-3">
-      <span class="text-[13px]">An upload to {upload.destination} stopped when Offload closed. {upload.totals.waiting} files left.</span>
+      <span class="text-help">An upload to {upload.destination} stopped when Offload closed. {upload.totals.waiting} files left.</span>
       <Button size="sm" disabled={busy} onclick={() => act(() => api.cloudResumeInterrupted())}>Resume upload</Button>
     </div>
   {:else if upload}
@@ -207,10 +207,10 @@
         <div class="text-sm font-medium tabular-nums">
           {upload.phase === "done" ? "Backed up" : upload.phase === "cancelled" ? "Cancelled" : upload.paused ? "Paused" : "Uploading"} to {upload.destination}
         </div>
-        <div class="text-[13px] tabular-nums text-muted-foreground">{bytes(upload.totals.sent)} / {bytes(upload.totals.bytes)}</div>
+        <div class="text-help tabular-nums text-muted-foreground">{bytes(upload.totals.sent)} / {bytes(upload.totals.bytes)}</div>
       </div>
       <Progress value={pct} class={["mt-3 h-1.5", upload.phase === "done" && "[&>[data-slot=progress-indicator]]:bg-ok"]} />
-      <div class="mt-2 flex flex-wrap justify-between gap-2 text-[12px] tabular-nums text-muted-foreground">
+      <div class="mt-2 flex flex-wrap justify-between gap-2 text-small tabular-nums text-muted-foreground">
         <span>
           {upload.totals.uploaded} uploaded{#if upload.totals.skipped} · {upload.totals.skipped} already there{/if}{#if upload.totals.failed} · {upload.totals.failed} failed{/if}
         </span>
@@ -229,10 +229,10 @@
         <div class="mt-3"><Button size="sm" variant="outline" onclick={() => { cloud.upload = null; open = true; }}>Send more</Button></div>
       {/if}
     </div>
-    <ul class="mt-3 max-h-56 divide-y overflow-y-auto rounded-lg border text-[13px]">
+    <ul class="mt-3 max-h-56 divide-y overflow-y-auto rounded-lg border text-help">
       {#each upload.items as item (item.local)}
         <li class="flex items-center gap-3 px-3 py-2">
-          <span class="min-w-0 flex-1 truncate font-mono text-[12px]" title={item.remote}>{item.name}</span>
+          <span class="min-w-0 flex-1 truncate font-mono text-small" title={item.remote}>{item.name}</span>
           {#if item.status === "uploading"}
             <span class="tabular-nums text-muted-foreground">{Math.floor((item.sent / item.size) * 100)}%</span>
           {/if}
@@ -246,30 +246,30 @@
     <div class="mt-5 grid gap-5">
       <!-- 1. Where -->
       <div>
-        <div class="mb-2 text-[13px] font-medium">Send to</div>
+        <div class="mb-2 text-help font-medium">Send to</div>
         <CloudDestinations {destinations} googleDrive={cloud?.google_drive} mode="pick" bind:selected={destinationId} disabled={busy} onchange={refresh} />
       </div>
 
       <!-- 2. What -->
       <div>
-        <div class="mb-2 text-[13px] font-medium">What to send</div>
+        <div class="mb-2 text-help font-medium">What to send</div>
         <RadioGroup.Root bind:value={scope} class="gap-1" aria-label="What to send">
           {#each [["all", `The whole session (${copied.length} files)`], ["categories", "Only some kinds of clip"], ["files", "Pick files"]] as [value, label] (value)}
             <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-muted/60">
               <RadioGroup.Item {value} />
-              <span class="text-[13.5px]">{label}</span>
+              <span class="text-help">{label}</span>
             </label>
           {/each}
         </RadioGroup.Root>
         {#if scope === "categories"}
           <div class="mt-2 grid gap-1.5 pl-3">
             {#each categories as c (c.name)}
-              <label class="flex items-center gap-2 text-[13px]">
+              <label class="flex items-center gap-2 text-help">
                 <Checkbox checked={pickedCategories.includes(c.name)} onCheckedChange={() => (pickedCategories = toggle(pickedCategories, c.name))} />
                 {c.name} <span class="text-muted-foreground">({c.count})</span>
               </label>
             {/each}
-            <label class="mt-1 flex items-center gap-2 text-[13px]">
+            <label class="mt-1 flex items-center gap-2 text-help">
               <Switch checked={slowOnly} onCheckedChange={(v) => (slowOnly = v)} aria-label="Slow motion only" /> Slow motion only
             </label>
           </div>
@@ -277,7 +277,7 @@
           <ul class="mt-2 max-h-48 divide-y overflow-y-auto rounded-lg border">
             {#each copied as f (f.local)}
               <li>
-                <label class="flex items-center gap-2 px-3 py-1.5 text-[12.5px]">
+                <label class="flex items-center gap-2 px-3 py-1.5 text-small">
                   <Checkbox checked={pickedFiles.includes(f.local)} onCheckedChange={() => (pickedFiles = toggle(pickedFiles, f.local))} />
                   <span class="min-w-0 flex-1 truncate font-mono">{f.name}</span>
                   <span class="shrink-0 tabular-nums text-muted-foreground">{bytes(f.size)}</span>
@@ -292,7 +292,7 @@
         <Button disabled={busy || !destinationId || !chosen.length} onclick={start}>
           <CloudUpload class="mr-1.5 size-4" />Send {chosen.length} {chosen.length === 1 ? "file" : "files"} · {bytes(chosenBytes)}
         </Button>
-        <span class="text-[12px] text-muted-foreground">Uploads in the background; you can keep using Offload.</span>
+        <span class="text-small text-muted-foreground">Uploads in the background; you can keep using Offload.</span>
       </div>
     </div>
   {/if}

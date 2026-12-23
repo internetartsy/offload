@@ -123,7 +123,7 @@
 
 <div class="grid gap-4" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
   {#if !inTauri}
-    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-[13px] text-amber-900" role="alert">{OUTSIDE_APP}</div>
+    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-help text-amber-900" role="alert">{OUTSIDE_APP}</div>
   {/if}
 
   <!-- Jump to a group; stays at the top while the page scrolls. -->
@@ -155,7 +155,7 @@
     <Tabs.Root bind:value={where} class="gap-4">
       <Tabs.List class="h-auto! w-full rounded-2xl border bg-background p-1" aria-label="Where copies go">
         {#each [["folder", Folder, "Save folder"], ["second", HardDrive, "Second copy"], ["filing", FolderTree, "Copy by the folders"]] as [value, Icon, label] (value)}
-          <Tabs.Trigger {value} class="h-auto flex-col gap-1 rounded-xl px-2 py-2.5 text-[13px] data-active:bg-primary data-active:text-primary-foreground dark:data-active:border-transparent dark:data-active:bg-primary dark:data-active:text-primary-foreground">
+          <Tabs.Trigger {value} class="h-auto flex-col gap-1 rounded-xl px-2 py-2.5 text-help data-active:bg-primary data-active:text-primary-foreground dark:data-active:border-transparent dark:data-active:bg-primary dark:data-active:text-primary-foreground">
             <Icon class="size-4" />{label}
           </Tabs.Trigger>
         {/each}
@@ -177,15 +177,15 @@
         <div class="mt-4 grid gap-1">
           <div class="flex items-start justify-between gap-4 rounded-xl px-3 py-2.5">
             <div class="min-w-0">
-              <div class="text-[14px] font-medium" id="day-label">A folder for each day</div>
-              <div class="text-[12.5px] text-muted-foreground" id="day-help">The day the clip was shot, from its filename or the camera's own clock. Clips with neither skip this folder.</div>
+              <div class="text-body font-medium" id="day-label">A folder for each day</div>
+              <div class="text-small text-muted-foreground" id="day-help">The day the clip was shot, from its filename or the camera's own clock. Clips with neither skip this folder.</div>
             </div>
             <Switch class="mt-1" aria-labelledby="day-label" aria-describedby="day-help" checked={byDay} disabled={!settings || busy} onCheckedChange={(on) => choose(modeFor(on, byQuality))} />
           </div>
           <div class="flex items-start justify-between gap-4 rounded-xl px-3 py-2.5">
             <div class="min-w-0">
-              <div class="text-[14px] font-medium" id="quality-label">A folder for each quality</div>
-              <div class="text-[12.5px] text-muted-foreground" id="quality-help">Resolution, frame rate and orientation, like 4K 60fps Landscape. Slow motion gets its own.</div>
+              <div class="text-body font-medium" id="quality-label">A folder for each quality</div>
+              <div class="text-small text-muted-foreground" id="quality-help">Resolution, frame rate and orientation, like 4K 60fps Landscape. Slow motion gets its own.</div>
             </div>
             <Switch class="mt-1" aria-labelledby="quality-label" aria-describedby="quality-help" checked={byQuality} disabled={!settings || busy} onCheckedChange={(on) => choose(modeFor(byDay, on))} />
           </div>
@@ -241,6 +241,6 @@
   </section>
 
   {#if busy}
-    <p class="text-center text-[12.5px] text-muted-foreground" role="status">A copy is running. Folder, filing and checking can change once it finishes.</p>
+    <p class="text-center text-small text-muted-foreground" role="status">A copy is running. Folder, filing and checking can change once it finishes.</p>
   {/if}
 </div>

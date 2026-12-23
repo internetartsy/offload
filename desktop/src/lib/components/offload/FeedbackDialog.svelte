@@ -62,8 +62,8 @@ ${message.trim() || "(No additional details provided)"}
 <Dialog.Root bind:open onOpenChange={(value) => !value && onClose()}>
   <Dialog.Content class="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-lg">
     <Dialog.Header class="px-5 pb-3 pt-5 text-left">
-      <Dialog.Title class="text-[17px] font-semibold tracking-tight">Send feedback</Dialog.Title>
-      <Dialog.Description class="text-[13px]">
+      <Dialog.Title class="text-dialog font-semibold tracking-tight">Send feedback</Dialog.Title>
+      <Dialog.Description class="text-help">
         Something didn't work, or could be better? It goes straight to the person who makes Offload.
       </Dialog.Description>
     </Dialog.Header>
@@ -72,18 +72,18 @@ ${message.trim() || "(No additional details provided)"}
       <FeedbackForm bind:message onSent={onClose} />
 
       {#if inTauri}
-        <div class="flex items-start gap-3 rounded-xl border p-3 text-[11.5px] text-muted-foreground">
+        <div class="flex items-start gap-3 rounded-xl border p-3 text-label text-muted-foreground">
           <p class="flex-1">
             <span class="block font-medium text-foreground">{m.support_file_title()}</span>
             {m.support_file_body()}
           </p>
-          <Button size="sm" variant="outline" onclick={saveBundle} disabled={saving} class="shrink-0 gap-1.5 text-[12px]">
+          <Button size="sm" variant="outline" onclick={saveBundle} disabled={saving} class="shrink-0 gap-1.5 text-small">
             <FileArchive class="size-3.5" /> {m.support_file_save()}
           </Button>
         </div>
       {/if}
 
-      <Button size="sm" variant="outline" onclick={copyDiagnostics} class="gap-1.5 text-[12px]">
+      <Button size="sm" variant="outline" onclick={copyDiagnostics} class="gap-1.5 text-small">
         {#if copied}
           <Check class="size-3.5 text-emerald-500" /> Copied
         {:else}

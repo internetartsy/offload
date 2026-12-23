@@ -9,7 +9,7 @@
 
 <div class={["rounded-xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.05]", className]}>
   <div class="text-label font-medium uppercase tracking-wide text-muted-foreground">Where the next clip lands</div>
-  <div class="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 font-mono text-[12px]">
+  <div class="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-1 font-mono text-small">
     {#each parts as part, i (i)}
       {#if i > 0}<span class="text-muted-foreground" aria-hidden="true">/</span>{/if}
       <span class={i === parts.length - 1 ? "text-muted-foreground" : "font-medium"}>{part}</span>

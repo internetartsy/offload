@@ -55,19 +55,19 @@
 
 <div>
   <div class="grid gap-3">
-    <label class="grid gap-1 text-[12.5px]">
+    <label class="grid gap-1 text-small">
       What happened
       <textarea class="fb-input min-h-24 py-2" bind:value={message} maxlength="4000" placeholder="Pairing worked, then it stopped at Join camera Wi-Fi…"></textarea>
     </label>
-    <label class="grid gap-1 text-[12.5px]">
+    <label class="grid gap-1 text-small">
       <span>Your email <span class="text-muted-foreground">(optional, only if you'd like a reply)</span></span>
       <input class="fb-input h-[34px]" type="email" bind:value={email} autocomplete="email" placeholder="you@example.com" />
     </label>
-    <label class="flex cursor-pointer items-start gap-2.5 text-[13px]">
+    <label class="flex cursor-pointer items-start gap-2.5 text-help">
       <Checkbox class="mt-0.5" checked={attachLog} onCheckedChange={(v) => (attachLog = v === true)} />
       <span>
         Attach the technical log from the last connection
-        <span class="block text-[12px] text-muted-foreground">Wi-Fi passwords, licence keys, your name in folder paths and your network addresses are removed first.</span>
+        <span class="block text-small text-muted-foreground">Wi-Fi passwords, licence keys, your name in folder paths and your network addresses are removed first.</span>
       </span>
     </label>
   </div>
@@ -76,19 +76,19 @@
     <Button variant="outline" size="sm" disabled={busy || !message.trim()} onclick={show}>Show what will be sent</Button>
     <Button size="sm" disabled={busy || !message.trim() || !configured} onclick={send}>Send</Button>
     {#if inTauri && !configured}
-      <span class="text-[12px] text-muted-foreground">Sending isn't switched on in this version yet. You can still see what would be sent.</span>
+      <span class="text-small text-muted-foreground">Sending isn't switched on in this version yet. You can still see what would be sent.</span>
     {/if}
   </div>
 
   {#if preview}
-    <div class="mt-4 grid gap-2 rounded-xl bg-black/[0.04] p-3 text-[12.5px] dark:bg-white/[0.05]" aria-live="polite">
-      <div class="text-[11.5px] font-medium uppercase tracking-wide text-muted-foreground">Exactly this is sent</div>
+    <div class="mt-4 grid gap-2 rounded-xl bg-black/[0.04] p-3 text-small dark:bg-white/[0.05]" aria-live="polite">
+      <div class="text-label font-medium uppercase tracking-wide text-muted-foreground">Exactly this is sent</div>
       <div><span class="text-muted-foreground">Message:</span> <span class="whitespace-pre-wrap">{preview.message}</span></div>
       <div><span class="text-muted-foreground">Reply to:</span> {preview.email ?? "no email (no reply possible)"}</div>
       <div><span class="text-muted-foreground">App:</span> Offload {preview.app_version} on {preview.os} · install {preview.install.slice(0, 8)}…</div>
       {#if preview.log != null}
         <div class="text-muted-foreground">Log:</div>
-        <pre class="max-h-60 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-background p-2 font-mono text-[11px]">{preview.log}</pre>
+        <pre class="max-h-60 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-background p-2 font-mono text-label">{preview.log}</pre>
       {:else}
         <div><span class="text-muted-foreground">Log:</span> not attached</div>
       {/if}
