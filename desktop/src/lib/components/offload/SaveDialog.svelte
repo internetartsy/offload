@@ -52,19 +52,19 @@
     }
   }
 
-  // Folder layouts, in the order they are offered. `by_quality` stays the
-  // default so an existing install keeps the folders it already has.
-  const LAYOUTS = [
-    ["by_quality", "By quality", "4K 60fps Landscape, 1080p 30fps Portrait, Photos\u2026"],
-    ["by_date", "By date", "2026-10-14 \u2014 one folder per shoot day."],
-    ["by_date_and_quality", "By date, then quality", "2026-10-14/4K 60fps Landscape"],
-    ["flat", "No folders", "Every clip straight into the folder above."],
-  ];
+  // Two choices that add up to the engine's four layouts, the same two
+  // switches as Settings → Where copies go: a folder for each day, a folder
+  // for each quality. Both off is "no folders".
+  const mode = $derived(modeOf(places));
+  const byDay = $derived(mode === "by_date" || mode === "by_date_and_quality");
+  const byQuality = $derived(mode === "by_quality" || mode === "by_date_and_quality");
+  const modeFor = (day, quality) =>
+    day && quality ? "by_date_and_quality" : day ? "by_date" : quality ? "by_quality" : "flat";
 
   // Before the first copy: the path a clip shot today would get, in the
   // folder and layout chosen above, so sorting is visible before it happens.
   const chosenFolder = $derived(places?.recent?.find((o) => o.path === selected)?.display ?? places?.display);
-  const preview = $derived(places ? landing(chosenFolder, modeOf(places)) : []);
+  const preview = $derived(places ? landing(chosenFolder, mode) : []);
 
   async function setSortMode(mode) {
     places = { ...places, sort_mode: mode };
@@ -133,28 +133,25 @@
       {/if}
 
       <div class="mx-5 mt-3 rounded-lg border p-3">
-        <span class="block text-help font-medium">Folders inside the save folder</span>
-        <div class="mt-2 grid gap-1.5">
-          {#each LAYOUTS as [value, title, detail] (value)}
-            <label class="flex cursor-pointer items-start gap-2.5 rounded-md p-1.5 hover:bg-muted/60">
-              <input
-                type="radio"
-                name="sort-mode"
-                class="mt-1 accent-primary"
-                checked={modeOf(places) === value}
-                onchange={() => setSortMode(value)}
-              />
-              <span>
-                <span class="block text-small font-medium">{title}</span>
-                <span class="mt-0.5 block font-mono text-label leading-snug text-muted-foreground">{detail}</span>
-              </span>
-            </label>
-          {/each}
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-help font-medium" id="sort-label">Sort into folders by</span>
+          <div class="flex gap-1.5" role="group" aria-labelledby="sort-label">
+            {#each [["day", "Day", byDay], ["quality", "Quality", byQuality]] as [key, name, on] (key)}
+              <button
+                type="button"
+                aria-pressed={on}
+                class={["h-8 rounded-full border px-3 text-small font-medium transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted/60"]}
+                onclick={() => setSortMode(key === "day" ? modeFor(!byDay, byQuality) : modeFor(byDay, !byQuality))}
+              >
+                {name}
+              </button>
+            {/each}
+          </div>
         </div>
+        <!-- What the two choices add up to, so they need no explaining. -->
         <LandingPath parts={preview} class="mt-2.5" />
         <span class="mt-2 block text-label leading-snug text-muted-foreground">
-          Folders are created when needed and reused after. Changing this only
-          affects the next copy; nothing already saved is moved.
+          {byDay || byQuality ? "Only the next copy is sorted this way; nothing saved is moved." : "Every clip goes straight into the folder above."}
         </span>
       </div>
     {/if}
