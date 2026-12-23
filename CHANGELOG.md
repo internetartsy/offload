@@ -33,9 +33,26 @@ Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) 
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - A small separate program, `offload-mcp`, answers AI agents over the Model Context Protocol (rmcp, the official Rust SDK). Three tools: list the save folders, total what was copied per camera and folder, and find clips by name, camera or path. Read only: it never opens, moves or deletes a clip, and goes on no network. Not yet bundled with the app; `docs/MCP.md` says how to add it to Claude Desktop or Claude Code.
 
+### 2026-12-22 — A menu bar icon: camera status, Find my camera, Open save folder, Quit (#97)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- Offload has a menu bar icon (system tray on Windows and Ubuntu): what the camera is doing, Find my camera, Open save folder and Quit. Closing the window still quits.
+- The find-my-camera key now switches to the Transfer screen when Settings is showing.
+
+### 2026-12-22 — Send feedback now has somewhere to go (#94)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- **Send feedback** now sends: reports go to offload.live, which emails them. Needs the site route live first.
+
 ### 2026-12-22 — CLAUDE.md: what Offload is, commands, status, saving tokens (#98)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `documentation`
 - The guide for Claude gains a short description, the main commands, rules on branches, drafts and usage data, ways to save tokens and the current status. No change to the app.
+
+### 2026-12-22 — Faster Wi-Fi: pause AirDrop while copying, if you allow it (#96)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- New "Faster Wi-Fi" switch on macOS (off by default): pauses AirDrop and Handoff while copying, after an administrator prompt. Not yet tried with a camera.
+
+### 2026-12-22 — Usage sharing reads its Umami address from the build (#95)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- Opt-in usage sharing can now be pointed at an Umami site when the app is built. Still off unless you turn it on.
 
 ### 2026-12-22 — A sign-in gate, switched off (#69)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
