@@ -1,7 +1,7 @@
-//! "Send feedback": a short report from the app to the maintainer's Slack,
-//! through the feedback Worker (offload-site `api/feedback`), which holds the
-//! Slack webhook. The webhook is never in the app: a shipped app can be
-//! opened and read, and anyone holding the URL could post into that channel.
+//! "Send feedback": a short report from the app to the maintainer, through
+//! offload.live's `/api/feedback` (offload-site), which emails it. The mail
+//! key and the recipient stay on the server: a shipped app can be opened and
+//! read, and anyone holding them could send as Offload.
 //!
 //! One-way, with an optional email the maintainer can reply to. The
 //! technical log is attached only when the person ticks it, after
@@ -18,9 +18,9 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
-/// The feedback Worker. None until it is deployed; the window then says
-/// feedback can't be sent yet instead of failing on send.
-pub const FEEDBACK_ENDPOINT: Option<&str> = None;
+/// Where reports are sent. With None the window says feedback can't be sent
+/// yet instead of failing on send.
+pub const FEEDBACK_ENDPOINT: Option<&str> = Some("https://offload.live/api/feedback");
 
 pub const MAX_MESSAGE_CHARS: usize = 4000;
 /// The Worker accepts 64 KB bodies; the log keeps its most recent part.

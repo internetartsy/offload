@@ -4,6 +4,7 @@
   import LogIn from "@lucide/svelte/icons/log-in";
   import ChartBar from "@lucide/svelte/icons/chart-no-axes-column";
   import Keyboard from "@lucide/svelte/icons/keyboard";
+  import Wifi from "@lucide/svelte/icons/wifi";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api, inTauri } from "$lib/native.js";
@@ -103,6 +104,17 @@
       Press <kbd class="rounded border px-1 font-mono text-small">{findKey}</kbd> anywhere to bring Offload forward and look for your camera. Off until you turn it on.
       {#snippet aside()}
         <Switch aria-labelledby="findkey-label" aria-describedby="findkey-help" checked={settings?.find_shortcut === true} disabled={!settings} onCheckedChange={(on) => save(api.setFindShortcut, on)} />
+      {/snippet}
+    </SectionHead>
+  </section>
+{/if}
+
+{#if os === "macos"}
+  <section class="rounded-2xl border bg-card p-5 shadow-sm">
+    <SectionHead icon={Wifi} title="Faster Wi-Fi" id="awdl-label" helpId="awdl-help">
+      Pauses AirDrop and Handoff while a card copies, so they stop interrupting the camera's Wi-Fi. Your Mac asks for an administrator password at the start of each copy. Off until you turn it on; not yet measured with a camera.
+      {#snippet aside()}
+        <Switch aria-labelledby="awdl-label" aria-describedby="awdl-help" checked={settings?.pause_awdl === true} disabled={!settings} onCheckedChange={(on) => save(api.setPauseAwdl, on)} />
       {/snippet}
     </SectionHead>
   </section>

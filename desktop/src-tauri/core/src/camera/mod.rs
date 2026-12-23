@@ -8,6 +8,7 @@
 //! `host` what the running platform can do (desktop, tablet or phone).
 //! The stand-in camera the tests use lives in `tests/support/`, not here.
 
+pub mod awdl;
 pub mod ble;
 pub mod clip_info;
 pub mod datalink;

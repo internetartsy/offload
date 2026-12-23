@@ -4,7 +4,7 @@
   import { ModeWatcher } from "mode-watcher";
   import { toast } from "svelte-sonner";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
-  import { api, appVersion, followOffload, inTauri, OUTSIDE_APP } from "$lib/native.js";
+  import { api, appVersion, followFindKey, followOffload, inTauri, OUTSIDE_APP } from "$lib/native.js";
   import AppHeader from "$lib/components/offload/AppHeader.svelte";
   import LoginScreen from "$lib/components/offload/LoginScreen.svelte";
   import CameraPicker from "$lib/components/offload/CameraPicker.svelte";
@@ -51,6 +51,13 @@
   }
   refreshAccount();
   const locked = $derived(!!account?.require_login && !account?.signed_in);
+
+  // The find-my-camera key and the menu bar's "Find my camera" can arrive
+  // while Settings is showing: the search is on the Transfer screen.
+  $effect(() => {
+    const stop = followFindKey(() => (tab = "transfer"));
+    return () => stop.then((f) => f());
+  });
 
   // Cmd+, (macOS) or Ctrl+, (Windows/Linux) flips to the Settings tab and back;
   // Cmd+K or Ctrl+K opens the command palette.
