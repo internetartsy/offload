@@ -131,6 +131,9 @@ fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model:
         (camera_model, real_environment(dest, st.places.sort_mode(), install_identity(&st.data_dir)))
     };
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
+    if cfg!(target_os = "macos") && st.places.pause_awdl() {
+        pause_awdl_while_copying(&mut env, &st.data_dir);
+    }
     env.mirror = st.places.secondary_destination();
     // Paid features. "Check each copy" is one now, so on the free plan it is
     // forced off whatever the setting says. Without a running licence the
@@ -406,6 +409,47 @@ fn set_verify_copies(state: Shared, enabled: bool) -> Result<Value, String> {
 fn set_name(state: Shared, name: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_name(&name)?;
+    Ok(st.places.view())
+}
+
+/// The "faster Wi-Fi" flag file of the job now running, if any.
+static AWDL_FLAG: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+/// Ask to pause AWDL before joining the camera, and let it come back when the
+/// job gives the Wi-Fi back. A refused prompt leaves the copy as it was.
+fn pause_awdl_while_copying(env: &mut camera::job::Environment, data_dir: &std::path::Path) {
+    // One flag per job: an earlier job's loop must not be kept alive by it.
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let flag = data_dir.join(format!("awdl-pause-{stamp}"));
+    let join = std::mem::replace(&mut env.join, Box::new(|_, _| false));
+    env.join = Box::new(move |creds, log| {
+        match camera::awdl::pause(&camera::wifi::run, &flag, std::process::id()) {
+            Ok(()) => {
+                *AWDL_FLAG.lock().unwrap() = Some(flag.clone());
+                log("wifi: AirDrop and Handoff paused while copying");
+            }
+            Err(e) => log(&format!("wifi: not pausing AirDrop: {e}")),
+        }
+        join(creds, log)
+    });
+    let rejoin = std::mem::replace(&mut env.rejoin, Box::new(|_| {}));
+    env.rejoin = Box::new(move |log| {
+        resume_awdl();
+        rejoin(log);
+    });
+}
+
+fn resume_awdl() {
+    if let Some(flag) = AWDL_FLAG.lock().unwrap().take() {
+        camera::awdl::resume(&flag);
+    }
+}
+
+/// Settings → General → Faster Wi-Fi (macOS). Off by default.
+#[tauri::command]
+fn set_pause_awdl(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_pause_awdl(enabled)?;
     Ok(st.places.view())
 }
 
@@ -1244,6 +1288,7 @@ pub fn run() {
             set_verify_copies,
             set_name,
             set_share_usage,
+            set_pause_awdl,
             set_find_shortcut,
             set_notifications,
             export_to_editor,
@@ -1293,6 +1338,7 @@ pub fn run() {
             // Quitting mid-copy, or right after one, must not leave the
             // computer on the camera's network.
             if let tauri::RunEvent::Exit = event {
+                resume_awdl();
                 offload_core::camera::wifi::go_back_to_previous(&|m| log::info!("{m}"));
             }
         });

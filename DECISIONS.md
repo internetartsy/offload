@@ -120,9 +120,13 @@ not record task progress — that is what PRs are for.
   bytes read back, and the whole-file digests come from that read-back. A
   resumed file always goes as one stream. Not measured on a camera yet: three
   connections may be no faster over one Wi-Fi radio, so `Parallel::OFF` turns
-  it off. Pausing AWDL on macOS was left out: `ifconfig awdl0 down` needs
-  administrator rights, Offload runs without them, and macOS turns AWDL back on
-  for AirDrop and Handoff anyway.
+  it off.
+- **Pausing AWDL is opt-in** ("Faster Wi-Fi", macOS, off by default).
+  `ifconfig awdl0 down` needs administrator rights and macOS turns AWDL back
+  on by itself, so one admin prompt per copy starts a root loop that keeps it
+  down and restores it when the job's flag file or Offload's process goes
+  (`camera/awdl.rs`). No privileged helper is installed. Not measured on a
+  camera: it may make no difference.
 
 - **Back on the person's own Wi-Fi after a copy.** Before the first camera
   join the engine notes the network the computer is on (macOS network name,
