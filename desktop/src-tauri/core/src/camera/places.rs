@@ -279,6 +279,18 @@ impl Places {
         self.save(data)
     }
 
+    /// "Faster Wi-Fi" (macOS): pause AirDrop's link while copying, after an
+    /// administrator prompt. Off until the person turns it on.
+    pub fn pause_awdl(&self) -> bool {
+        self.load().get("pause_awdl").and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_pause_awdl(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("pause_awdl".into(), json!(enabled));
+        self.save(data)
+    }
+
     /// The "copy finished" system notification. On unless turned off; the
     /// system's own permission still applies on top.
     pub fn notifications(&self) -> bool {
@@ -362,6 +374,7 @@ impl Places {
             "verify_copies": self.verify_copies(),
             "name": self.name(),
             "share_usage": self.share_usage(),
+            "pause_awdl": self.pause_awdl(),
             "notifications": self.notifications(),
             "find_shortcut": self.find_shortcut(),
             "sort_mode": match self.sort_mode() {

@@ -54,6 +54,7 @@ const native = {
   setName: (name) => invoke("set_name", { name }),
   /** Opt in or out of anonymous usage data; off until the person turns it on. */
   setShareUsage: (enabled) => invoke("set_share_usage", { enabled }),
+  setPauseAwdl: (enabled) => invoke("set_pause_awdl", { enabled }),
   /** Turn the "copy finished" notification on or off. */
   setNotifications: (enabled) => invoke("set_notifications", { enabled }),
   /**
