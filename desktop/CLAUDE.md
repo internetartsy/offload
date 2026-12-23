@@ -65,8 +65,8 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `app.css` keep the layout clear of a tablet's status bar and home indicator.
 - `src/lib/billing.js` — the plan lines Billing shows (free month, clips left,
   paid until); never a price. `src/lib/usage.js` — the opt-in usage events
-  (three of them) sent to Umami; sends nothing until `UMAMI_HOST` and
-  `UMAMI_SITE` are set and the CSP allows the host, and never while the
+  (three of them) sent to Umami; sends nothing unless built with
+  `VITE_UMAMI_HOST` and `VITE_UMAMI_SITE` and the CSP allows the host, and never while the
   person's switch is off.
 - `src/lib/native.js` — the only file the screens use to reach the engine.
   Same calls as the Python app's `api.js`, plus `pause`/`resume` and
