@@ -10,6 +10,7 @@
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
   import { api } from "$lib/native.js";
   import { os } from "$lib/platform.js";
+  import FindDrives from "./FindDrives.svelte";
 
   /**
    * The saved cloud destinations and the form that adds one. Shared by the
@@ -91,6 +92,21 @@
     form.region = p.region;
     if (!form.name) form.name = p.label;
     if (p.tip) toast.info(p.tip);
+  }
+
+  // A server found on the network: open the form filled in, so the person
+  // only signs in. The password goes to the keychain on save, as for any
+  // destination. An SMB share is mounted by the computer, then picked as a folder.
+  function setUp(found) {
+    form.name = found.name;
+    if (found.kind === "smb") {
+      kind = "folder";
+      toast.info(`Connect to ${found.url} in your computer's file manager, then pick it here.`);
+    } else {
+      kind = "webdav";
+      form.endpoint = found.url;
+    }
+    adding = true;
   }
 
   async function chooseFolder() {
@@ -229,6 +245,7 @@
   </div>
 {:else}
   <Button size="sm" variant="outline" class="mt-2" disabled={disabled} onclick={() => (adding = true)}><Plus class="mr-1.5 size-4" />Add destination</Button>
+  <div class="mt-2"><FindDrives onServer={setUp} {disabled} /></div>
 {/if}
 
 <style>

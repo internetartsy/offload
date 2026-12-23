@@ -11,6 +11,12 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — Find my drives, and find look-alike photos (#103)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
+- Settings → Second copy has a **Find my drives** button: it lists the drives plugged into the computer with their free space, and one tap makes a drive the second copy.
+- Cloud backup has **Find on my network**: it lists WebDAV and SMB servers that answer on the home network (a NAS, Nextcloud). Tapping one opens the add form filled in, so the person only signs in once; the password goes to the system keychain as before. An SMB share is connected in the file manager first, then picked as a folder.
+- Settings → Save folder has **Find look-alike photos**, the screen for #100: it lists sets of near-duplicates and shows each in the file manager. It never deletes or moves a photo.
+
 ### 2026-12-22 — Label photos with a local image model (#102)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - The engine can label the photos in a save folder ("beach", "dog") with tract and an ONNX image classifier the person picks, such as MobileNet. Runs on the computer, goes on no network, downloads no model, and never moves or changes a photo. Off in normal builds: it needs `--features photo-labels`, because tract is large. No screen yet; the window can call `label_photos`.
