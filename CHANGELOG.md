@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — CLAUDE.md: what Offload is, commands, status, saving tokens (#98)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `documentation`
+- The guide for Claude gains a short description, the main commands, rules on branches, drafts and usage data, ways to save tokens and the current status. No change to the app.
+
 ### 2026-12-22 — A sign-in gate, switched off (#69)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
 - Groundwork for Google and Apple sign-in. Off by default with no in-app switch; sign-in can't complete until the auth Worker is built (`docs/ACCOUNT-LOGIN.md`).
