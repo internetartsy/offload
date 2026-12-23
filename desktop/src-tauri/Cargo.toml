@@ -1,8 +1,8 @@
 # One lock file and target folder for the app and its engine; plain
 # `cargo test` here runs both.
 [workspace]
-members = ["core"]
-default-members = [".", "core"]
+members = ["core", "mcp"]
+default-members = [".", "core", "mcp"]
 
 [package]
 name = "offload"

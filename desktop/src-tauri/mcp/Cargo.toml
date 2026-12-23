@@ -1,0 +1,29 @@
+[package]
+name = "offload-mcp"
+version = "2.0.1"
+description = "Lets Claude and other AI agents read Offload's copy history, over MCP on stdio"
+edition = "2021"
+rust-version = "1.90"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "offload-mcp"
+path = "src/main.rs"
+
+[dependencies]
+offload-core = { path = "../core" }
+# The Model Context Protocol's official Rust SDK: the server side and stdio
+# transport only, no HTTP. 3.x needs Rust 1.88.
+rmcp = { version = "~3.17", default-features = false, features = ["server", "macros", "transport-io"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std"] }
+# The app's data folder (settings.json) on each system (already in the tree).
+dirs = "6"
+
+[dev-dependencies]
+# The client side, only to talk to the server end to end in tests.
+rmcp = { version = "~3.17", default-features = false, features = ["server", "client", "macros", "transport-io"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util"] }
