@@ -19,6 +19,10 @@ Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) 
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`, `plugin`
 - A small separate program, `offload-mcp`, answers AI agents over the Model Context Protocol (rmcp, the official Rust SDK). Three tools: list the save folders, total what was copied per camera and folder, and find clips by name, camera or path. Read only: it never opens, moves or deletes a clip, and goes on no network. Not yet bundled with the app; `docs/MCP.md` says how to add it to Claude Desktop or Claude Code.
 
+### 2026-12-22 — CLAUDE.md: what Offload is, commands, status, saving tokens (#98)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `documentation`
+- The guide for Claude gains a short description, the main commands, rules on branches, drafts and usage data, ways to save tokens and the current status. No change to the app.
+
 ### 2026-12-22 — A sign-in gate, switched off (#69)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
 - Groundwork for Google and Apple sign-in. Off by default with no in-app switch; sign-in can't complete until the auth Worker is built (`docs/ACCOUNT-LOGIN.md`).
