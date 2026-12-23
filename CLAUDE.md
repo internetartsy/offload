@@ -1,17 +1,36 @@
 # Offload — guide for Claude
 
+## What this is
+
+Offload copies footage wirelessly from DJI Osmo cameras to Mac, Windows and
+Linux, with no cable, phone or cloud. Made by minusonebyzero.
+
+## Layout
+
 Offload 2.0 is the Tauri app in `desktop/` (Rust engine + Svelte screens).
 The Python desktop app it replaced is kept as the tag `v1.1.1-python`; don't revive it
 on `main`. Work inside one folder at a time; read that folder's `CLAUDE.md`.
 The product site used to be `website/` here and now lives in its own repo,
-`internetartsy/offload-site`.
+`internetartsy/offload-site`, hosted on Vercel. There are no phone apps or
+receiver here any more (removed on 2026-11-29).
 
 | Folder | Read |
 | --- | --- |
-| `desktop/` — Offload (Tauri 2, Rust, Svelte 5) | `desktop/CLAUDE.md`, skill `offload-desktop` |
+| `desktop/` — Offload (Tauri 2; Rust in `src-tauri/`, Svelte 5 screens) | `desktop/CLAUDE.md`, skill `offload-desktop` |
 | the product site | its own repo, [`offload-site`](https://github.com/internetartsy/offload-site) |
 
 Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/PLATFORMS.md).
+
+## Commands (run in `desktop/`)
+
+| Task | Command |
+| --- | --- |
+| Install dependencies | `npm ci` |
+| Install on this Mac (quit Offload first) | `npm run update:local` |
+| Rust tests | `cd src-tauri && cargo test --workspace` |
+| One Rust test while working | `cd src-tauri && cargo test --workspace <name>` |
+
+The rest (lint, screen tests, installers) are in `desktop/CLAUDE.md`.
 
 ## Rules
 
@@ -32,6 +51,27 @@ Which cameras work and which platforms they work on: [`docs/PLATFORMS.md`](docs/
    `~/Library/Caches`: clean-up tools empty it along with the app's data.
    `desktop/scripts/update-local.sh` (`npm run update:local`) does all of this.
 6. **Captured camera data lives once**, in `desktop/src-tauri/fixtures/osmosis/`.
+7. **Usage data stays opt-in and off by default.**
+
+## Saving tokens
+
+- Read this file first instead of exploring the repo, then the folder's
+  `CLAUDE.md`.
+- Open only the files the task names or clearly needs. Don't scan the whole repo.
+- Run single tests while working. Run the full suite, builds and screenshots
+  once, at the end of a change.
+- Keep reports short: what changed, what was tested, what wasn't.
+- Don't repeat work already recorded in a PR or in this file.
+
+## Current status
+
+As of 2026-12-22; update this when it changes.
+
+- Offload's own live camera test was on the Osmo Pocket 4 Pro (2026-10-13).
+  The other bodies marked tested in `docs/PLATFORMS.md` come from the Osmosis
+  project's verified list.
+- Windows and Linux haven't copied from a real camera.
+- Apple signing isn't set up yet.
 
 ## Memory between sessions
 
@@ -46,7 +86,10 @@ does not belong there.
 
 ## Commits
 
-`master` is the only working branch; `main` holds releases.
+`master` is the only working branch; `main` holds releases. Don't create `dev`,
+copy or duplicate branches: the only other branches are the short-lived ones
+that carry a PR into `master`. Delete no branch without the owner's yes on a
+list of them.
 
 | Branch | Holds | Merges into |
 | --- | --- | --- |
@@ -65,6 +108,7 @@ into `master`. End commit messages with the attribution line the session asks fo
    stacks on the one before it, so each PR shows only its own change.
 2. **Nobody merges without the owner's word**, given for that PR. That holds
    for `master` and `main`.
+   Don't commit, push, merge or deploy unless asked. PRs open as drafts.
 3. **GitHub Actions jobs don't start on this account (billing)**, so run the
    checks locally before every push and list them in the PR: from `desktop/`,
    `npm run check`, `lint`, `deps`, `knip`, `test:ui`, `test:components`,
