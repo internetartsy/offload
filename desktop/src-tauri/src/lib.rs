@@ -614,6 +614,42 @@ async fn find_similar_photos(state: Shared<'_>, folder: Option<String>) -> Resul
         .map_err(|e| e.to_string())
 }
 
+/// Turn a saved clip's speech into a .srt subtitle file beside it, with a
+/// Whisper model file the person picked. Only clips inside a save folder;
+/// an existing .srt is never replaced. Builds without the `transcribe`
+/// feature say so instead.
+#[tauri::command]
+async fn transcribe_clip(
+    state: Shared<'_>,
+    clip: String,
+    model: String,
+    language: Option<String>,
+) -> Result<Value, String> {
+    let folders = save_folders(&state.lock().unwrap());
+    let clip = PathBuf::from(clip);
+    if !folders.iter().any(|f| clip.starts_with(f)) || !clip.is_file() {
+        return Err("That clip isn't in one of Offload's save folders.".into());
+    }
+    let model = PathBuf::from(model);
+    if !model.is_file() || model.extension().and_then(|e| e.to_str()) != Some("bin") {
+        return Err("Pick a Whisper model file that ends in .bin.".into());
+    }
+    #[cfg(feature = "transcribe")]
+    {
+        let done = tauri::async_runtime::spawn_blocking(move || {
+            camera::transcribe::run(&clip, &model, language.as_deref())
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        serde_json::to_value(done).map_err(|e| e.to_string())
+    }
+    #[cfg(not(feature = "transcribe"))]
+    {
+        let _ = language;
+        Err("This copy of Offload was built without speech to text.".into())
+    }
+}
+
 // ---- paid plan (license) ----------------------------------------------------
 
 /// How often a saved licence is checked with the license service again, so a
@@ -1333,6 +1369,7 @@ pub fn run() {
             copy_history,
             search_history,
             find_similar_photos,
+            transcribe_clip,
             clip_info,
             launch_at_login,
             set_launch_at_login,

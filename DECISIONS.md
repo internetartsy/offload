@@ -11,6 +11,15 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-22
 
+- **Speech to text is an opt-in build feature with a model the person picks.**
+  whisper-rs builds whisper.cpp with cmake at compile time, which every
+  contributor and CI runner would otherwise need, so it sits behind the
+  `transcribe` feature in core and the app. Offload never downloads a model:
+  the person picks a ggml `.bin` file, so nothing goes on the network and the
+  app stays small. Output is a new `.srt` beside the clip, never a replacement.
+  fastembed (search by meaning) was left out for now: its ONNX Runtime is
+  fetched from pyke's CDN at build time and its models from Hugging Face.
+
 - **Similar photos never delete anything.** `camera/similar.rs` only groups
   JPGs whose gradient hashes differ by 6 bits or fewer (of 64); picking what to
   keep is the person's, because footage is their data. image_hasher is pinned

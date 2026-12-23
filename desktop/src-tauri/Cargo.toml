@@ -99,3 +99,8 @@ strip = true
 # joining the camera's Wi-Fi (`camera::host::Join::Native`) and, on Android,
 # handing btleplug the JNI environment at startup (`btleplug::platform::init`,
 # which also needs btleplug's droidplug classes in the APK).
+
+[features]
+# Speech to text with a local Whisper model. Needs cmake and a C compiler:
+# npm run tauri build -- --features transcribe
+transcribe = ["offload-core/transcribe"]
