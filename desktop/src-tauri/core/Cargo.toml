@@ -98,6 +98,12 @@ netdev = "~0.48"
 # and cloud backup (core/src/cloud/discover.rs). Pure Rust, no Bonjour needed.
 mdns-sd = "~0.23"
 
+# Near-duplicate photos in a save folder (camera/similar.rs): a perceptual
+# hash per JPG, compared by bit distance. 3.1: 4.x needs Rust 1.96 and the
+# floor is 1.90. image is already in the tree; JPEG decoding only.
+image_hasher = "~3.1.1"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+
 # Typed engine errors: derives Display and Error instead of writing them out.
 thiserror = "2"
 # Sizes and lengths of time in log lines ("1.2 GB", "2m 3s").

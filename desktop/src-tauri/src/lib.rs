@@ -596,6 +596,24 @@ async fn search_history(state: Shared<'_>, query: String) -> Result<Value, Strin
     .map_err(|e| e.to_string())?
 }
 
+/// Groups of near-duplicate photos (bursts, or one shot copied from two
+/// cards) in a save folder: the current one, or `folder` if it is one of the
+/// save folders. Read only: it never deletes or moves a photo.
+#[tauri::command]
+async fn find_similar_photos(state: Shared<'_>, folder: Option<String>) -> Result<Value, String> {
+    let (folders, current) = {
+        let st = state.lock().unwrap();
+        (save_folders(&st), st.places.destination())
+    };
+    let wanted = folder.map(PathBuf::from).unwrap_or(current);
+    if !folders.iter().any(|f| f == &wanted) {
+        return Err("That folder isn't one of Offload's save folders, or it isn't plugged in.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || camera::similar::find(&wanted, camera::similar::DEFAULT_DISTANCE))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 // ---- paid plan (license) ----------------------------------------------------
 
 /// How often a saved licence is checked with the license service again, so a
@@ -1314,6 +1332,7 @@ pub fn run() {
             export_to_editor,
             copy_history,
             search_history,
+            find_similar_photos,
             clip_info,
             launch_at_login,
             set_launch_at_login,

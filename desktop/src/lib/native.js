@@ -96,6 +96,7 @@ const native = {
   listDrives: () => invoke("list_drives"),
   computerBattery: () => invoke("computer_battery"),
   findNetworkDrives: (seconds) => invoke("find_network_drives", { seconds }),
+  findSimilarPhotos: (folder) => invoke("find_similar_photos", { folder }),
   cloudSetUploadLimit: (mbitPerSecond) => invoke("cloud_set_upload_limit", { mbitPerSecond }),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),

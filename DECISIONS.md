@@ -11,6 +11,11 @@ not record task progress — that is what PRs are for.
 
 ## 2026-12-22
 
+- **Similar photos never delete anything.** `camera/similar.rs` only groups
+  JPGs whose gradient hashes differ by 6 bits or fewer (of 64); picking what to
+  keep is the person's, because footage is their data. image_hasher is pinned
+  to 3.1: 4.x needs Rust 1.96. The window may only ask about a save folder.
+
 - **The MCP server is its own read-only program and reads the ledgers, not
   `history.redb`.** redb allows one open handle per file and the running app
   holds the index, so a second process would fail or block. The ledgers are the
