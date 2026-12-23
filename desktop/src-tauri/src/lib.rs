@@ -6,6 +6,8 @@
 pub use offload_core::{account, bundle, camera, cloud, license, redact, usage};
 pub mod feedback;
 
+#[cfg(desktop)]
+mod tray;
 mod watch;
 
 use std::path::PathBuf;
@@ -82,7 +84,9 @@ fn supported_cameras() -> Value {
 
 /// Cameras nearby (a blocking Bluetooth scan, so it runs off the main thread).
 #[tauri::command]
-async fn scan(state: Shared<'_>, seconds: Option<f64>) -> Result<Value, String> {
+async fn scan(app: AppHandle, state: Shared<'_>, seconds: Option<f64>) -> Result<Value, String> {
+    #[cfg(desktop)]
+    tray::set_status(&app, "Looking for your camera…");
     let gopro = state.lock().unwrap().places.experimental_gopro();
     let found = tauri::async_runtime::spawn_blocking(move || camera::ble::scan_for(seconds.unwrap_or(6.0), gopro)).await;
     let (cameras, error) = match found {
@@ -90,6 +94,13 @@ async fn scan(state: Shared<'_>, seconds: Option<f64>) -> Result<Value, String> 
         Ok(Err(e)) => (Vec::new(), json!(e)),
         Err(e) => (Vec::new(), json!(e.to_string())),
     };
+    #[cfg(desktop)]
+    {
+        let names: Vec<&str> = cameras.iter().filter_map(|c| c["name"].as_str()).collect();
+        tray::set_status(&app, &tray::scan_status(&names, !error.is_null()));
+    }
+    #[cfg(mobile)]
+    let _ = app;
     Ok(json!({"cameras": cameras, "error": error}))
 }
 
@@ -131,6 +142,9 @@ fn start(app: AppHandle, state: Shared, id: String, name: Option<String>, model:
         (camera_model, real_environment(dest, st.places.sort_mode(), install_identity(&st.data_dir)))
     };
     env.log_file = Some(st.data_dir.join("logs").join("last-connection.log"));
+    if cfg!(target_os = "macos") && st.places.pause_awdl() {
+        pause_awdl_while_copying(&mut env, &st.data_dir);
+    }
     env.mirror = st.places.secondary_destination();
     // Paid features. "Check each copy" is one now, so on the free plan it is
     // forced off whatever the setting says. Without a running licence the
@@ -178,6 +192,8 @@ fn follow(app: AppHandle, job: Offload) {
             let snap = job.snapshot();
             if snap != last {
                 let _ = app.emit(OFFLOAD_EVENT, &snap);
+                #[cfg(desktop)]
+                tray::set_status(&app, &tray::job_status(&snap));
                 last = snap;
             }
             if job.finished() && wake.try_recv().is_err() {
@@ -185,6 +201,8 @@ fn follow(app: AppHandle, job: Offload) {
                 if snap != last {
                     let _ = app.emit(OFFLOAD_EVENT, &snap);
                 }
+                #[cfg(desktop)]
+                tray::set_status(&app, &tray::job_status(&snap));
                 log::info!("copy from {} ended: {}", snap["camera"]["model"].as_str().unwrap_or("a camera"), snap["phase"].as_str().unwrap_or("?"));
                 notify_finish(&app, &snap);
                 break;
@@ -406,6 +424,47 @@ fn set_verify_copies(state: Shared, enabled: bool) -> Result<Value, String> {
 fn set_name(state: Shared, name: String) -> Result<Value, String> {
     let st = state.lock().unwrap();
     st.places.set_name(&name)?;
+    Ok(st.places.view())
+}
+
+/// The "faster Wi-Fi" flag file of the job now running, if any.
+static AWDL_FLAG: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+/// Ask to pause AWDL before joining the camera, and let it come back when the
+/// job gives the Wi-Fi back. A refused prompt leaves the copy as it was.
+fn pause_awdl_while_copying(env: &mut camera::job::Environment, data_dir: &std::path::Path) {
+    // One flag per job: an earlier job's loop must not be kept alive by it.
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let flag = data_dir.join(format!("awdl-pause-{stamp}"));
+    let join = std::mem::replace(&mut env.join, Box::new(|_, _| false));
+    env.join = Box::new(move |creds, log| {
+        match camera::awdl::pause(&camera::wifi::run, &flag, std::process::id()) {
+            Ok(()) => {
+                *AWDL_FLAG.lock().unwrap() = Some(flag.clone());
+                log("wifi: AirDrop and Handoff paused while copying");
+            }
+            Err(e) => log(&format!("wifi: not pausing AirDrop: {e}")),
+        }
+        join(creds, log)
+    });
+    let rejoin = std::mem::replace(&mut env.rejoin, Box::new(|_| {}));
+    env.rejoin = Box::new(move |log| {
+        resume_awdl();
+        rejoin(log);
+    });
+}
+
+fn resume_awdl() {
+    if let Some(flag) = AWDL_FLAG.lock().unwrap().take() {
+        camera::awdl::resume(&flag);
+    }
+}
+
+/// Settings → General → Faster Wi-Fi (macOS). Off by default.
+#[tauri::command]
+fn set_pause_awdl(state: Shared, enabled: bool) -> Result<Value, String> {
+    let st = state.lock().unwrap();
+    st.places.set_pause_awdl(enabled)?;
     Ok(st.places.view())
 }
 
@@ -1222,6 +1281,11 @@ pub fn run() {
             let st = AppState { job: None, places, data_dir: data_dir.clone(), upload: None, link_key: None };
             rewatch(app.handle(), &st);
             app.manage(Mutex::new(st));
+            // Without the icon the app works as before, so a failure is only logged.
+            #[cfg(desktop)]
+            if let Err(e) = tray::create(app.handle()) {
+                log::warn!("menu bar icon: {e}");
+            }
             // A link that launched the app (Windows, Linux), then any that
             // arrive while it runs (macOS hands them over here).
             let handle = app.handle().clone();
@@ -1262,6 +1326,7 @@ pub fn run() {
             set_verify_copies,
             set_name,
             set_share_usage,
+            set_pause_awdl,
             set_find_shortcut,
             set_notifications,
             export_to_editor,
@@ -1312,6 +1377,7 @@ pub fn run() {
             // Quitting mid-copy, or right after one, must not leave the
             // computer on the camera's network.
             if let tauri::RunEvent::Exit = event {
+                resume_awdl();
                 offload_core::camera::wifi::go_back_to_previous(&|m| log::info!("{m}"));
             }
         });
