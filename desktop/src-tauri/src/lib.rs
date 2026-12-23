@@ -6,6 +6,8 @@
 pub use offload_core::{account, bundle, camera, cloud, license, redact, usage};
 pub mod feedback;
 
+#[cfg(desktop)]
+mod tray;
 mod watch;
 
 use std::path::PathBuf;
@@ -82,7 +84,9 @@ fn supported_cameras() -> Value {
 
 /// Cameras nearby (a blocking Bluetooth scan, so it runs off the main thread).
 #[tauri::command]
-async fn scan(state: Shared<'_>, seconds: Option<f64>) -> Result<Value, String> {
+async fn scan(app: AppHandle, state: Shared<'_>, seconds: Option<f64>) -> Result<Value, String> {
+    #[cfg(desktop)]
+    tray::set_status(&app, "Looking for your camera…");
     let gopro = state.lock().unwrap().places.experimental_gopro();
     let found = tauri::async_runtime::spawn_blocking(move || camera::ble::scan_for(seconds.unwrap_or(6.0), gopro)).await;
     let (cameras, error) = match found {
@@ -90,6 +94,13 @@ async fn scan(state: Shared<'_>, seconds: Option<f64>) -> Result<Value, String> 
         Ok(Err(e)) => (Vec::new(), json!(e)),
         Err(e) => (Vec::new(), json!(e.to_string())),
     };
+    #[cfg(desktop)]
+    {
+        let names: Vec<&str> = cameras.iter().filter_map(|c| c["name"].as_str()).collect();
+        tray::set_status(&app, &tray::scan_status(&names, !error.is_null()));
+    }
+    #[cfg(mobile)]
+    let _ = app;
     Ok(json!({"cameras": cameras, "error": error}))
 }
 
@@ -181,6 +192,8 @@ fn follow(app: AppHandle, job: Offload) {
             let snap = job.snapshot();
             if snap != last {
                 let _ = app.emit(OFFLOAD_EVENT, &snap);
+                #[cfg(desktop)]
+                tray::set_status(&app, &tray::job_status(&snap));
                 last = snap;
             }
             if job.finished() && wake.try_recv().is_err() {
@@ -188,6 +201,8 @@ fn follow(app: AppHandle, job: Offload) {
                 if snap != last {
                     let _ = app.emit(OFFLOAD_EVENT, &snap);
                 }
+                #[cfg(desktop)]
+                tray::set_status(&app, &tray::job_status(&snap));
                 log::info!("copy from {} ended: {}", snap["camera"]["model"].as_str().unwrap_or("a camera"), snap["phase"].as_str().unwrap_or("?"));
                 notify_finish(&app, &snap);
                 break;
@@ -1248,6 +1263,11 @@ pub fn run() {
             let st = AppState { job: None, places, data_dir: data_dir.clone(), upload: None, link_key: None };
             rewatch(app.handle(), &st);
             app.manage(Mutex::new(st));
+            // Without the icon the app works as before, so a failure is only logged.
+            #[cfg(desktop)]
+            if let Err(e) = tray::create(app.handle()) {
+                log::warn!("menu bar icon: {e}");
+            }
             // A link that launched the app (Windows, Linux), then any that
             // arrive while it runs (macOS hands them over here).
             let handle = app.handle().clone();

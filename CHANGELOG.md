@@ -11,6 +11,11 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-22 — A menu bar icon: camera status, Find my camera, Open save folder, Quit (#97)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- Offload has a menu bar icon (system tray on Windows and Ubuntu): what the camera is doing, Find my camera, Open save folder and Quit. Closing the window still quits.
+- The find-my-camera key now switches to the Transfer screen when Settings is showing.
+
 ### 2026-12-22 — Send feedback now has somewhere to go (#94)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
 - **Send feedback** now sends: reports go to offload.live, which emails them. Needs the site route live first.
