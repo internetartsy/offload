@@ -82,7 +82,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   PhotoViewer for copied JPEG/PNG, over `allow_photos`; the grip on a copied row drags the file out through `drag_out`), CloudPanel (paid cloud backup under a
   finished copy), SettingsPanel +
   GeneralSettings (name, open at login, find-my-camera key `set_find_shortcut`, which CameraPicker hears as `offload://find-camera`, usage-data opt-in), ConnectedApps (FCPXML for Final Cut Pro and
-  DaVinci Resolve; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices), HistorySearch (Find a clip, over `search_history`),
+  DaVinci Resolve, Final Cut Pro 7 XML for Premiere Pro; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices), HistorySearch (Find a clip, over `search_history`),
   CloudSettings. CameraList shows the whole `support.rs` table by route, with a search box. Settings is grouped (General, Notifications, Where copies go with Save folder / Second copy / Copy by the folders as tabs, Cloud backup, Connected apps, Billing, Storage, About) and every card starts with `SectionHead` (icon tile, title, help, optional control); the red sky shows on Transfer only. The app shows no version number (footer: "Check for updates"); only Feedback's copied details carry it, for support. CloudDestinations holds the destination list and add form
   that CloudPanel and CloudSettings share, so the two can't drift apart. FindDrives is the one
   "Find my drives" button (plugged-in drives for the second copy, WebDAV/SMB servers that fill the add
@@ -107,7 +107,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   `connect`, `plan`, `transfer`, `pieces` (a big fresh file as 3 byte ranges
   at once, falling back to one stream), `store`, plus `dji`; `index` (a redb cache of every save folder's ledger, `history.redb`, for
   Find a clip; keeps an unplugged drive's rows), `fcpxml` (an FCPXML 1.10 of a folder's clips, written beside them,
-  never over an older one); ledger
+  never over an older one; `xmeml` is the Premiere Pro version); ledger
   `.osmorelay-copied.json` in the same format as the Python app), `places`
   (settings.json in the app data folder), `netinfo` (adapter line for the
   log, netdev, never a MAC), `power` (this computer's battery,

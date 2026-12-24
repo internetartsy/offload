@@ -58,8 +58,9 @@ const native = {
   /** Turn the "copy finished" notification on or off. */
   setNotifications: (enabled) => invoke("set_notifications", { enabled }),
   /**
-   * Write an FCPXML of the clips in a folder (the save folder when empty) for
-   * Final Cut Pro or DaVinci Resolve; resolves to {path, clips, skipped, opened}.
+   * Write an import file of the clips in a folder (the save folder when empty)
+   * for Final Cut Pro, DaVinci Resolve (FCPXML) or Premiere Pro (Final Cut Pro 7
+   * XML); resolves to {path, clips, skipped, opened}.
    * Never overwrites: a second export gets -1, -2.
    */
   exportToEditor: (folder, editor) => invoke("export_to_editor", { folder, editor }),

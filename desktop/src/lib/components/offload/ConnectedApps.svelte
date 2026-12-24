@@ -10,20 +10,22 @@
 
   /**
    * Settings → Connected apps. Final Cut Pro and DaVinci Resolve get an
-   * FCPXML of the save folder's clips (the engine writes it beside them and
-   * never overwrites one). CapCut and Edits have no import format to write,
-   * so they get the folder shown in the file manager.
+   * FCPXML of the save folder's clips, and Premiere Pro a Final Cut Pro 7 XML
+   * (the engine writes it beside them and never overwrites one). CapCut and
+   * Edits have no import format to write, so they get the folder shown in the
+   * file manager.
    */
   let { disabled = false } = $props();
   let working = $state("");
 
   const APPS = [
     { id: "final_cut", name: "Final Cut Pro", how: "import", note: "Opens a new event with the clips.", mac: true },
+    { id: "premiere", name: "Premiere Pro", how: "import", note: "Opens the clips in Premiere.", only: ["macos", "windows"] },
     { id: "davinci", name: "DaVinci Resolve", how: "import", note: "In Resolve: File → Import → Timeline, then pick the file." },
     { id: "capcut", name: "CapCut", how: "folder", note: "Shows the save folder so you can drag the clips in." },
     { id: "edits", name: "Edits", how: "folder", note: "Shows the save folder so you can drag the clips in." },
   ];
-  const shown = $derived(APPS.filter((a) => !a.mac || os === "macos"));
+  const shown = $derived(APPS.filter((a) => (!a.mac || os === "macos") && (!a.only || a.only.includes(os))));
 
   async function send(app) {
     working = app.id;

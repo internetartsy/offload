@@ -528,25 +528,53 @@ fn set_notifications(state: Shared, enabled: bool) -> Result<Value, String> {
     Ok(st.places.view())
 }
 
-/// Settings → Connected apps: write an FCPXML listing the clips in `folder`
-/// (the save folder when empty) beside them, then, for Final Cut Pro on a Mac,
-/// open it there. `opened` is false when the editor isn't installed or this
-/// isn't a Mac; the window then shows the file instead.
+/// Settings → Connected apps: write an import file listing the clips in
+/// `folder` (the save folder when empty) beside them: FCPXML for Final Cut Pro
+/// and DaVinci Resolve, Final Cut Pro 7 XML for Premiere Pro. Final Cut Pro (on
+/// a Mac) and Premiere Pro (on a Mac or Windows) then open it. `opened` is false
+/// when the editor isn't installed or can't run here, and for Resolve, which
+/// imports it by hand; the window then shows the file instead.
 #[tauri::command]
 async fn export_to_editor(state: Shared<'_>, folder: Option<String>, editor: String) -> Result<Value, String> {
-    if !matches!(editor.as_str(), "final_cut" | "davinci") {
-        return Err(format!("{editor} is not an editor Offload can send to"));
-    }
+    let format = match editor.as_str() {
+        "final_cut" | "davinci" => camera::fcpxml::Format::Fcpxml,
+        "premiere" => camera::fcpxml::Format::Xmeml,
+        _ => return Err(format!("{editor} is not an editor Offload can send to")),
+    };
     let folder = match folder.filter(|f| !f.trim().is_empty()) {
         Some(f) => std::path::PathBuf::from(f),
         None => state.lock().unwrap().places.destination(),
     };
     let event = camera::fcpxml::event_name();
-    let written = tauri::async_runtime::spawn_blocking(move || camera::fcpxml::write(&folder, &event)).await.map_err(|e| e.to_string())??;
-    let opened = editor == "final_cut"
-        && cfg!(target_os = "macos")
-        && std::process::Command::new("open").args(["-a", "Final Cut Pro"]).arg(&written.path).status().is_ok_and(|s| s.success());
+    let written = tauri::async_runtime::spawn_blocking(move || camera::fcpxml::write_as(&folder, &event, format)).await.map_err(|e| e.to_string())??;
+    let opened = match editor.as_str() {
+        "final_cut" => {
+            cfg!(target_os = "macos")
+                && std::process::Command::new("open").args(["-a", "Final Cut Pro"]).arg(&written.path).status().is_ok_and(|s| s.success())
+        }
+        "premiere" => open_in_premiere(&written.path),
+        _ => false,
+    };
     Ok(json!({"path": written.path.to_string_lossy(), "clips": written.clips, "skipped": written.skipped, "opened": opened}))
+}
+
+/// Open an export in the newest installed Premiere Pro. `false` when there is
+/// none, or on Linux, where Premiere doesn't run.
+fn open_in_premiere(file: &std::path::Path) -> bool {
+    if cfg!(target_os = "macos") {
+        let Some(folder) = camera::xmeml::premiere_folder(std::path::Path::new("/Applications")) else { return false };
+        // `Adobe Premiere Pro 2026/Adobe Premiere Pro 2026.app`.
+        let app = folder.join(format!("{}.app", folder.file_name().unwrap_or_default().to_string_lossy()));
+        app.exists() && std::process::Command::new("open").arg("-a").arg(&app).arg(file).status().is_ok_and(|s| s.success())
+    } else if cfg!(windows) {
+        let root = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\Program Files"));
+        let Some(folder) = camera::xmeml::premiere_folder(&root.join("Adobe")) else { return false };
+        let exe = folder.join("Adobe Premiere Pro.exe");
+        // Premiere keeps running, so it is started, not waited for.
+        exe.exists() && std::process::Command::new(&exe).arg(file).spawn().is_ok()
+    } else {
+        false
+    }
 }
 
 /// Pick a folder layout: `flat`, `by_quality`, `by_date` or `by_date_and_quality`.

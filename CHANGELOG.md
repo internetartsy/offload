@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-24 — Send clips to Premiere Pro (#PR)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
+- Settings → Connected apps lists **Premiere Pro** right after Final Cut Pro, on Mac and Windows. Send writes a Premiere-readable XML of the save folder's clips beside them (never over an older one) and opens it in the newest Premiere installed, as Final Cut Pro's Send does. Without Premiere, it shows the file instead. Not yet tried in a real copy of Premiere Pro.
+
 ### 2026-12-22 — Find my drives, and find look-alike photos (#103)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
 - Settings → Second copy has a **Find my drives** button: it lists the drives plugged into the computer with their free space, and one tap makes a drive the second copy.

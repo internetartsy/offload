@@ -132,7 +132,14 @@ not record task progress — that is what PRs are for.
   `VITE_UMAMI_HOST` and `VITE_UMAMI_SITE` (and the CSP allows the host). Final Cut Pro and
   DaVinci Resolve take FCPXML 1.10 (one file, written beside the clips with
   `create_new`, so an older export is never replaced); CapCut and Edits have
-  no import format Offload can write, so they get the folder. The licence key
+  no import format Offload can write, so they get the folder. Premiere Pro
+  doesn't read FCPXML, so it gets a Final Cut Pro 7 XML (`xmeml`, `.xml`)
+  through the same never-overwrite writer, counted at a 30 fps timebase
+  because the clip reader gives no frame rate; Premiere reads the real rate
+  from each file. Send opens it in the newest `Adobe Premiere Pro <year>`
+  folder (`/Applications`, `Program Files\Adobe`), found by folder name
+  because the year is in both the name and the bundle id; a beta only when no
+  release is installed. With none found, the window shows the file instead. The licence key
   moved from Cloud backup to Billing so it lives in one place. Billing shows no
   price until just before launch (root CLAUDE.md working rule 4). When #67
   (plan gating) lands, Billing reads its `plan_state` for the free month and
