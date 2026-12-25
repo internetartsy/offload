@@ -39,4 +39,5 @@ pub mod labels;
 pub mod transcribe;
 pub mod wifi;
 pub mod wifi_cam;
+pub mod xmeml;
 pub mod waveform;

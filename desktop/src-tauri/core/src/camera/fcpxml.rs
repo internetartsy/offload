@@ -45,7 +45,7 @@ pub fn clips_in(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
 }
 
@@ -120,10 +120,33 @@ pub struct Written {
     pub skipped: usize,
 }
 
+/// Which import file to write: FCPXML 1.10 (Final Cut Pro, DaVinci Resolve)
+/// or Final Cut Pro 7 XML (Adobe Premiere Pro, see [`xmeml`](super::xmeml)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Fcpxml,
+    Xmeml,
+}
+
+impl Format {
+    fn extension(self) -> &'static str {
+        match self {
+            Format::Fcpxml => "fcpxml",
+            Format::Xmeml => "xml",
+        }
+    }
+}
+
 /// Write an FCPXML for the clips in `folder` into that folder, as a new
 /// file `{event}.fcpxml` (`-1`, `-2` … on a clash). `Err` when there is no
 /// clip with a readable length.
 pub fn write(folder: &Path, event: &str) -> Result<Written, String> {
+    write_as(folder, event, Format::Fcpxml)
+}
+
+/// [`write`] in either [`Format`]: a new file `{event}.{fcpxml|xml}` beside
+/// the clips, never over an existing one.
+pub fn write_as(folder: &Path, event: &str, format: Format) -> Result<Written, String> {
     let found = clips_in(folder);
     if found.is_empty() {
         return Err("There are no clips in that folder.".into());
@@ -133,11 +156,15 @@ pub fn write(folder: &Path, event: &str) -> Result<Written, String> {
     if listed == 0 {
         return Err("None of the clips in that folder could be read.".into());
     }
-    let text = build(event, &read);
-    let mut path = folder.join(format!("{event}.fcpxml"));
+    let text = match format {
+        Format::Fcpxml => build(event, &read),
+        Format::Xmeml => super::xmeml::build(event, &read),
+    };
+    let ext = format.extension();
+    let mut path = folder.join(format!("{event}.{ext}"));
     let mut k = 1;
     while path.exists() {
-        path = folder.join(format!("{event}-{k}.fcpxml"));
+        path = folder.join(format!("{event}-{k}.{ext}"));
         k += 1;
     }
     // create_new: never replaces a file that appeared since the check above.
@@ -208,6 +235,22 @@ mod tests {
         assert_eq!((w.clips, w.skipped), (1, 0));
         assert_eq!(std::fs::read(dir.join("Offload.fcpxml")).unwrap(), b"mine", "the person's file is untouched");
         assert!(std::fs::read_to_string(&w.path).unwrap().contains("duration=\"1500/1000s\""));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn premiere_gets_an_xml_file_beside_the_clips() {
+        let dir = std::env::temp_dir().join(format!("offload-fcpxml-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tiny = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures/clips/tiny.mov");
+        std::fs::copy(&tiny, dir.join("tiny.mov")).unwrap();
+        std::fs::write(dir.join("Offload.xml"), b"mine").unwrap();
+        let w = write_as(&dir, "Offload", Format::Xmeml).unwrap();
+        assert_eq!(w.path, dir.join("Offload-1.xml"));
+        assert_eq!((w.clips, w.skipped), (1, 0));
+        assert_eq!(std::fs::read(dir.join("Offload.xml")).unwrap(), b"mine", "the person's file is untouched");
+        let text = std::fs::read_to_string(&w.path).unwrap();
+        assert!(text.contains("<!DOCTYPE xmeml>") && text.contains("<duration>45</duration>"), "{text}");
         std::fs::remove_dir_all(&dir).ok();
     }
 
