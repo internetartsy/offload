@@ -21,7 +21,7 @@
 </script>
 
 <section class="rounded-2xl border bg-card p-5 shadow-sm" aria-labelledby="cameras-title">
-  <SectionHead icon={Camera} title="Supported cameras" id="cameras-title">DJI Osmo cameras copy today; GoPro is coming. The Osmo 360 and other brands aren't supported.</SectionHead>
+  <SectionHead icon={Camera} title="Supported cameras" id="cameras-title">DJI Osmo cameras copy today; GoPro is coming. The Osmo 360, Osmo Action 3 and older, and other brands aren't supported.</SectionHead>
 
   {#if !inTauri}
     <p class="mt-4 text-[13px] text-muted-foreground">The camera list comes from the app.</p>
@@ -45,7 +45,7 @@
             {#each group.cameras as cam (cam.name)}
               <li class="flex items-center gap-2 text-[14px]" title={cam.note || undefined}>
                 {cam.name}
-                {#if cam.verified}<Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-label="tested on hardware" />{/if}
+                {#if cam.verified}<Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-label="known to copy on a real camera" />{/if}
               </li>
             {/each}
           </ul>

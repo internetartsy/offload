@@ -11,6 +11,13 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-25 — Camera list trimmed to the cameras that really copy (#PR)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `fix`
+- The DJI list now holds only the seven Osmo bodies known to copy over Wi-Fi on a real camera: Pocket 4 Pro, Pocket 4, Pocket 3, Action 6, Action 5 Pro, Action 4 and Nano. Offload itself has only been run on the Pocket 4 Pro; the other six are on the Osmosis project's "verified on hardware" list.
+- Osmo Action 3, Action 2 and the first Osmo Action are gone from Settings. When one shows up in the scan it's named and marked "not supported" instead of getting a Connect button: nobody has copied from an Action 2 or 3 with this method, and the first Action uses a different one.
+- GoPro "coming soon" now matches GoPro's own Open GoPro list: HERO11 Black Mini, MAX 2, MISSION 1 Pro, MISSION 1 and LIT HERO join HERO9 to HERO13 Black. The GoPro driver is still off until it has copied from a real GoPro.
+- docs/PLATFORMS.md splits "tested with Offload" from "verified by Osmosis", so no body is called tested that wasn't.
+
 ### 2026-12-22 — Find my drives, and find look-alike photos (#103)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
 - Settings → Second copy has a **Find my drives** button: it lists the drives plugged into the computer with their free space, and one tap makes a drive the second copy.
