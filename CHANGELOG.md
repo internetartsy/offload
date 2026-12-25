@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-25 — Send clips to DaVinci Resolve (#PR)
+### 2026-12-25 — Send clips to DaVinci Resolve (#107)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
 - Settings → Connected apps: **DaVinci Resolve**'s Send now starts Resolve (free or Studio, on Mac, Windows and Linux) and shows the clips' FCPXML file, ready for File → Import → Timeline. Resolve has no documented way to open a file it is handed, and its free edition doesn't let another app drive it, so this is one step short of Final Cut Pro's import. Without Resolve, it shows the file as before. Not yet tried in a real copy of Resolve.
 
