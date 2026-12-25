@@ -139,7 +139,14 @@ not record task progress — that is what PRs are for.
   from each file. Send opens it in the newest `Adobe Premiere Pro <year>`
   folder (`/Applications`, `Program Files\Adobe`), found by folder name
   because the year is in both the name and the bundle id; a beta only when no
-  release is installed. With none found, the window shows the file instead. The licence key
+  release is installed. With none found, the window shows the file instead. DaVinci
+  Resolve's Send starts Resolve (`open -a` by name on a Mac, the installer's
+  `Resolve.exe` or `/opt/resolve/bin/resolve` elsewhere) and shows the file
+  for File → Import → Timeline: Resolve has no documented way to open a
+  file it is handed, its
+  scripting API refuses outside apps on the free edition (and 21.1 took
+  scripting out of free altogether), and on Studio it also needs Python and a
+  preference turned on, so a one-click import was rejected as unreliable. The licence key
   moved from Cloud backup to Billing so it lives in one place. Billing shows no
   price until just before launch (root CLAUDE.md working rule 4). When #67
   (plan gating) lands, Billing reads its `plan_state` for the free month and

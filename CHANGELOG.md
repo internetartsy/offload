@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-25 — Send clips to DaVinci Resolve (#PR)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
+- Settings → Connected apps: **DaVinci Resolve**'s Send now starts Resolve (free or Studio, on Mac, Windows and Linux) and shows the clips' FCPXML file, ready for File → Import → Timeline. Resolve has no documented way to open a file it is handed, and its free edition doesn't let another app drive it, so this is one step short of Final Cut Pro's import. Without Resolve, it shows the file as before. Not yet tried in a real copy of Resolve.
+
 ### 2026-12-24 — Send clips to Premiere Pro (#106)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
 - Settings → Connected apps lists **Premiere Pro** right after Final Cut Pro, on Mac and Windows. Send writes a Premiere-readable XML of the save folder's clips beside them (never over an older one) and opens it in the newest Premiere installed, as Final Cut Pro's Send does. Without Premiere, it shows the file instead. Not yet tried in a real copy of Premiere Pro.

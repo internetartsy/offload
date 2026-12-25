@@ -7,7 +7,7 @@ const SETTINGS = [
   ["settings-notifications", "Notifications", ["notify", "alert"]],
   ["settings-where", "Where copies go", ["save folder", "second copy", "folders", "verify"]],
   ["settings-cloud", "Cloud backup", ["s3", "drive", "sftp", "upload"]],
-  ["settings-apps", "Connected apps", ["final cut", "premiere", "davinci", "capcut", "edits", "export"]],
+  ["settings-apps", "Connected apps", ["final cut", "premiere", "davinci", "resolve", "capcut", "edits", "export"]],
   ["settings-billing", "Billing", ["plan", "licence", "cameras"]],
   ["settings-storage", "Storage", ["space", "history"]],
   ["settings-about", "About", ["guide", "version"]],

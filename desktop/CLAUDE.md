@@ -82,7 +82,7 @@ Tailwind 4 + shadcn-svelte interface. It replaced the Python desktop app
   PhotoViewer for copied JPEG/PNG, over `allow_photos`; the grip on a copied row drags the file out through `drag_out`), CloudPanel (paid cloud backup under a
   finished copy), SettingsPanel +
   GeneralSettings (name, open at login, find-my-camera key `set_find_shortcut`, which CameraPicker hears as `offload://find-camera`, usage-data opt-in), ConnectedApps (FCPXML for Final Cut Pro and
-  DaVinci Resolve, Final Cut Pro 7 XML for Premiere Pro; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices), HistorySearch (Find a clip, over `search_history`),
+  DaVinci Resolve (Resolve's Send starts Resolve and shows the file), Final Cut Pro 7 XML for Premiere Pro; CapCut and Edits open the folder), BillingPanel (plan, licence key, CameraList; no prices), HistorySearch (Find a clip, over `search_history`),
   CloudSettings. CameraList shows the whole `support.rs` table by route, with a search box. Settings is grouped (General, Notifications, Where copies go with Save folder / Second copy / Copy by the folders as tabs, Cloud backup, Connected apps, Billing, Storage, About) and every card starts with `SectionHead` (icon tile, title, help, optional control); the red sky shows on Transfer only. The app shows no version number (footer: "Check for updates"); only Feedback's copied details carry it, for support. CloudDestinations holds the destination list and add form
   that CloudPanel and CloudSettings share, so the two can't drift apart. FindDrives is the one
   "Find my drives" button (plugged-in drives for the second copy, WebDAV/SMB servers that fill the add
