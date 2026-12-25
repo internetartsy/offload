@@ -15,6 +15,7 @@ pub mod datalink;
 pub mod drives;
 pub mod duml;
 pub mod fcpxml;
+pub mod filmcraft;
 pub mod gopro;
 pub mod gopro_ble;
 pub mod history;

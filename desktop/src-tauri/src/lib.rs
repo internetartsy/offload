@@ -534,10 +534,14 @@ fn set_notifications(state: Shared, enabled: bool) -> Result<Value, String> {
 /// a Mac) and Premiere Pro (on a Mac or Windows) then open it. Resolve is
 /// started instead (`launched`), because it has no documented way to open a file it is handed
 /// and its free edition can't be driven by another app; the person imports
-/// the file with File → Import → Timeline. `opened` is false when the editor
+/// the file with File → Import → Timeline. FilmCraft needs no file: it is
+/// started with the clips themselves. `opened` is false when the editor
 /// isn't installed or can't run here; the window then shows the file.
 #[tauri::command]
 async fn export_to_editor(state: Shared<'_>, folder: Option<String>, editor: String) -> Result<Value, String> {
+    if editor == "filmcraft" {
+        return send_to_filmcraft(state, folder).await;
+    }
     let format = match editor.as_str() {
         "final_cut" | "davinci" => camera::fcpxml::Format::Fcpxml,
         "premiere" => camera::fcpxml::Format::Xmeml,
@@ -559,6 +563,31 @@ async fn export_to_editor(state: Shared<'_>, folder: Option<String>, editor: Str
     };
     let launched = editor == "davinci" && start_resolve();
     Ok(json!({"path": written.path.to_string_lossy(), "clips": written.clips, "skipped": written.skipped, "opened": opened, "launched": launched}))
+}
+
+/// Start FilmCraft with the save folder's clips; it opens them as a new
+/// project. No file is written. `opened` is `false` when FilmCraft isn't
+/// installed where its installers put it.
+async fn send_to_filmcraft(state: Shared<'_>, folder: Option<String>) -> Result<Value, String> {
+    let folder = match folder.filter(|f| !f.trim().is_empty()) {
+        Some(f) => std::path::PathBuf::from(f),
+        None => state.lock().unwrap().places.destination(),
+    };
+    let shown = folder.to_string_lossy().into_owned();
+    let found = tauri::async_runtime::spawn_blocking(move || camera::fcpxml::clips_in(&folder)).await.map_err(|e| e.to_string())?;
+    if found.is_empty() {
+        return Err("There are no clips in that folder.".into());
+    }
+    let (args, clips) = camera::filmcraft::launch_args(&found);
+    let os = if cfg!(target_os = "macos") { "macos" } else if cfg!(windows) { "windows" } else { "linux" };
+    let roots = camera::filmcraft::Roots {
+        home: std::env::var_os("HOME").map(PathBuf::from),
+        local_app_data: std::env::var_os("LOCALAPPDATA").map(PathBuf::from),
+        program_files: std::env::var_os("ProgramFiles").map(PathBuf::from),
+    };
+    // FilmCraft keeps running, so it is started, not waited for.
+    let opened = camera::filmcraft::find(os, &roots).is_some_and(|exe| std::process::Command::new(exe).args(&args).spawn().is_ok());
+    Ok(json!({"path": shown, "clips": clips, "skipped": found.len() - clips, "opened": opened, "launched": false, "app_missing": !opened}))
 }
 
 /// Start DaVinci Resolve (free or Studio) without a file. `false` when it
