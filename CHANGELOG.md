@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-25 — Send clips to FilmCraft (#PR)
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
+- Settings → Connected apps lists **FilmCraft**, ArtCraft's open-source video editor, after DaVinci Resolve, on Mac, Windows and Linux. Send starts FilmCraft with the save folder's clips, and FilmCraft opens them as a new project, the way Final Cut Pro's Send does. No file is written and the clips stay where they are. When there are too many to hand over at once, the newest are sent and the window says how many were left out. Without FilmCraft, the window says it isn't installed. FilmCraft is still in early development, and this is not yet tried in a real copy of it.
+
 ### 2026-12-25 — Send clips to DaVinci Resolve (#107)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
 - Settings → Connected apps: **DaVinci Resolve**'s Send now starts Resolve (free or Studio, on Mac, Windows and Linux) and shows the clips' FCPXML file, ready for File → Import → Timeline. Resolve has no documented way to open a file it is handed, and its free edition doesn't let another app drive it, so this is one step short of Final Cut Pro's import. Without Resolve, it shows the file as before. Not yet tried in a real copy of Resolve.

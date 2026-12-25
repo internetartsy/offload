@@ -146,7 +146,13 @@ not record task progress — that is what PRs are for.
   file it is handed, its
   scripting API refuses outside apps on the free edition (and 21.1 took
   scripting out of free altogether), and on Studio it also needs Python and a
-  preference turned on, so a one-click import was rejected as unreliable. The licence key
+  preference turned on, so a one-click import was rejected as unreliable.
+  FilmCraft (ArtCraft's open-source editor) takes media files on its command
+  line (`filmcraft -- clip…`) and opens them as a new project, so its Send
+  starts it with the clips and writes no file: the newest clips that fit a
+  30,000-character command line (Windows' limit is 32,767), from the
+  installer's path on each system. Its control server was not used, because it
+  can't reach a window that is already open. The licence key
   moved from Cloud backup to Billing so it lives in one place. Billing shows no
   price until just before launch (root CLAUDE.md working rule 4). When #67
   (plan gating) lands, Billing reads its `plan_state` for the free month and
