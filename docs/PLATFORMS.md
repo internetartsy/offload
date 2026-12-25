@@ -20,22 +20,23 @@ written.
 
 ### DJI Osmo — direct
 
-Every body in `models.rs`. "Tested" means Offload has copied from that body on
-real hardware (the Osmosis project's verified list, plus the Pocket 4 Pro test
-on 2026-10-13); the rest decode the same adverts and speak the same protocol
-but nobody has run a copy on one yet.
+Every body in `models.rs`, and only bodies that have copied over Wi-Fi on a
+real camera with this protocol. Two different things are claimed, so they get
+two columns: **Offload** means Offload itself has copied from that body on
+real hardware; **Osmosis** means the [Osmosis](https://github.com/KonradIT/osmosis)
+project, whose DJI protocol Offload ports, lists it as "Verified on hardware"
+(README, checked 2026-12-25). Nobody has run Offload on the bodies with only
+the second mark.
 
-| Body | Model id | Tested | Notes |
-| --- | --- | --- | --- |
-| Osmo Pocket 4 Pro | `0x0022` | yes | The live test camera. Advertises in the newer product-type format. |
-| Osmo Pocket 4 | `0x0021` | yes | |
-| Osmo Pocket 3 | `0x0020` | yes | Single SD card slot (`single_sd`). |
-| Osmo Action 6 | `0x0018` | yes | |
-| Osmo Action 5 Pro | `0x0015` | yes | Also sold rebadged as Xtra; datalink moves to port 10004. |
-| Osmo Action 4 | `0x0014` | yes | |
-| Osmo Nano | `0x0019` | yes | |
-| Osmo Action 3 | `0x0012` | no | |
-| Osmo Action 2 | `0x0010` | no | |
+| Body | Model id | Offload | Osmosis | Notes |
+| --- | --- | --- | --- | --- |
+| Osmo Pocket 4 Pro | `0x0022` | yes (2026-10-13) | yes | The live test camera. Advertises in the newer product-type format. |
+| Osmo Pocket 4 | `0x0021` | no | yes | |
+| Osmo Pocket 3 | `0x0020` | no | yes | Single SD card slot (`single_sd`). Sold rebadged as Xtra Muse. |
+| Osmo Action 6 | `0x0018` | no | yes | |
+| Osmo Action 5 Pro | `0x0015` | no | yes | Also sold rebadged as Xtra Edge Pro; datalink moves to port 10004. |
+| Osmo Action 4 | `0x0014` | no | yes | Sold rebadged as Xtra Edge. |
+| Osmo Nano | `0x0019` | no | yes | Sold rebadged as Xtra Atto. |
 
 Both advert formats are decoded: the classic `u16` at bytes 0–1, and the
 16-bit product type at bytes 10–11 that the Pocket 4 Pro uses. A body whose
@@ -44,27 +45,30 @@ port is unknown gets a second try on the other datalink profile
 
 ### DJI Osmo — not direct
 
+The scan still names these, so the picker says "not supported" instead of
+"unknown", but none is offered a Connect button (`support::DJI_CLOSED`).
+
 | Body | Why |
 | --- | --- |
 | Osmo 360 (`0x0017`) | Pairs and hands over Wi-Fi credentials, but the access point never comes up for a third-party client. |
+| Osmo Action 3 (`0x0012`) | Removed 2026-12-25. Osmosis lists the Action 2/3 as "started" only: nobody has copied from one with this protocol. |
+| Osmo Action 2 (`0x0010`) | Same as the Action 3. |
+| Osmo Action (`0x0006`) | Removed 2026-12-25. The first Action uses a different copy protocol (Osmosis keeps it on its own branch); Offload doesn't have it. |
 
-Two loose ends in the DJI decoder, both visible in `models.rs`:
-
-- Product type `40` maps to model id `0x0006`, and no body in `models()` has
-  that id — so a camera advertising it is named "Unknown DJI device". Which
-  body it is has not been established; it predates the Action 2.
-- Older bodies (the 2019 Osmo Action, Osmo Pocket 1 and 2) have no captured
-  advert, so no id is claimed for them. Guessing one would make the picker
-  lie, so they are simply unknown.
+Older bodies (Osmo Pocket 1 and 2) have no captured advert, so no id is
+claimed for them. Guessing one would make the picker lie, so they are simply
+unknown.
 
 ### GoPro — planned
 
-HERO13, HERO12, HERO11, HERO10 and HERO9 Black, on GoPro's published
-[Open GoPro](https://gopro.github.io/OpenGoPro/) interface. Unlike Insta360
-this is a documented protocol, so it ports the way DJI's did. The driver is
-built (`core/src/camera/gopro.rs`, `gopro_ble.rs`, #44) and tested against a
-stand-in GoPro, but **off by default** (`experimental_gopro`) and not yet run
-on a real camera, so these stay "planned".
+Every body on GoPro's own [Open GoPro](https://gopro.github.io/OpenGoPro/)
+list: HERO13, HERO12, HERO11, HERO11 Mini, HERO10 and HERO9 Black, MAX 2,
+MISSION 1 Pro, MISSION 1 and LIT HERO (checked 2026-12-25). Open GoPro is a
+published interface that lists, copies and deletes media over Wi-Fi, so it
+ports the way DJI's did. The driver is built (`core/src/camera/gopro.rs`,
+`gopro_ble.rs`, #44) and tested against a stand-in GoPro, but **off by
+default** (`experimental_gopro`) and not yet run on a real camera, so these
+stay "planned". GoPro's HERO (2024) and older bodies are not on that list.
 
 ### Canon — planned
 
