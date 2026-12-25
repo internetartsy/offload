@@ -178,6 +178,23 @@ pub fn write_as(folder: &Path, event: &str, format: Format) -> Result<Written, S
     Ok(Written { path, clips: listed, skipped: found.len() - listed })
 }
 
+/// Where DaVinci Resolve (free or Studio) installs itself on Windows and
+/// Linux, in the order Send tries them. Both editions use the same folder.
+/// On a Mac, Send asks the system to open the app by name instead, so this is
+/// empty there. `program_files` is `%ProgramFiles%` on Windows.
+pub fn resolve_candidates(os: &str, program_files: Option<&Path>) -> Vec<PathBuf> {
+    match os {
+        "windows" => {
+            let root = program_files.map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("C:\\Program Files"));
+            vec![root.join("Blackmagic Design").join("DaVinci Resolve").join("Resolve.exe")]
+        }
+        // `/opt/resolve` from Blackmagic's installer; `/home/resolve` on the
+        // older Linux install.
+        "linux" => vec![PathBuf::from("/opt/resolve/bin/resolve"), PathBuf::from("/home/resolve/bin/resolve")],
+        _ => Vec::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,5 +277,14 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         assert!(write(&dir, "Offload").unwrap_err().contains("no clips"));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn resolve_is_looked_for_where_its_installer_puts_it() {
+        let win = resolve_candidates("windows", Some(Path::new("D:\\Apps")));
+        assert_eq!(win, vec![Path::new("D:\\Apps").join("Blackmagic Design").join("DaVinci Resolve").join("Resolve.exe")]);
+        assert_eq!(resolve_candidates("windows", None)[0].file_name().unwrap(), "Resolve.exe");
+        assert_eq!(resolve_candidates("linux", None)[0], PathBuf::from("/opt/resolve/bin/resolve"));
+        assert!(resolve_candidates("macos", None).is_empty());
     }
 }

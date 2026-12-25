@@ -531,9 +531,11 @@ fn set_notifications(state: Shared, enabled: bool) -> Result<Value, String> {
 /// Settings → Connected apps: write an import file listing the clips in
 /// `folder` (the save folder when empty) beside them: FCPXML for Final Cut Pro
 /// and DaVinci Resolve, Final Cut Pro 7 XML for Premiere Pro. Final Cut Pro (on
-/// a Mac) and Premiere Pro (on a Mac or Windows) then open it. `opened` is false
-/// when the editor isn't installed or can't run here, and for Resolve, which
-/// imports it by hand; the window then shows the file instead.
+/// a Mac) and Premiere Pro (on a Mac or Windows) then open it. Resolve is
+/// started instead (`launched`), because it has no documented way to open a file it is handed
+/// and its free edition can't be driven by another app; the person imports
+/// the file with File → Import → Timeline. `opened` is false when the editor
+/// isn't installed or can't run here; the window then shows the file.
 #[tauri::command]
 async fn export_to_editor(state: Shared<'_>, folder: Option<String>, editor: String) -> Result<Value, String> {
     let format = match editor.as_str() {
@@ -555,7 +557,27 @@ async fn export_to_editor(state: Shared<'_>, folder: Option<String>, editor: Str
         "premiere" => open_in_premiere(&written.path),
         _ => false,
     };
-    Ok(json!({"path": written.path.to_string_lossy(), "clips": written.clips, "skipped": written.skipped, "opened": opened}))
+    let launched = editor == "davinci" && start_resolve();
+    Ok(json!({"path": written.path.to_string_lossy(), "clips": written.clips, "skipped": written.skipped, "opened": opened, "launched": launched}))
+}
+
+/// Start DaVinci Resolve (free or Studio) without a file. `false` when it
+/// isn't installed where its installer puts it.
+fn start_resolve() -> bool {
+    if cfg!(target_os = "macos") {
+        // By name, so the system finds it wherever it was installed.
+        ["DaVinci Resolve", "DaVinci Resolve Studio"]
+            .iter()
+            .any(|name| std::process::Command::new("open").args(["-a", name]).status().is_ok_and(|s| s.success()))
+    } else {
+        let os = if cfg!(windows) { "windows" } else { "linux" };
+        let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
+        // Resolve keeps running, so it is started, not waited for.
+        camera::fcpxml::resolve_candidates(os, program_files.as_deref())
+            .into_iter()
+            .find(|exe| exe.exists())
+            .is_some_and(|exe| std::process::Command::new(exe).spawn().is_ok())
+    }
 }
 
 /// Open an export in the newest installed Premiere Pro. `false` when there is

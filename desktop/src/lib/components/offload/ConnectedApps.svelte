@@ -11,9 +11,10 @@
   /**
    * Settings → Connected apps. Final Cut Pro and DaVinci Resolve get an
    * FCPXML of the save folder's clips, and Premiere Pro a Final Cut Pro 7 XML
-   * (the engine writes it beside them and never overwrites one). CapCut and
-   * Edits have no import format to write, so they get the folder shown in the
-   * file manager.
+   * (the engine writes it beside them and never overwrites one). Final Cut and
+   * Premiere open it themselves; Resolve is started and the file shown, as it
+   * has no documented way to open a file it is handed. CapCut and Edits have no import
+   * format to write, so they get the folder shown in the file manager.
    */
   let { disabled = false } = $props();
   let working = $state("");
@@ -21,10 +22,11 @@
   const APPS = [
     { id: "final_cut", name: "Final Cut Pro", how: "import", note: "Opens a new event with the clips.", mac: true },
     { id: "premiere", name: "Premiere Pro", how: "import", note: "Opens the clips in Premiere.", only: ["macos", "windows"] },
-    { id: "davinci", name: "DaVinci Resolve", how: "import", note: "In Resolve: File → Import → Timeline, then pick the file." },
+    { id: "davinci", name: "DaVinci Resolve", how: "launch", note: "Opens Resolve and shows the file. In Resolve: File → Import → Timeline." },
     { id: "capcut", name: "CapCut", how: "folder", note: "Shows the save folder so you can drag the clips in." },
     { id: "edits", name: "Edits", how: "folder", note: "Shows the save folder so you can drag the clips in." },
   ];
+  const BADGE = { import: "Direct import", launch: "Opens the app", folder: "Open folder" };
   const shown = $derived(APPS.filter((a) => (!a.mac || os === "macos") && (!a.only || a.only.includes(os))));
 
   async function send(app) {
@@ -38,6 +40,10 @@
       const skipped = r.skipped ? ` ${r.skipped} without a length were left out.` : "";
       if (!r.clips) toast.info(`No clips in the save folder yet.${skipped}`);
       else if (r.opened) toast.success(`Sent ${r.clips} clips to ${app.name}.${skipped}`);
+      else if (r.launched) {
+        await api.reveal(r.path).catch(() => {});
+        toast.success(`${app.name} is opening. Choose File → Import → Timeline and pick the file Offload just showed you (${r.clips} clips).${skipped}`, { duration: 10000, action: { label: "Show", onClick: () => api.reveal(r.path) } });
+      }
       else toast.success(`Saved a file with ${r.clips} clips for ${app.name}.${skipped}`, { action: { label: "Show", onClick: () => api.reveal(r.path) } });
     } catch (e) {
       toast.error(e.message);
@@ -55,7 +61,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 text-[14px] font-medium">
             {app.name}
-            <Badge variant={app.how === "import" ? "info" : "muted"}>{app.how === "import" ? "Direct import" : "Open folder"}</Badge>
+            <Badge variant={app.how === "folder" ? "muted" : "info"}>{BADGE[app.how]}</Badge>
           </div>
           <div class="text-[12.5px] text-muted-foreground">{app.note}</div>
         </div>
