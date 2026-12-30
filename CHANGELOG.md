@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-30 — Neon Object Storage set up for the repo
+### 2026-12-30 — Neon Object Storage set up for the repo (#111)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `chore`
 - `neon.ts` declares a private `uploads` bucket, and the root `package.json` gets the Neon and Files SDK packages. `.neon`, env files and the root `node_modules` are ignored by git. The Offload app doesn't use the bucket and nothing a customer runs changes.
 
