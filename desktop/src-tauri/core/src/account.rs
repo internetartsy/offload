@@ -1,6 +1,6 @@
 //! App sign-in. Offload can be gated behind an account: the person signs in
-//! with Google or Apple, the auth Worker (`api/auth` in internetartsy/offload-site,
-//! to be built) verifies that identity and signs a **session token**, and the
+//! with Google or Apple, the auth Worker (`api/auth` in internetartsy/offload-site)
+//! verifies that identity and signs a **session token**, and the
 //! app keeps it in `<data>/session.json` and checks it offline — the same
 //! Ed25519 scheme as a license (`license.rs`), the same public key, the same
 //! "no server call to keep using it" promise.
@@ -17,11 +17,14 @@
 //! refresh is the Worker's half and is specced there, not here.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
+
+use crate::cloud::gdrive::Grant;
 
 /// How long a session is good for offline before the app must refresh it.
 /// The Worker owns the real lifetime (it sets `expires_at`); this is the
@@ -30,7 +33,7 @@ pub const OFFLINE_GRACE_DAYS: i64 = 30;
 
 /// Where a provider sign-in is exchanged for a signed session: the auth Worker
 /// (`api/auth` in internetartsy/offload-site). `None` until that Worker is
-/// built, so a real sign-in cannot complete yet — see `docs/ACCOUNT-LOGIN.md`.
+/// deployed, so a real sign-in cannot complete yet — see `docs/ACCOUNT-LOGIN.md`.
 /// Flip this to `Some("https://…")` once the Worker is live, the same way
 /// `license::LICENSE_ENDPOINT` points at the checkout Worker.
 pub const AUTH_ENDPOINT: Option<&str> = None;
@@ -123,6 +126,29 @@ pub fn save(data_dir: &Path, token: &str) -> Result<(), String> {
     crate::cloud::config::write_atomically(&file(data_dir), &bytes)
 }
 
+const NO_ANSWER: &str = "Couldn't reach Offload to finish signing in. Check the internet connection.";
+const UNREADABLE: &str = "Offload's sign-in service sent an answer the app couldn't read.";
+
+/// Swap a finished Google sign-in for a session at the auth Worker, check it
+/// and keep it. Nothing is saved unless the token verifies.
+pub fn complete_sign_in(data_dir: &Path, endpoint: &str, grant: &Grant, public_key_b64: &str, now: i64) -> Result<Account, String> {
+    let http = reqwest::blocking::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = http.post(format!("{endpoint}/google")).json(grant).send().map_err(|_| NO_ANSWER.to_string())?;
+    let ok = res.status().is_success();
+    let body: serde_json::Value = res.json().map_err(|_| UNREADABLE.to_string())?;
+    if !ok {
+        return Err(body["error"].as_str().unwrap_or(UNREADABLE).to_string());
+    }
+    let token = body["token"].as_str().ok_or(UNREADABLE)?;
+    let account = verify(token, public_key_b64, now).map_err(|e| e.message())?;
+    save(data_dir, token)?;
+    Ok(account)
+}
+
 /// Sign out: forget the saved session. Leaves everything else (license,
 /// settings, cloud destinations) untouched.
 pub fn sign_out(data_dir: &Path) -> Result<(), String> {
@@ -209,6 +235,82 @@ mod tests {
 
         // Not a token at all.
         assert_eq!(verify("not-a-token", &public, JAN_1_2026), Err(SessionError::Malformed));
+    }
+
+    /// A stand-in auth Worker that answers one request; hands back what it got.
+    fn worker(status: &'static str, body: String) -> (String, std::thread::JoinHandle<String>) {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}/auth", listener.local_addr().unwrap());
+        let served = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream);
+            let (mut head, mut length) = (String::new(), 0);
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if let Some(n) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = n.trim().parse().unwrap();
+                }
+                if line == "\r\n" {
+                    break;
+                }
+                head.push_str(&line);
+            }
+            let mut sent = vec![0; length];
+            reader.read_exact(&mut sent).unwrap();
+            let reply = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            reader.into_inner().write_all(reply.as_bytes()).unwrap();
+            head + &String::from_utf8(sent).unwrap()
+        });
+        (endpoint, served)
+    }
+
+    fn grant() -> Grant {
+        Grant { code: "code-1".into(), code_verifier: "verifier-1".into(), redirect_uri: "http://127.0.0.1:5000".into() }
+    }
+
+    fn empty_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("offload-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_google_sign_in_is_swapped_checked_and_kept() {
+        let (signing, public) = test_keys();
+        let token = mint(&signing, session("google", "2026-01-31T00:00:00Z"));
+        let (endpoint, served) = worker("200 OK", serde_json::json!({ "token": token }).to_string());
+        let dir = empty_dir("signin");
+
+        let account = complete_sign_in(&dir, &endpoint, &grant(), &public, JAN_1_2026).unwrap();
+        assert_eq!(account.email, "shooter@example.com");
+        assert_eq!(current(&dir, &public, JAN_1_2026).unwrap(), account);
+
+        let request = served.join().unwrap();
+        assert!(request.starts_with("POST /auth/google "), "{request}");
+        let sent: serde_json::Value = serde_json::from_str(&request[request.find('{').unwrap()..]).unwrap();
+        assert_eq!(sent, serde_json::json!({"code": "code-1", "code_verifier": "verifier-1", "redirect_uri": "http://127.0.0.1:5000"}));
+    }
+
+    #[test]
+    fn a_refused_or_forged_answer_signs_nobody_in() {
+        let (signing, public) = test_keys();
+        let dir = empty_dir("refused");
+
+        let (endpoint, _served) = worker("403 Forbidden", r#"{"error":"Verify your Google email address, then sign in again."}"#.into());
+        assert_eq!(complete_sign_in(&dir, &endpoint, &grant(), &public, JAN_1_2026).unwrap_err(), "Verify your Google email address, then sign in again.");
+
+        // Signed by a key the app doesn't trust.
+        let token = mint(&signing, session("google", "2026-01-31T00:00:00Z"));
+        let (endpoint, _served) = worker("200 OK", serde_json::json!({ "token": token }).to_string());
+        assert_eq!(complete_sign_in(&dir, &endpoint, &grant(), crate::license::PUBLIC_KEY, JAN_1_2026).unwrap_err(), SessionError::BadSignature.message());
+
+        let (endpoint, _served) = worker("502 Bad Gateway", "<html>".into());
+        assert_eq!(complete_sign_in(&dir, &endpoint, &grant(), &public, JAN_1_2026).unwrap_err(), UNREADABLE);
+
+        assert_eq!(current(&dir, &public, JAN_1_2026), Err(SessionError::Missing));
     }
 
     #[test]
