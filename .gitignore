@@ -28,3 +28,7 @@ desktop/coverage/
 
 # Local cross-builds (desktop/scripts/build-in-docker.sh)
 desktop/dist-installers/
+.neon
+node_modules/
+.env
+.env.*
