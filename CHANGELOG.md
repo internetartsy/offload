@@ -11,7 +11,7 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
-### 2026-12-30 — Google sign-in, ready for its server
+### 2026-12-30 — Google sign-in, ready for its server (#112)
 Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `feature`
 - The app's half of Google sign-in is written: the browser opens, comes back to the computer, and the session from the sign-in service is checked and kept. It stays off until that service is deployed, so released builds behave as before.
 
