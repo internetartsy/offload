@@ -355,7 +355,7 @@ not record task progress — that is what PRs are for.
   going through `Feature` + `plan_allows`; don't scatter `license.is_ok()`.
 - **The login gate is off by default (`require_login`, hand-set), and stays off
   until the auth Worker exists.** A session can only be issued by the Worker
-  (`api/auth` in offload-site, not built yet), so a default-on gate would lock
+  (`api/auth` in offload-site, not deployed yet), so a default-on gate would lock
   everyone out of a build where sign-in cannot complete. Turn it on by hand in
   settings.json, exactly like `experimental_gopro`. Don't make it default-on,
   and don't add an in-app switch, until Google sign-in is live end to end.

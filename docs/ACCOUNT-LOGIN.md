@@ -7,9 +7,9 @@ This document is the contract between the two halves:
 
 - **App side** (this repo, `desktop/`): the sign-in flow, the gate, and offline
   verification of a session token. Built and tested here.
-- **Worker side** (`api/auth` in `internetartsy/offload-site`, **to be built**):
-  verifies the provider identity and signs the session token. Specced here,
-  implemented there.
+- **Worker side** (`api/auth` in `internetartsy/offload-site`, **not deployed
+  yet**): verifies the provider identity and signs the session token. Specced
+  here, implemented there. Google only so far.
 
 The app never trusts a provider token on its own; it trusts only a session
 token the Worker has signed. That keeps the client secret server-side, gives one
@@ -46,7 +46,7 @@ payload = {
 - The app verifies with `account::verify` — signature, then `provider` is one it
   knows, then the end date. Nothing else is trusted from the payload.
 
-## Worker endpoints (to build in offload-site)
+## Worker endpoints (in offload-site)
 
 ### `POST /auth/google`
 
@@ -91,9 +91,20 @@ which is safe, just not seamless.
   `account_sign_in_apple` (stub), `account_sign_out`.
 - The gate: the window shows the login screen until `account_state` reports a
   valid session; the camera UI is never reachable signed-out.
+- Google sign-in: `cloud::gdrive::begin_identity_sign_in` opens the browser and
+  catches the redirect, then `account::complete_sign_in` posts the code to
+  `<AUTH_ENDPOINT>/google`, verifies the token and saves it.
 - `AUTH_ENDPOINT` is baked in like `LICENSE_ENDPOINT`; without it (and without
   the Google client built in) the Google button says sign-in isn't in this build
   yet, exactly as the Drive form does.
+
+## Turning it on
+
+1. Create a Google OAuth client of type **Desktop app** and deploy the Worker
+   with that client id and secret.
+2. Build the app with the **same** client (`OFFLOAD_GOOGLE_CLIENT_ID`,
+   `OFFLOAD_GOOGLE_CLIENT_SECRET`); the Worker refuses another client's code.
+3. Set `AUTH_ENDPOINT` to `https://auth.offload.live/auth`.
 
 ## Apple prerequisites (blockers)
 

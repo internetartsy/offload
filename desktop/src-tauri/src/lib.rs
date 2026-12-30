@@ -905,7 +905,7 @@ async fn feedback_send(state: Shared<'_>, message: String, email: String, includ
 // The app can be gated behind an account (`require_login` in settings.json,
 // off by default). A session token is checked offline exactly like a licence
 // (`account.rs`, same Ed25519 key). The Worker that issues the token lives in
-// offload-site and isn't built yet; until then a debug build signs in a local
+// offload-site; until `AUTH_ENDPOINT` points at it, a debug build signs in a local
 // "dev" account so the gate can be exercised, and a release build reports that
 // sign-in isn't set up. See `docs/ACCOUNT-LOGIN.md`.
 
@@ -936,19 +936,6 @@ fn write_dev_session(data_dir: &std::path::Path, provider: &str) -> Result<(), S
     cloud::config::write_atomically(&account::file(data_dir), &bytes)
 }
 
-fn sign_in_with(data_dir: &std::path::Path, require_login: bool, provider: &str) -> Result<Value, String> {
-    let _ = (data_dir, require_login, provider);
-    // Real sign-in — OAuth loopback (as `cloud::gdrive`) → POST the code to the
-    // auth Worker → `account::save(token)` — lands when `account::AUTH_ENDPOINT`
-    // is set. See `docs/ACCOUNT-LOGIN.md`.
-    #[cfg(debug_assertions)]
-    if account::AUTH_ENDPOINT.is_none() {
-        write_dev_session(data_dir, provider)?;
-        return Ok(account_view(data_dir, require_login));
-    }
-    Err(account::NOT_SET_UP.into())
-}
-
 /// Who is signed in, and whether the app is gated at all.
 #[tauri::command]
 fn account_state(state: Shared) -> Value {
@@ -956,10 +943,35 @@ fn account_state(state: Shared) -> Value {
     account_view(&st.data_dir, st.places.require_login())
 }
 
+/// Google sign-in: the browser comes back to this computer with a one-time
+/// code, and the auth Worker swaps it for the session kept on disk.
 #[tauri::command]
-fn account_sign_in_google(state: Shared) -> Result<Value, String> {
-    let st = state.lock().unwrap();
-    sign_in_with(&st.data_dir, st.places.require_login(), "google")
+async fn account_sign_in_google(app: tauri::AppHandle, state: Shared<'_>) -> Result<Value, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let (data_dir, require_login) = {
+        let st = state.lock().unwrap();
+        (st.data_dir.clone(), st.places.require_login())
+    };
+    let Some(endpoint) = account::AUTH_ENDPOINT else {
+        #[cfg(debug_assertions)]
+        {
+            write_dev_session(&data_dir, "google")?;
+            return Ok(account_view(&data_dir, require_login));
+        }
+        #[cfg(not(debug_assertions))]
+        return Err(account::NOT_SET_UP.into());
+    };
+    let client = cloud::gdrive::OAuthClient::built_in().ok_or(account::NOT_SET_UP)?;
+    let sign_in = cloud::gdrive::begin_identity_sign_in(&cloud::gdrive::Endpoints::google(), &client)?;
+    app.opener().open_url(&sign_in.url, None::<&str>).map_err(|e| format!("Couldn't open the browser: {e}"))?;
+    let dir = data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let grant = sign_in.grant(cloud::gdrive::SIGN_IN_WAIT)?;
+        account::complete_sign_in(&dir, endpoint, &grant, license::PUBLIC_KEY, license::now())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(account_view(&data_dir, require_login))
 }
 
 /// Blocked on Apple Developer setup (a Services ID, an HTTPS return URL and the

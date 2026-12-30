@@ -23,6 +23,7 @@ use std::time::{Duration, Instant};
 
 use reqwest::blocking::{Client, Response};
 use reqwest::StatusCode;
+use serde::Serialize;
 use serde_json::{json, Value};
 
 use super::target::{CloudTarget, CHUNK, STOPPED};
@@ -106,6 +107,15 @@ pub struct Account {
     pub email: String,
 }
 
+/// The one-time code a finished browser sign-in carries, with what is needed
+/// to swap it. Used once, never stored.
+#[derive(Clone, Serialize)]
+pub struct Grant {
+    pub code: String,
+    pub code_verifier: String,
+    pub redirect_uri: String,
+}
+
 /// The oauth2 client for one sign-in. The secret goes in the form body, as
 /// Google's installed-app flow expects, not in a Basic auth header.
 fn oauth(
@@ -129,18 +139,31 @@ fn oauth(
 /// Start a sign-in: open a one-off server on 127.0.0.1 and build the consent
 /// page address that sends the browser back to it.
 pub fn begin_sign_in(endpoints: &Endpoints, client: &OAuthClient) -> Result<SignIn, String> {
+    // A refresh token is asked for, so uploads keep working later.
+    begin(endpoints, client, &[SCOPE], &[("access_type", "offline"), ("prompt", "consent")])
+}
+
+/// Start an app sign-in: the same round trip, asking only who the person is.
+/// Finish it with [`SignIn::grant`]; the auth Worker does the code swap.
+pub fn begin_identity_sign_in(endpoints: &Endpoints, client: &OAuthClient) -> Result<SignIn, String> {
+    begin(endpoints, client, &["openid", "email", "profile"], &[("prompt", "select_account")])
+}
+
+fn begin(endpoints: &Endpoints, client: &OAuthClient, scopes: &[&str], extra: &[(&str, &str)]) -> Result<SignIn, String> {
     use oauth2::{CsrfToken, PkceCodeChallenge, Scope};
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Couldn't start the sign-in: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let redirect = format!("http://127.0.0.1:{port}");
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let (url, state) = oauth(endpoints, client, &redirect)?
+    let oauth = oauth(endpoints, client, &redirect)?;
+    let mut request = oauth
         .authorize_url(CsrfToken::new_random)
-        .add_scope(Scope::new(SCOPE.into()))
-        .set_pkce_challenge(challenge)
-        .add_extra_param("access_type", "offline")
-        .add_extra_param("prompt", "consent")
-        .url();
+        .add_scopes(scopes.iter().map(|s| Scope::new((*s).into())))
+        .set_pkce_challenge(challenge);
+    for (name, value) in extra {
+        request = request.add_extra_param(*name, *value);
+    }
+    let (url, state) = request.url();
     Ok(SignIn {
         url: url.to_string(),
         listener,
@@ -165,6 +188,13 @@ fn send(http: &Client, req: oauth2::HttpRequest) -> Result<oauth2::HttpResponse,
 }
 
 impl SignIn {
+    /// Wait for the browser to come back (up to `wait`) and hand over the code
+    /// without swapping it.
+    pub fn grant(self, wait: Duration) -> Result<Grant, String> {
+        let code = self.wait_for_code(wait)?;
+        Ok(Grant { code, code_verifier: self.verifier, redirect_uri: self.redirect })
+    }
+
     /// Wait for the browser to come back (up to `wait`), then swap the code
     /// for a refresh token and look up the account's address.
     pub fn finish(self, wait: Duration) -> Result<Account, String> {
@@ -576,5 +606,14 @@ mod tests {
         assert_eq!(q["code_challenge_method"], "S256");
         assert!(q["redirect_uri"].starts_with("http://127.0.0.1:"));
         assert_eq!(q["code_challenge"].len(), 43, "base64url of a SHA-256, no padding");
+    }
+
+    #[test]
+    fn app_sign_in_asks_only_who_the_person_is() {
+        let s = begin_identity_sign_in(&Endpoints::google(), &OAuthClient { id: "client".into(), secret: "s".into() }).unwrap();
+        let url = reqwest::Url::parse(&s.url).unwrap();
+        let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
+        assert_eq!(q["scope"], "openid email profile");
+        assert!(!q.contains_key("access_type"), "no lasting access to anything");
     }
 }
