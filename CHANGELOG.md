@@ -11,6 +11,10 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-30 — Neon Object Storage set up for the repo
+Milestone: [After launch](https://github.com/internetartsy/offload/milestone/2) · Labels: `chore`
+- `neon.ts` declares a private `uploads` bucket, and the root `package.json` gets the Neon and Files SDK packages. `.neon`, env files and the root `node_modules` are ignored by git. The Offload app doesn't use the bucket and nothing a customer runs changes.
+
 ### 2026-12-25 — Camera list trimmed to the cameras that really copy (#109)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `fix`
 - The DJI list now holds only the seven Osmo bodies known to copy over Wi-Fi on a real camera: Pocket 4 Pro, Pocket 4, Pocket 3, Action 6, Action 5 Pro, Action 4 and Nano. Offload itself has only been run on the Pocket 4 Pro; the other six are on the Osmosis project's "verified on hardware" list.
