@@ -11,6 +11,14 @@ Milestones: [Launch](https://github.com/internetartsy/offload/milestone/1) ·
 
 ## Unreleased
 
+### 2026-12-31 — Licence keys checked with offload.live, with offline days (#114)
+Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `feature`
+- Activate in Settings → Billing now turns the key on for this computer at offload.live, which keeps the list of licences and the computers each is on (2 per licence for now). When every computer is in use, the window says so. When offload.live can't answer for a key, the app asks the checkout service as before.
+- Offline, a plan keeps working for 14 days after its last check (a placeholder), then the paid features wait until the computer is online again. The plan itself isn't touched, and the daily check renews it by itself.
+- A licence copied from another computer doesn't work here; entering the key turns it on here.
+- New: **Turn off on this computer** in Settings → Billing frees the computer's place, so the key can be used on another one. It needs the internet.
+- offload.live is told the install id, a hash of the computer's id, the operating system and the app version, never the computer's name.
+
 ### 2026-12-25 — Camera list trimmed to the cameras that really copy (#109)
 Milestone: [Launch](https://github.com/internetartsy/offload/milestone/1) · Labels: `fix`
 - The DJI list now holds only the seven Osmo bodies known to copy over Wi-Fi on a real camera: Pocket 4 Pro, Pocket 4, Pocket 3, Action 6, Action 5 Pro, Action 4 and Nano. Offload itself has only been run on the Pocket 4 Pro; the other six are on the Osmosis project's "verified on hardware" list.

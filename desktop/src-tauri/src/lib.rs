@@ -762,20 +762,49 @@ async fn label_photos(state: Shared<'_>, folder: Option<String>, model: String) 
 
 /// How often a saved licence is checked with the license service again, so a
 /// refund turns cloud backup off and a renewal extends it without re-entering
-/// the key. Offline, nothing changes: the saved licence keeps working until
-/// its own end date.
+/// the key. Offline, nothing changes: a Worker (v1) licence keeps working
+/// until its own end date, a site (v2) one until its `recheck_by`.
 const LICENSE_RECHECK: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
+/// What the site licence API is told about this computer.
+fn this_computer(data_dir: &std::path::Path) -> license::Computer {
+    let install_id = feedback::install_id(data_dir);
+    license::Computer {
+        device_hash: license::this_device().map(str::to_string).unwrap_or_else(|| license::device_hash(&install_id)),
+        install_id,
+        os: std::env::consts::OS.to_string(),
+        os_version: Some(tauri_plugin_os::version().to_string()),
+        app_version: app_version().to_string(),
+    }
+}
+
+/// Keep a token only if it checks out and still runs on this computer.
+fn keep_token(data_dir: &std::path::Path, token: &str) -> bool {
+    license::verify(token, license::PUBLIC_KEY, license::now()).is_ok() && license::save(data_dir, token).is_ok()
+}
+
 async fn recheck_license(data_dir: &std::path::Path) {
-    let (Some(endpoint), Some(key)) = (license::LICENSE_ENDPOINT, license::saved_key(data_dir, license::PUBLIC_KEY)) else {
+    let Some(saved) = license::saved_license(data_dir, license::PUBLIC_KEY) else {
         return;
     };
-    match license::recheck(endpoint, &key).await {
-        license::Recheck::Renewed(token) => {
-            // Kept only if it checks out and still runs; otherwise the saved one stays.
-            if license::verify(&token, license::PUBLIC_KEY, license::now()).is_ok() {
-                let _ = license::save(data_dir, &token);
+    let found = match (license::SITE_LICENCE_API, saved.v >= 2) {
+        (Some(site), true) => license::refresh(site, &this_computer(data_dir), &saved.key).await,
+        (site, _) => {
+            // A Worker (v1) licence moves to the site once the site holds its key.
+            if let Some(site) = site {
+                if let license::Activation::Token(token) = license::activate(site, &this_computer(data_dir), &saved.key).await {
+                    if keep_token(data_dir, &token) {
+                        return;
+                    }
+                }
             }
+            let Some(endpoint) = license::LICENSE_ENDPOINT else { return };
+            license::recheck(endpoint, &saved.key).await
+        }
+    };
+    match found {
+        license::Recheck::Renewed(token) => {
+            keep_token(data_dir, &token);
         }
         license::Recheck::Withdrawn(why) => {
             let _ = license::withdraw(data_dir, &why);
@@ -840,8 +869,10 @@ fn plan_state(state: Shared) -> Value {
     })
 }
 
-/// Turn on a paid plan: a license key (`OFFL-…`, swapped for a token at the
-/// checkout Worker) or a token pasted as is. Saved only once it checks out.
+/// Turn on a paid plan: a license key (`OFFL-…`, turned on for this computer
+/// at the site licence API, or swapped for a token at the checkout Worker when
+/// the site can't answer for it) or a token pasted as is. Saved only once it
+/// checks out.
 #[tauri::command]
 async fn license_activate(state: Shared<'_>, code: String) -> Result<Value, String> {
     let data_dir = state.lock().unwrap().data_dir.clone();
@@ -849,11 +880,39 @@ async fn license_activate(state: Shared<'_>, code: String) -> Result<Value, Stri
     let token = if code.contains('.') {
         code
     } else {
-        let endpoint = license::LICENSE_ENDPOINT.ok_or("License keys can't be checked yet. Paste the license token from your email instead.")?;
-        license::fetch_token(endpoint, &code).await?
+        let mut from_site = None;
+        if let Some(site) = license::SITE_LICENCE_API {
+            match license::activate(site, &this_computer(&data_dir), &code).await {
+                license::Activation::Token(token) => from_site = Some(token),
+                license::Activation::Refused(why) => return Err(why),
+                license::Activation::Unavailable => {}
+            }
+        }
+        match from_site {
+            Some(token) => token,
+            None => {
+                let endpoint = license::LICENSE_ENDPOINT.ok_or("License keys can't be checked yet. Paste the license token from your email instead.")?;
+                license::fetch_token(endpoint, &code).await?
+            }
+        }
     };
     license::verify(&token, license::PUBLIC_KEY, license::now()).map_err(|e| e.message())?;
     license::save(&data_dir, &token)?;
+    Ok(license_view(&data_dir))
+}
+
+/// Turn the paid plan off on this computer, freeing its seat at the site so
+/// the key can be used on another one. Needs the internet for a site (v2)
+/// licence; a Worker (v1) licence holds no seat and is only forgotten here.
+#[tauri::command]
+async fn license_deactivate(state: Shared<'_>) -> Result<Value, String> {
+    let data_dir = state.lock().unwrap().data_dir.clone();
+    let saved = license::saved_license(&data_dir, license::PUBLIC_KEY).ok_or("No licence is turned on on this computer.")?;
+    if saved.v >= 2 {
+        let site = license::SITE_LICENCE_API.ok_or("Licences can't be turned off here yet.")?;
+        license::deactivate(site, &this_computer(&data_dir), &saved.key).await?;
+    }
+    license::withdraw(&data_dir, "Turned off on this computer.")?;
     Ok(license_view(&data_dir))
 }
 
@@ -1437,6 +1496,9 @@ pub fn run() {
                 take_links(&handle, urls);
             }
             app.deep_link().on_open_url(move |event| take_links(&handle, event.urls()));
+            // This computer's hash for licence seats: the operating system's
+            // machine id, or this install's id where there is none.
+            license::set_device(license::device_hash(&license::machine_id().unwrap_or_else(|| feedback::install_id(&data_dir))));
             // Re-check a saved paid plan at launch and then once a day.
             tauri::async_runtime::spawn(async move {
                 loop {
@@ -1498,6 +1560,7 @@ pub fn run() {
             cloud_cancel,
             license_state,
             license_activate,
+            license_deactivate,
             plan_state,
             account_state,
             account_sign_in_google,

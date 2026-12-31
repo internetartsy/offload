@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn only_a_running_license_unlocks_cloud_backup() {
         use crate::license::{License, LicenseError};
-        let l = License { key: "OFFL-A".into(), email: "a@b.co".into(), plan: "1y".into(), expires_at: "2027-10-17T00:00:00.000Z".into(), issued_at: String::new() };
+        let l = License { key: "OFFL-A".into(), email: "a@b.co".into(), plan: "1y".into(), expires_at: "2027-10-17T00:00:00.000Z".into(), issued_at: String::new(), ..Default::default() };
         assert_eq!(plan_from(Ok(l)), Plan { cloud_backup: true, reason: "Paid until 2027-10-17".into() });
         assert!(!plan_from(Err(LicenseError::Missing)).cloud_backup);
         assert!(plan_from(Err(LicenseError::Expired("2026-01-17".into()))).reason.contains("ended on 2026-01-17"));

@@ -103,6 +103,8 @@ const native = {
   cloudSetUploadLimit: (mbitPerSecond) => invoke("cloud_set_upload_limit", { mbitPerSecond }),
   licenseState: () => invoke("license_state"),
   licenseActivate: (code) => invoke("license_activate", { code }),
+  /** Frees this computer's seat so the key can be used on another one; answers like licenseState. */
+  licenseDeactivate: () => invoke("license_deactivate"),
   /** What the plan buys: { paid, unlimited, trial:{active, days_left, …}|null, cap, used, features:{…}, license }. For the trial and usage notes and Settings lock badges. */
   planState: () => invoke("plan_state"),
   // App sign-in (account). `accountState` also says whether the app is gated

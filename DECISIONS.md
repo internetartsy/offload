@@ -9,6 +9,36 @@ decision is made that outlives the task: a trap found, a fix rejected, a
 convention settled. Do not record what the code already says plainly, and do
 not record task progress — that is what PRs are for.
 
+## 2026-12-31
+
+- **The website's Postgres is the record of licences; the app checks a key
+  there first.** `license::activate` asks `https://offload.live/api/licence`
+  (offload-site, `src/lib/server/licences.js`) to turn the key on for this
+  computer and keeps the v2 token it hands back. Only when the site can't
+  answer for the key (no connection, `unknown_key`, not set up, a server
+  error) does it ask the checkout Worker as before, so keys sold before the
+  Worker writes to Postgres still work. Postgres over the Worker's Cloudflare
+  KV because the owner asked for server-held licences on Postgres, the Worker
+  isn't deployed so nothing has to be moved, and KV can't count seats
+  reliably (it is eventually consistent).
+- **A v2 token is good only on its own computer and until its `recheck_by`.**
+  The site writes `recheck_by` as issued + `product_rules.offline_grace_days`
+  (14, a placeholder), never past the plan's end. Past it the paid features
+  wait (`CheckNeeded`) until the daily check reaches the site; the plan
+  itself isn't touched. The token's `device` is SHA-256 of the operating
+  system's machine id (IOPlatformUUID, MachineGuid, /etc/machine-id, or the
+  install id where none), so the id itself never leaves the computer and a
+  copied `license.json` reads as `OtherComputer`. `plan_allows` still turns
+  the result into yes or no, unchanged.
+- **Only a refund or a stop from the site withdraws a licence.** An ended
+  plan, a seat freed elsewhere, an unknown key or server trouble leaves the
+  saved token, which runs out by itself. A server problem can never switch
+  off everyone's paid features at once (the same rule as the Worker check).
+- **"Turn off on this computer" frees the seat at the site before forgetting
+  the token**, so it needs the internet; offline it says so and changes
+  nothing. The site is told the install id, the device hash, the OS, its
+  version and the app version, never the computer's name.
+
 ## 2026-12-22
 
 - **Photo labels are an opt-in build feature with a model the person picks.**
