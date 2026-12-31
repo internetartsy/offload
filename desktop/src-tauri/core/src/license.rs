@@ -1,11 +1,17 @@
-//! Paid-plan licenses. The checkout Worker (`api/checkout` in
-//! internetartsy/offload-site) signs a
-//! token when someone pays; the app keeps it in `<data>/license.json` and
-//! checks it offline: the Ed25519 signature against the public key below, then
-//! the end date. No account, no sign-in, no server call to use a plan.
+//! Paid-plan licenses. A licence key is turned on for this computer at the
+//! website's licence API (`/api/licence/*` in internetartsy/offload-site, on
+//! Postgres), which hands back a signed token; the app keeps it in
+//! `<data>/license.json` and checks it offline: the Ed25519 signature against
+//! the public key below, the end date, that it was made for this computer,
+//! and that it has been checked with the site recently enough. No account, no
+//! sign-in. When the site can't answer for a key (not reachable, key not
+//! known there, not set up), the checkout Worker's older route is used, as
+//! before.
 //!
 //! Token: base64url(JSON payload) "." base64url(signature over the first part)
-//! Payload: {v, key, email, plan, expires_at, issued_at}, dates in ISO 8601 UTC.
+//! Payload v1 (checkout Worker): {v, key, email, plan, expires_at, issued_at}.
+//! Payload v2 (site licence API): the same plus {kid, recheck_by, device}.
+//! Dates in ISO 8601 UTC.
 
 use std::path::{Path, PathBuf};
 
@@ -23,7 +29,12 @@ pub const PUBLIC_KEY: &str = "BVOs4hxr5YT3B246830ezFq0jmgXO/4c6T6xXtN5/EY=";
 /// domain). A token can still be pasted directly.
 pub const LICENSE_ENDPOINT: Option<&str> = Some("https://pay.offload.live/licence");
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// The website's licence API (`src/routes/api/licence` in offload-site):
+/// `{base}/activate`, `{base}/refresh`, `{base}/deactivate`. Postgres there is
+/// the record of which computers a licence is on.
+pub const SITE_LICENCE_API: Option<&str> = Some("https://offload.live/api/licence");
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct License {
     pub key: String,
     pub email: String,
@@ -31,6 +42,16 @@ pub struct License {
     pub expires_at: String,
     #[serde(default)]
     pub issued_at: String,
+    /// 1 for the checkout Worker's token, 2 for the site licence API's.
+    #[serde(default)]
+    pub v: u32,
+    /// v2: when the app has to check with the site again; past it, the paid
+    /// features wait until it has.
+    #[serde(default)]
+    pub recheck_by: Option<String>,
+    /// v2: the hash of the computer the token was made for ([`device_hash`]).
+    #[serde(default)]
+    pub device: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -47,6 +68,13 @@ pub enum LicenseError {
     /// Nothing saved yet.
     #[error("Cloud backup is part of the paid plans.")]
     Missing,
+    /// A v2 token past its `recheck_by` (YYYY-MM-DD): the plan still runs,
+    /// but this computer has been offline too long to know that.
+    #[error("Offload last checked your plan on {0}. Connect to the internet and it will check again.")]
+    CheckNeeded(String),
+    /// A v2 token made for another computer (a copied `license.json`).
+    #[error("This licence was turned on for another computer. Enter your licence key to use it here.")]
+    OtherComputer,
 }
 
 impl LicenseError {
@@ -56,9 +84,16 @@ impl LicenseError {
     }
 }
 
-/// Check a token: signed by `public_key_b64`, readable, and still running at
-/// `now` (Unix seconds).
+/// Check a token: signed by `public_key_b64`, readable, still running at
+/// `now` (Unix seconds) and, for a v2 token, made for this computer and
+/// checked recently enough.
 pub fn verify(token: &str, public_key_b64: &str, now: i64) -> Result<License, LicenseError> {
+    verify_on(token, public_key_b64, now, this_device())
+}
+
+/// [`verify`] for the computer whose hash is `device`. With `None` the
+/// device isn't compared (no hash known yet, or reading the key back).
+pub fn verify_on(token: &str, public_key_b64: &str, now: i64, device: Option<&str>) -> Result<License, LicenseError> {
     let (body, sig) = token.trim().split_once('.').ok_or(LicenseError::Malformed)?;
     let key_bytes: [u8; 32] = STANDARD.decode(public_key_b64).ok().and_then(|b| b.try_into().ok()).ok_or(LicenseError::Malformed)?;
     let key = VerifyingKey::from_bytes(&key_bytes).map_err(|_| LicenseError::Malformed)?;
@@ -70,7 +105,92 @@ pub fn verify(token: &str, public_key_b64: &str, now: i64) -> Result<License, Li
     if ends <= now {
         return Err(LicenseError::Expired(license.expires_at.chars().take(10).collect()));
     }
+    if license.v >= 2 {
+        if let (Some(mine), Some(theirs)) = (device, license.device.as_deref()) {
+            if !mine.eq_ignore_ascii_case(theirs) {
+                return Err(LicenseError::OtherComputer);
+            }
+        }
+        let recheck = license.recheck_by.as_deref().ok_or(LicenseError::Malformed)?;
+        let by = unix_seconds(recheck).ok_or(LicenseError::Malformed)?;
+        if by <= now {
+            return Err(LicenseError::CheckNeeded(license.issued_at.chars().take(10).collect()));
+        }
+    }
     Ok(license)
+}
+
+/// The latest moment a verified licence stays good without a new check: its
+/// end date, or for v2 its `recheck_by` when that comes first.
+fn good_until(license: &License) -> Option<i64> {
+    let end = unix_seconds(&license.expires_at)?;
+    match license.recheck_by.as_deref().and_then(unix_seconds) {
+        Some(by) if license.v >= 2 => Some(end.min(by)),
+        _ => Some(end),
+    }
+}
+
+static DEVICE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Set this computer's hash once at start-up ([`device_hash`] of
+/// [`machine_id`], or of the install id where there is none).
+pub fn set_device(hash: String) {
+    let _ = DEVICE.set(hash);
+}
+
+/// This computer's hash, once [`set_device`] has run.
+pub fn this_device() -> Option<&'static str> {
+    DEVICE.get().map(String::as_str)
+}
+
+/// The hash the site licence API keys a seat by: SHA-256 of the machine id,
+/// so the id itself never leaves the computer.
+pub fn device_hash(machine_id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("offload-device:{}", machine_id.trim().to_lowercase()).as_bytes());
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The operating system's own id for this computer, which stays the same
+/// across reinstalls of the app: IOPlatformUUID on macOS, MachineGuid on
+/// Windows, /etc/machine-id on Linux. None when it can't be read.
+pub fn machine_id() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("/usr/sbin/ioreg").args(["-rd1", "-c", "IOPlatformExpertDevice"]).output().ok()?;
+        parse_ioreg(&String::from_utf8_lossy(&out.stdout))
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let out = std::process::Command::new("reg")
+            .args(["query", r"HKLM\SOFTWARE\Microsoft\Cryptography", "/v", "MachineGuid"])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .output()
+            .ok()?;
+        parse_reg(&String::from_utf8_lossy(&out.stdout))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        ["/etc/machine-id", "/var/lib/dbus/machine-id"]
+            .iter()
+            .find_map(|p| std::fs::read_to_string(p).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
+    }
+}
+
+/// The IOPlatformUUID in `ioreg -rd1 -c IOPlatformExpertDevice` output.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+fn parse_ioreg(out: &str) -> Option<String> {
+    let line = out.lines().find(|l| l.contains("\"IOPlatformUUID\""))?;
+    let value = line.rsplit('=').next()?.trim().trim_matches('"');
+    (!value.is_empty()).then(|| value.to_string())
+}
+
+/// The MachineGuid in `reg query … /v MachineGuid` output.
+#[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
+fn parse_reg(out: &str) -> Option<String> {
+    let line = out.lines().find(|l| l.trim_start().starts_with("MachineGuid"))?;
+    line.split_whitespace().last().filter(|v| v.len() >= 8).map(str::to_string)
 }
 
 /// Seconds since 1970 for `YYYY-MM-DDTHH:MM:SS[.fff]Z` (what the Worker writes).
@@ -179,7 +299,7 @@ impl Cached {
     /// only changes when the file does.
     fn fresh_at(&self, now: i64) -> bool {
         match &self.result {
-            Ok(l) => unix_seconds(&l.expires_at).is_some_and(|end| end > now),
+            Ok(l) => good_until(l).is_some_and(|end| end > now),
             Err(_) => true,
         }
     }
@@ -258,8 +378,116 @@ pub async fn recheck(endpoint: &str, key: &str) -> Recheck {
 /// The key inside the saved token, signature checked but end date ignored (an
 /// ended plan bought again comes back to life on its next re-check).
 pub fn saved_key(data_dir: &Path, public_key_b64: &str) -> Option<String> {
+    saved_license(data_dir, public_key_b64).map(|l| l.key)
+}
+
+/// The saved licence, signature checked, with its end date, `recheck_by` and
+/// computer ignored: what a re-check or a turn-off needs to send.
+pub fn saved_license(data_dir: &Path, public_key_b64: &str) -> Option<License> {
     let token = saved_token(data_dir)?;
-    verify(&token, public_key_b64, 0).ok().map(|l| l.key)
+    verify_on(&token, public_key_b64, 0, None).ok()
+}
+
+/// What the site licence API is told about this computer. No name, no
+/// address: the install id, the hash of the machine id, and versions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Computer {
+    pub install_id: String,
+    pub device_hash: String,
+    /// `macos`, `windows` or `linux` (`std::env::consts::OS`).
+    pub os: String,
+    pub os_version: Option<String>,
+    pub app_version: String,
+}
+
+impl Computer {
+    fn body(&self, key: &str) -> serde_json::Value {
+        serde_json::json!({
+            "key": key.trim().to_uppercase(),
+            "install_id": self.install_id,
+            "device_hash": self.device_hash,
+            "os": self.os,
+            "os_version": self.os_version,
+            "app_version": self.app_version,
+        })
+    }
+}
+
+/// What the site said to "turn this key on here".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Activation {
+    /// A token for this computer.
+    Token(String),
+    /// A final no (every computer in use, ended, refunded, stopped, too many
+    /// tries, a bad field); carries the site's sentence.
+    Refused(String),
+    /// The site can't answer for this key (offline, not known there, not set
+    /// up, a server error): ask the checkout Worker instead.
+    Unavailable,
+}
+
+/// Read the site's answer to `POST {base}/activate`.
+pub fn read_activation(status: u16, body: &serde_json::Value) -> Activation {
+    let said = |fallback: &str| body["error"].as_str().unwrap_or(fallback).to_string();
+    match (status, body["token"].as_str()) {
+        (200, Some(token)) => Activation::Token(token.to_string()),
+        (409, _) if body["status"] == "seat_limit" => Activation::Refused(said("This licence is already on every computer it allows.")),
+        (400 | 410 | 429, _) => Activation::Refused(said("The licence service refused that key.")),
+        _ => Activation::Unavailable,
+    }
+}
+
+/// Read the site's answer to `POST {base}/refresh`. A refund or a stop
+/// withdraws the licence; anything else (ended, seat freed elsewhere, server
+/// trouble, offline) leaves the saved token, which runs out by itself at its
+/// end date or `recheck_by`. So a server problem can never switch off
+/// everyone's paid features at once.
+pub fn read_refresh(status: u16, body: &serde_json::Value) -> Recheck {
+    match (status, body["token"].as_str()) {
+        (200, Some(token)) => Recheck::Renewed(token.to_string()),
+        (410, _) if body["refunded"] == serde_json::Value::Bool(true) || body["revoked"] == serde_json::Value::Bool(true) => {
+            Recheck::Withdrawn(body["error"].as_str().unwrap_or("That licence was stopped.").to_string())
+        }
+        _ => Recheck::Unchanged,
+    }
+}
+
+async fn post_json(url: &str, body: &serde_json::Value) -> Option<(u16, serde_json::Value)> {
+    let res = reqwest::Client::new()
+        .post(url)
+        .header("Content-Type", "application/json")
+        .timeout(std::time::Duration::from_secs(20))
+        .body(body.to_string())
+        .send()
+        .await
+        .ok()?;
+    let status = res.status().as_u16();
+    Some((status, serde_json::from_str(&res.text().await.unwrap_or_default()).unwrap_or_default()))
+}
+
+/// Turn `key` on for this computer at the site licence API.
+pub async fn activate(base: &str, computer: &Computer, key: &str) -> Activation {
+    match post_json(&format!("{base}/activate"), &computer.body(key)).await {
+        Some((status, body)) => read_activation(status, &body),
+        None => Activation::Unavailable,
+    }
+}
+
+/// Ask the site licence API for a fresh token for this computer.
+pub async fn refresh(base: &str, computer: &Computer, key: &str) -> Recheck {
+    match post_json(&format!("{base}/refresh"), &computer.body(key)).await {
+        Some((status, body)) => read_refresh(status, &body),
+        None => Recheck::Unchanged,
+    }
+}
+
+/// Free this computer's seat at the site licence API.
+pub async fn deactivate(base: &str, computer: &Computer, key: &str) -> Result<(), String> {
+    match post_json(&format!("{base}/deactivate"), &computer.body(key)).await {
+        Some((200, _)) => Ok(()),
+        Some((_, body)) => Err(body["error"].as_str().unwrap_or("The licence service couldn't turn this computer off.").to_string()),
+        None => Err("Couldn't reach Offload's licence service. Check the internet connection and try again.".to_string()),
+    }
 }
 
 /// Forget the saved licence (it was refunded). The file keeps why, for the log.
@@ -369,6 +597,7 @@ mod tests {
             plan: "1y".into(),
             expires_at: "2027-10-17T00:00:00.000Z".into(),
             issued_at: String::new(),
+            ..Default::default()
         });
         for f in [UnlimitedCopy, Verify, Cleanup, Cloud] {
             assert!(plan_allows(&paid, f), "paid unlocks {f:?}");
@@ -377,6 +606,112 @@ mod tests {
             assert!(!plan_allows(&Err(LicenseError::Expired("2026-01-17".into())), f), "expired blocks {f:?}");
             assert!(!plan_allows(&Err(LicenseError::Missing), f), "no licence blocks {f:?}");
         }
+    }
+
+    #[test]
+    fn a_site_token_verifies_on_its_own_computer_only() {
+        let f = fixture();
+        let pk = f["test_public_key"].as_str().unwrap();
+        let mine = f["v2_device"].as_str().unwrap();
+        let license = verify_on(f["v2_valid"].as_str().unwrap(), pk, OCT_17_2026, Some(mine)).unwrap();
+        assert_eq!((license.v, license.key.as_str()), (2, "OFFL-TEST-TEST-TEST-TEST"));
+        assert_eq!(license.device.as_deref(), Some(mine));
+        // Upper-case hex is the same computer.
+        assert!(verify_on(f["v2_valid"].as_str().unwrap(), pk, OCT_17_2026, Some(&mine.to_uppercase())).is_ok());
+        // A license.json copied to another computer.
+        assert_eq!(verify_on(f["v2_other_device"].as_str().unwrap(), pk, OCT_17_2026, Some(mine)), Err(LicenseError::OtherComputer));
+        // Reading the key back ignores the computer.
+        assert!(verify_on(f["v2_other_device"].as_str().unwrap(), pk, OCT_17_2026, None).is_ok());
+        // The Worker's v1 tokens carry no computer and still verify.
+        assert!(verify_on(f["valid"].as_str().unwrap(), pk, OCT_17_2026, Some(mine)).is_ok());
+    }
+
+    #[test]
+    fn a_site_token_waits_for_a_check_once_its_recheck_date_passes() {
+        let f = fixture();
+        let pk = f["test_public_key"].as_str().unwrap();
+        let mine = Some(f["v2_device"].as_str().unwrap());
+        let token = f["v2_recheck_passed"].as_str().unwrap(); // recheck_by 2026-10-31T12:00Z
+        assert!(verify_on(token, pk, OCT_17_2026, mine).is_ok());
+        let nov_1 = unix_seconds("2026-11-01T00:00:00Z").unwrap();
+        let err = verify_on(token, pk, nov_1, mine).unwrap_err();
+        assert_eq!(err, LicenseError::CheckNeeded("2026-10-17".into()));
+        assert!(err.message().contains("2026-10-17"));
+        // Its key can still be read for the check that would renew it.
+        let dir = std::env::temp_dir().join(format!("offload-license-recheck-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        save(&dir, token).unwrap();
+        assert_eq!(saved_license(&dir, pk).map(|l| l.v), Some(2));
+        // The in-memory answer is not trusted past recheck_by either.
+        assert!(current(&dir, pk, OCT_17_2026).is_ok());
+        assert!(matches!(current(&dir, pk, nov_1), Err(LicenseError::CheckNeeded(_))));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_device_hash_hides_the_machine_id() {
+        let h = device_hash("  ABCD-1234 ");
+        assert_eq!(h.len(), 64);
+        assert!(h.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert_eq!(h, device_hash("abcd-1234"), "case and spaces don't change it");
+        assert_ne!(h, device_hash("abcd-1235"));
+        assert!(!h.contains("abcd"));
+    }
+
+    #[test]
+    fn machine_ids_are_read_from_the_system_tools_output() {
+        let ioreg = "+-o J314sAP  <class IOPlatformExpertDevice, id 0x100000215>\n    {\n      \"IOPlatformSerialNumber\" = \"XXXX\"\n      \"IOPlatformUUID\" = \"0A1B2C3D-1111-2222-3333-444455556666\"\n    }\n";
+        assert_eq!(parse_ioreg(ioreg).as_deref(), Some("0A1B2C3D-1111-2222-3333-444455556666"));
+        assert_eq!(parse_ioreg("nothing here"), None);
+        let reg = "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    6f1e2d3c-aaaa-bbbb-cccc-0123456789ab\r\n\r\n";
+        assert_eq!(parse_reg(reg).as_deref(), Some("6f1e2d3c-aaaa-bbbb-cccc-0123456789ab"));
+        assert_eq!(parse_reg("ERROR: The system was unable to find the specified registry key"), None);
+    }
+
+    #[test]
+    fn the_site_answers_to_turning_a_key_on() {
+        use serde_json::json;
+        assert_eq!(read_activation(200, &json!({"status": "ok", "token": "a.b"})), Activation::Token("a.b".into()));
+        assert_eq!(
+            read_activation(409, &json!({"status": "seat_limit", "max_devices": 2, "error": "Full."})),
+            Activation::Refused("Full.".into())
+        );
+        assert!(matches!(read_activation(410, &json!({"status": "refunded", "refunded": true})), Activation::Refused(_)));
+        assert!(matches!(read_activation(429, &json!({"status": "rate_limited"})), Activation::Refused(_)));
+        // Keys the site doesn't hold yet, a site not set up, server trouble: ask the Worker.
+        assert_eq!(read_activation(404, &json!({"status": "unknown_key"})), Activation::Unavailable);
+        assert_eq!(read_activation(503, &json!({"error": "Not set up."})), Activation::Unavailable);
+        assert_eq!(read_activation(500, &json!({})), Activation::Unavailable);
+        assert_eq!(read_activation(200, &json!({})), Activation::Unavailable);
+    }
+
+    #[test]
+    fn only_a_refund_or_a_stop_from_the_site_withdraws_a_licence() {
+        use serde_json::json;
+        assert_eq!(read_refresh(200, &json!({"token": "a.b"})), Recheck::Renewed("a.b".into()));
+        assert_eq!(read_refresh(410, &json!({"refunded": true, "error": "Refunded."})), Recheck::Withdrawn("Refunded.".into()));
+        assert!(matches!(read_refresh(410, &json!({"revoked": true})), Recheck::Withdrawn(_)));
+        // Ended, seat freed, unknown, server trouble: the saved token runs out by itself.
+        assert_eq!(read_refresh(410, &json!({"status": "expired", "refunded": false, "revoked": false})), Recheck::Unchanged);
+        assert_eq!(read_refresh(409, &json!({"status": "not_activated"})), Recheck::Unchanged);
+        assert_eq!(read_refresh(404, &json!({"status": "unknown_key"})), Recheck::Unchanged);
+        assert_eq!(read_refresh(503, &json!({})), Recheck::Unchanged);
+    }
+
+    #[test]
+    fn the_computer_sends_no_name_and_a_normalised_key() {
+        let c = Computer {
+            install_id: "1b4e28ba-2fa1-41d2-883f-0016d3cca427".into(),
+            device_hash: "d".repeat(64),
+            os: "macos".into(),
+            os_version: Some("15.2".into()),
+            app_version: "2.0.1".into(),
+        };
+        let body = c.body(" offl-abcd-efgh-jkmn-pqrs ");
+        assert_eq!(body["key"], "OFFL-ABCD-EFGH-JKMN-PQRS");
+        assert_eq!(body.as_object().unwrap().len(), 6);
+        assert!(body.get("device_name").is_none());
     }
 
     #[test]

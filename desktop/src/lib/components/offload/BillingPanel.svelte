@@ -71,6 +71,22 @@
     }
   }
 
+  // Frees this computer's seat at the licence service, so the key can be
+  // turned on on another computer. A confirm first: it needs the key again.
+  async function turnOff() {
+    if (!confirm("Turn your plan off on this computer? You can turn it on again here or on another computer with your licence key.")) return;
+    busy = true;
+    try {
+      await api.licenseDeactivate();
+      toast.success("Your plan is off on this computer. Your licence key can be used on another one.");
+      await refresh();
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function getPlan() {
     try {
       await api.openUrl(PRICING_URL);
@@ -95,6 +111,13 @@
       The plan comes from the app.
     {/if}
   </SectionHead>
+
+  {#if inTauri && license?.active}
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background p-3">
+      <p class="text-[13px]">Moving to a new computer? Turn the plan off here first.</p>
+      <Button size="sm" variant="outline" onclick={turnOff} disabled={busy}>Turn off on this computer</Button>
+    </div>
+  {/if}
 
   {#if inTauri && license && !license.active}
     <div class="mt-4 grid gap-3 rounded-lg bg-background p-3">
