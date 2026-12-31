@@ -402,7 +402,7 @@ jobs:
         with:
           path: installers
           merge-multiple: true
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: |
             installers/Offload.dmg
@@ -429,7 +429,7 @@ jobs:
 
       # Installed copies can't read this private repo, so the installers,
       # update bundles and latest.json also go to the public releases repo.
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           repository: internetartsy/offload-releases
           token: ${{ secrets.RELEASES_TOKEN }}
