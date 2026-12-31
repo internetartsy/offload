@@ -44,16 +44,29 @@ pub struct Camera {
 }
 
 pub const CLOSED_WIFI: &str = "No direct support: its Wi-Fi doesn't open to third-party apps.";
+pub const NOT_YET: &str = "Not supported: nobody has copied from this camera over Wi-Fi with this method yet.";
 pub const OPEN_GOPRO: &str = "Built on GoPro's published Open GoPro interface, and switched off until it has copied from a real GoPro.";
 pub const CANON_CCAPI: &str = "Built on Canon's published Camera Control API, and switched off until it has copied from a real PowerShot V10. CCAPI has to be activated on the camera first.";
 
-const DJI_CLOSED: [(u16, &str); 1] = [(0x0017, "Osmo 360")];
-const GOPRO: [&str; 5] = [
+/// DJI bodies the scan recognises but Offload can't copy from: id, name, why.
+const DJI_CLOSED: [(u16, &str, &str); 4] = [
+    (0x0017, "Osmo 360", CLOSED_WIFI),
+    (0x0012, "Osmo Action 3", NOT_YET),
+    (0x0010, "Osmo Action 2", NOT_YET),
+    (0x0006, "Osmo Action", NOT_YET),
+];
+/// Every body on GoPro's own Open GoPro list (gopro.github.io/OpenGoPro).
+const GOPRO: [&str; 10] = [
     "HERO13 Black",
     "HERO12 Black",
     "HERO11 Black",
+    "HERO11 Black Mini",
     "HERO10 Black",
     "HERO9 Black",
+    "MAX 2",
+    "MISSION 1 Pro",
+    "MISSION 1",
+    "LIT HERO",
 ];
 const CANON: [&str; 1] = ["Canon PowerShot V10"];
 
@@ -68,12 +81,12 @@ pub fn catalogue() -> Vec<Camera> {
             note: None,
         })
         .collect();
-    all.extend(DJI_CLOSED.iter().map(|(_, name)| Camera {
+    all.extend(DJI_CLOSED.iter().map(|(_, name, why)| Camera {
         vendor: "DJI",
         name: (*name).to_string(),
         route: Route::Planned,
         verified: false,
-        note: Some(CLOSED_WIFI),
+        note: Some(*why),
     }));
     all.extend(GOPRO.iter().map(|name| Camera {
         vendor: "GoPro",
@@ -92,11 +105,11 @@ pub fn catalogue() -> Vec<Camera> {
     all
 }
 
-pub fn dji_closed(model_id: u16) -> Option<&'static str> {
+pub fn dji_closed(model_id: u16) -> Option<(&'static str, &'static str)> {
     DJI_CLOSED
         .iter()
-        .find(|(id, _)| *id == model_id)
-        .map(|(_, name)| *name)
+        .find(|(id, _, _)| *id == model_id)
+        .map(|(_, name, why)| (*name, *why))
 }
 
 #[cfg(test)]
@@ -131,5 +144,9 @@ mod tests {
             (osmo360.route, osmo360.note),
             (Route::Planned, Some(CLOSED_WIFI))
         );
+        for name in ["Osmo Action 3", "Osmo Action 2", "Osmo Action"] {
+            let cam = all.iter().find(|c| c.name == name).unwrap();
+            assert_eq!((cam.route, cam.note), (Route::Planned, Some(NOT_YET)), "{name}");
+        }
     }
 }

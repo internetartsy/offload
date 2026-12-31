@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* LayerChart (the copy-history chart) in the app's own colours. */
+@import "layerchart/shadcn-svelte.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -42,9 +44,11 @@
   --ok: #22a06b;
   --glow: rgb(240 68 58 / 0.4);
 
-  --background: #ffffff;
+  /* Warm paper, not white: the window reads as one sheet with the hero's
+     light on it, the way the site's front page does. */
+  --background: #faf7f5;
   --foreground: #16181b;
-  --card: #f4f5f6;
+  --card: #f2ecea;
   --card-foreground: #16181b;
   --popover: #ffffff;
   --popover-foreground: #16181b;
@@ -52,13 +56,13 @@
   --primary-foreground: #ffffff;
   --secondary: #ffffff;
   --secondary-foreground: #16181b;
-  --muted: #eceef0;
+  --muted: #efe8e5;
   --muted-foreground: #6b7178;
-  --accent: #eceef0;
+  --accent: #efe8e5;
   --accent-foreground: #16181b;
   --destructive: #e5352b;
-  --border: #e4e6e9;
-  --input: #e4e6e9;
+  --border: #ebe3df;
+  --input: #ebe3df;
   --ring: #0e1012;
 
   --radius: 22px;
@@ -72,14 +76,14 @@
   --ok: #4cc38a;
   --glow: rgb(230 70 60 / 0.35);
 
-  --background: #0b0c0e;
+  --background: #080808;
   --foreground: #e8eaed;
   --card: #15171a;
   --card-foreground: #e8eaed;
   --popover: #15171a;
   --popover-foreground: #e8eaed;
   --primary: #f2f3f5;
-  --primary-foreground: #0b0c0e;
+  --primary-foreground: #080808;
   --secondary: #1c1f23;
   --secondary-foreground: #e8eaed;
   --muted: #1c1f23;
@@ -218,6 +222,8 @@
 /* A scrolling content pane: scrolls inside the window, never bounces. */
 .pane {
   overflow-y: auto;
+  /* The hero's stills hang past the window edge: clip them, never scroll to them. */
+  overflow-x: clip;
   overscroll-behavior: none;
   scrollbar-gutter: stable;
 }
@@ -308,8 +314,136 @@
   transform: translateX(2px);
 }
 
+/* The hero's light: a soft white bloom under the headline, and a warm orange
+   wash down both edges of the whole window — top to bottom, not a band. The
+   middle stays clear paper so the headline and the cards keep their contrast. */
 .hero-sky {
-  background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 52%, var(--sky-3) 84%, var(--background) 100%);
+  background:
+    radial-gradient(ellipse 52% 30% at 50% 0%, rgb(255 255 255 / 0.92) 0%, rgb(255 255 255 / 0) 72%),
+    linear-gradient(
+      90deg,
+      rgb(255 219 203 / 0.85) 0%,
+      rgb(255 224 210 / 0.45) 14%,
+      rgb(255 228 216 / 0) 30%,
+      rgb(255 228 216 / 0) 70%,
+      rgb(255 224 210 / 0.45) 86%,
+      rgb(255 219 203 / 0.85) 100%
+    );
+}
+
+.hero-orbit {
+  position: absolute;
+  z-index: -1;
+  top: 4.25rem;
+  left: 50%;
+  width: min(78rem, 108vw);
+  height: 22rem;
+  transform: translateX(-50%);
+  border: 1px solid rgb(240 68 58 / 0.17);
+  border-radius: 50%;
+}
+/* Narrow windows keep both stills in the flow, above the headline. */
+.hero-stills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.5rem, 2vw, 1.5rem);
+  padding: 0.75rem 0 1.75rem;
+}
+.hero-footage {
+  position: relative;
+  flex-shrink: 0;
+  width: clamp(6rem, 24vw, 11rem);
+  aspect-ratio: 22 / 17;
+  overflow: hidden;
+  border: 5px solid rgb(255 255 255 / 0.92);
+  border-radius: 1rem;
+  box-shadow: 0 16px 38px -22px rgb(30 25 22 / 0.45);
+}
+/* Real stills, shipped with the app: the window must look right offline, so
+   these are bundled (src/images), never fetched. */
+.hero-footage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(1.1) contrast(1.04);
+}
+/* Only wide windows have room to float the stills beside the headline. */
+.hero-footage-left { transform: rotate(-10deg); }
+.hero-footage-right { transform: rotate(10deg); }
+@media (min-width: 1024px) {
+  .hero-stills { display: contents; }
+  .hero-footage {
+    position: absolute;
+    z-index: -1;
+    top: 7.5rem;
+    width: 11rem;
+  }
+  .hero-footage-left { left: max(-9rem, calc(50% - 50vw - 2.5rem)); transform: rotate(-17deg); }
+  .hero-footage-right { right: max(-9rem, calc(50% - 50vw - 2.5rem)); transform: rotate(17deg); }
+}
+.hero-footage-label {
+  position: absolute;
+  z-index: 1;
+  right: 0.7rem;
+  bottom: 0.55rem;
+  border-radius: 0.45rem;
+  background: rgb(18 20 23 / 0.75);
+  padding: 0.2rem 0.35rem;
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+/* The two icon chips. They are their own objects, set in from the stills with
+   a clear gap: the still's inner edge is 3.5rem in, so these start past it and
+   never sit on a photo. */
+.hero-float {
+  display: flex;
+  position: absolute;
+  z-index: -1;
+  align-items: center;
+  justify-content: center;
+  width: 3.9rem;
+  height: 3.9rem;
+  border: 1px solid rgb(20 20 20 / 0.07);
+  border-radius: 1.05rem;
+  background: rgb(255 255 255 / 0.62);
+  box-shadow: 0 14px 28px -22px rgb(20 20 20 / 0.4);
+  color: var(--muted-foreground);
+}
+.hero-float-left { top: 9.75rem; left: 4.75rem; transform: rotate(-7deg); }
+/* Set lower than the camera chip, so the pair reads as scattered, not mirrored. */
+.hero-float-right { top: 11.75rem; right: 4.75rem; transform: rotate(7deg); }
+@media (max-width: 1023px) {
+  .hero-float {
+    position: relative;
+    z-index: auto;
+    top: auto;
+    left: auto;
+    right: auto;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+  }
+}
+.dark .hero-sky {
+  background:
+    radial-gradient(ellipse 42% 65% at 0% 32%, rgb(255 190 139 / 0.16), transparent 85%),
+    radial-gradient(ellipse 42% 65% at 100% 32%, rgb(255 190 139 / 0.16), transparent 85%);
+}
+.dark .hero-footage {
+  border-color: var(--border);
+  box-shadow: 0 16px 38px -22px rgb(0 0 0 / 0.8);
+}
+.dark .hero-orbit {
+  border-color: rgb(255 190 139 / 0.12);
+}
+.dark .hero-float {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {

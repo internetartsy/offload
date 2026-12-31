@@ -33,26 +33,26 @@ pub struct License {
     pub issued_at: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LicenseError {
     /// Not a token at all, or not one this app can read.
+    #[error("That doesn't look like an Offload license.")]
     Malformed,
     /// Not signed by the checkout Worker (or changed after signing).
+    #[error("That license isn't valid for Offload.")]
     BadSignature,
     /// A real license that has ended; carries the end date (YYYY-MM-DD).
+    #[error("Your plan ended on {0}. Renew it to keep using cloud backup.")]
     Expired(String),
     /// Nothing saved yet.
+    #[error("Cloud backup is part of the paid plans.")]
     Missing,
 }
 
 impl LicenseError {
+    /// The sentence the window shows; the same as `Display`.
     pub fn message(&self) -> String {
-        match self {
-            LicenseError::Malformed => "That doesn't look like an Offload license.".into(),
-            LicenseError::BadSignature => "That license isn't valid for Offload.".into(),
-            LicenseError::Expired(day) => format!("Your plan ended on {day}. Renew it to keep using cloud backup."),
-            LicenseError::Missing => "Cloud backup is part of the paid plans.".into(),
-        }
+        self.to_string()
     }
 }
 
@@ -127,6 +127,44 @@ pub fn current(data_dir: &Path, public_key_b64: &str, now: i64) -> Result<Licens
     };
     cache.insert(cache_key, Cached { stamp, result: result.clone() });
     result
+}
+
+/// A feature a paid plan unlocks. The free plan has none of these, apart from
+/// its first month: copying is unlimited for [`crate::usage::TRIAL_DAYS`] days
+/// from the first offload, then up to [`crate::usage::FREE_CLIPS_PER_MONTH`]
+/// clips a month, sorted, with pause and resume. When a paid licence reaches
+/// its end date it stops unlocking these by itself, offline, and the install
+/// is back on the free plan. (See `DECISIONS.md`, the pricing entries.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Feature {
+    /// Copy without the free monthly cap (also true during the free trial,
+    /// which `usage` decides, not the licence).
+    UnlimitedCopy,
+    /// Read each saved clip back and checksum it ("Check each copy").
+    Verify,
+    /// Delete a clip from the card after a verified copy ("card cleanup").
+    Cleanup,
+    /// Cloud backup.
+    Cloud,
+}
+
+/// Whether a license-check result unlocks `feature`. Every paid feature
+/// unlocks together with any running licence (signed by the Worker and not yet
+/// expired); a missing or expired one unlocks none. This only reads the yes/no
+/// of the offline Ed25519 check in [`verify`]/[`current`]; it does not weaken it.
+pub fn plan_allows(license: &Result<License, LicenseError>, feature: Feature) -> bool {
+    let paid = license.is_ok();
+    match feature {
+        Feature::UnlimitedCopy | Feature::Verify | Feature::Cleanup | Feature::Cloud => paid,
+    }
+}
+
+/// Does this install allow `feature` right now? Development builds allow
+/// everything, so the paid features can be built and tested without a token
+/// (the same door `cloud::plan` opens); release builds require a running
+/// licence from [`current`].
+pub fn allows(data_dir: &Path, feature: Feature) -> bool {
+    cfg!(debug_assertions) || plan_allows(&current(data_dir, PUBLIC_KEY, now()), feature)
 }
 
 type Stamp = Option<(u64, Option<std::time::SystemTime>)>;
@@ -320,6 +358,25 @@ mod tests {
         assert_eq!(read_recheck(503, &json!({"error": "Checkout isn't set up yet."})), Recheck::Unchanged);
         assert_eq!(read_recheck(200, &json!({})), Recheck::Unchanged);
         assert_eq!(read_recheck(410, &json!({"refunded": "true"})), Recheck::Unchanged);
+    }
+
+    #[test]
+    fn a_paid_licence_unlocks_every_feature_and_a_lapsed_one_unlocks_none() {
+        use Feature::*;
+        let paid: Result<License, LicenseError> = Ok(License {
+            key: "OFFL-A".into(),
+            email: "a@b.co".into(),
+            plan: "1y".into(),
+            expires_at: "2027-10-17T00:00:00.000Z".into(),
+            issued_at: String::new(),
+        });
+        for f in [UnlimitedCopy, Verify, Cleanup, Cloud] {
+            assert!(plan_allows(&paid, f), "paid unlocks {f:?}");
+            // An expired or missing licence falls back to the free plan: no
+            // paid feature, including unlimited copying.
+            assert!(!plan_allows(&Err(LicenseError::Expired("2026-01-17".into())), f), "expired blocks {f:?}");
+            assert!(!plan_allows(&Err(LicenseError::Missing), f), "no licence blocks {f:?}");
+        }
     }
 
     #[test]

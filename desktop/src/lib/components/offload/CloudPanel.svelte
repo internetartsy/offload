@@ -10,7 +10,7 @@
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import * as RadioGroup from "$lib/components/ui/radio-group/index.js";
-  import { api } from "$lib/native.js";
+  import { api, followLinkKeys } from "$lib/native.js";
   import { bytes, duration, rate } from "$lib/format.js";
   import { PRICING_URL } from "$lib/plans.js";
   import CloudDestinations from "./CloudDestinations.svelte";
@@ -36,6 +36,20 @@
 
   // Paid plan
   let licenseCode = $state("");
+  // An offload://license?key=… link fills the key in; Activate stays the
+  // person's step, so a link never turns a plan on by itself.
+  $effect(() => {
+    let stop = () => {};
+    let gone = false;
+    followLinkKeys((key) => {
+      licenseCode = key;
+      toast.info("License key filled in from the link. Press Activate to use it.");
+    }).then((s) => (gone ? s() : (stop = s)));
+    return () => {
+      gone = true;
+      stop();
+    };
+  });
   let buyBusy = $state(false);
 
   async function openCheckout() {
@@ -240,7 +254,7 @@
       <div>
         <div class="mb-2 text-[13px] font-medium">What to send</div>
         <RadioGroup.Root bind:value={scope} class="gap-1" aria-label="What to send">
-          {#each [["all", `The whole session (${copied.length} files)`], ["categories", "Only some kinds of clip"], ["files", "Pick files"]] as [value, label]}
+          {#each [["all", `The whole session (${copied.length} files)`], ["categories", "Only some kinds of clip"], ["files", "Pick files"]] as [value, label] (value)}
             <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-muted/60">
               <RadioGroup.Item {value} />
               <span class="text-[13.5px]">{label}</span>

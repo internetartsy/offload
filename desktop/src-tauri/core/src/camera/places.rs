@@ -239,9 +239,80 @@ impl Places {
         self.load().get("experimental_gopro").and_then(Value::as_bool).unwrap_or(false)
     }
 
+    /// Whether the app is gated behind an account (`account.rs`). Off until
+    /// the auth Worker exists and sign-in can actually complete — set by hand
+    /// (`"require_login": true`) so turning it on never locks anyone out of a
+    /// build where they can't sign in. See `docs/ACCOUNT-LOGIN.md`.
+    pub fn require_login(&self) -> bool {
+        self.load().get("require_login").and_then(Value::as_bool).unwrap_or(false)
+    }
+
     pub fn set_verify_copies(&self, enabled: bool) -> Result<(), String> {
         let mut data = self.load();
         data.insert("verify_copies".into(), json!(enabled));
+        self.save(data)
+    }
+
+    /// The name the person gave in Settings → General, trimmed; empty when
+    /// none. Only shown in the app; never sent anywhere.
+    pub fn name(&self) -> String {
+        self.load().get("name").and_then(Value::as_str).unwrap_or("").to_string()
+    }
+
+    /// At most 60 characters, so a pasted paragraph can't land in settings.
+    pub fn set_name(&self, name: &str) -> Result<(), String> {
+        let name: String = name.trim().chars().take(60).collect();
+        let mut data = self.load();
+        data.insert("name".into(), json!(name));
+        self.save(data)
+    }
+
+    /// "Share usage data": off until the person turns it on, and only ever by
+    /// their own switch (Settings → General → Help us improve).
+    pub fn share_usage(&self) -> bool {
+        self.load().get("share_usage").and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_share_usage(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("share_usage".into(), json!(enabled));
+        self.save(data)
+    }
+
+    /// "Faster Wi-Fi" (macOS): pause AirDrop's link while copying, after an
+    /// administrator prompt. Off until the person turns it on.
+    pub fn pause_awdl(&self) -> bool {
+        self.load().get("pause_awdl").and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_pause_awdl(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("pause_awdl".into(), json!(enabled));
+        self.save(data)
+    }
+
+    /// The "copy finished" system notification. On unless turned off; the
+    /// system's own permission still applies on top.
+    pub fn notifications(&self) -> bool {
+        self.load().get("notifications").and_then(Value::as_bool).unwrap_or(true)
+    }
+
+    pub fn set_notifications(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("notifications".into(), json!(enabled));
+        self.save(data)
+    }
+
+    /// Settings → General: the key anywhere on the computer that brings
+    /// Offload forward and looks for the camera. Off unless turned on, since
+    /// it takes a key combination from every other app.
+    pub fn find_shortcut(&self) -> bool {
+        self.load().get("find_shortcut").and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    pub fn set_find_shortcut(&self, enabled: bool) -> Result<(), String> {
+        let mut data = self.load();
+        data.insert("find_shortcut".into(), json!(enabled));
         self.save(data)
     }
 
@@ -301,6 +372,11 @@ impl Places {
             "can_choose": super::host::current().save_to == super::host::SaveTo::AnyFolder,
             "sort_by_quality": self.sort_by_quality(),
             "verify_copies": self.verify_copies(),
+            "name": self.name(),
+            "share_usage": self.share_usage(),
+            "pause_awdl": self.pause_awdl(),
+            "notifications": self.notifications(),
+            "find_shortcut": self.find_shortcut(),
             "sort_mode": match self.sort_mode() {
                 SortMode::Flat => "flat",
                 SortMode::ByQuality => "by_quality",
@@ -314,6 +390,26 @@ impl Places {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn name_usage_and_notifications_start_blank_off_and_on() {
+        let dir = std::env::temp_dir().join(format!("offload-general-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let places = Places::new(dir.join("settings.json"));
+        assert_eq!((places.name(), places.share_usage(), places.notifications()), (String::new(), false, true));
+        places.set_name("  Hari  ").unwrap();
+        places.set_share_usage(true).unwrap();
+        places.set_notifications(false).unwrap();
+        let again = Places::new(dir.join("settings.json"));
+        assert_eq!((again.name(), again.share_usage(), again.notifications()), ("Hari".to_string(), true, false));
+        assert_eq!(again.view()["share_usage"], true);
+        assert!(!again.find_shortcut(), "the system-wide key starts off");
+        again.set_find_shortcut(true).unwrap();
+        assert_eq!(Places::new(dir.join("settings.json")).view()["find_shortcut"], true);
+        again.set_name(&"x".repeat(200)).unwrap();
+        assert_eq!(again.name().chars().count(), 60, "a pasted paragraph is cut");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn each_platform_defaults_to_its_own_video_folder() {

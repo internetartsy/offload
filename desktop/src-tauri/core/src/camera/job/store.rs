@@ -4,9 +4,17 @@
 
 use super::*;
 
+/// Hashes of a copy that was checked end to end: the stream from the camera
+/// and the file on disk matched under BLAKE3, and `sha256` is the stream's
+/// SHA-256 for cloud backup.
+pub(super) struct Digests {
+    pub sha256: String,
+    pub blake3: String,
+}
+
 /// Whether a finished file may be deleted from the camera card. Only when the
 /// person turned cleanup on **and** the saved file was proved identical to
-/// what the camera sent (a whole-file SHA-256, read back from disk). With
+/// what the camera sent (a whole-file BLAKE3, read back from disk). With
 /// verification off, or a resumed copy that could not be hashed whole, the
 /// card keeps the file: an unverified copy is never the only copy.
 pub fn may_remove_from_card(cleanup_on: bool, whole_file_digest: Option<&str>) -> bool {
@@ -57,13 +65,15 @@ impl Offload {
         let wall = started.elapsed().as_secs_f64();
         let between = (wall - t.file_secs - t.ledger_secs).max(0.0);
         let line = format!(
-            "timing: {} files, {:.1} MB in {wall:.2}s · copying {:.2}s ({:.1} MB/s) · ledger {:.3}s in {} writes · between files {between:.2}s",
+            "timing: {} files, {} in {} · copying {} ({:.1} MB/s) · ledger {} in {} writes · between files {}",
             t.files,
-            mb(t.bytes),
-            t.file_secs,
+            size(t.bytes),
+            took(wall),
+            took(t.file_secs),
             if t.file_secs > 0.0 { mb(t.bytes) / t.file_secs } else { 0.0 },
-            t.ledger_secs,
+            took(t.ledger_secs),
             t.ledger_writes,
+            took(between),
         );
         drop(t);
         self.log(&line);
@@ -113,13 +123,12 @@ impl Offload {
         }
     }
 
-    /// SHA-256 of a file on disk, streamed so a 4 GB clip costs one buffer.
+    /// BLAKE3 of a file on disk, streamed so a 4 GB clip costs one buffer.
     /// Returns None if the file cannot be read; the copy still counts as done
     /// (the size check already passed), it is just not marked verified.
-    pub(super) fn sha256_of(path: &Path) -> Option<String> {
-        use sha2::{Digest, Sha256};
+    pub(super) fn blake3_of(path: &Path) -> Option<String> {
         let mut file = fs::File::open(path).ok()?;
-        let mut hasher = Sha256::new();
+        let mut hasher = blake3::Hasher::new();
         let mut buf = vec![0u8; 1 << 20];
         loop {
             let n = std::io::Read::read(&mut file, &mut buf).ok()?;
@@ -128,7 +137,7 @@ impl Offload {
             }
             hasher.update(&buf[..n]);
         }
-        Some(format!("{:x}", hasher.finalize()))
+        Some(hasher.finalize().to_hex().to_string())
     }
 
     /// Delete one file from the camera card. Only ever called from the
@@ -144,10 +153,15 @@ impl Offload {
         }
     }
 
-    pub(super) fn remember(&self, media: &MediaFile, local: &Path, size: u64, checksum: Option<&str>) {
+    /// Ledger entries: `{"local", "bytes", "sha256"?, "blake3"?}`. Entries
+    /// written before BLAKE3 have only `sha256`; both are read the same way.
+    /// `blake3` marks an entry whose copy was checked with BLAKE3, and
+    /// `sha256` stays because cloud backup keys its uploads on it.
+    pub(super) fn remember(&self, media: &MediaFile, local: &Path, size: u64, checksum: Option<&Digests>) {
         let mut entry = json!({"local": local.to_string_lossy(), "bytes": size});
-        if let Some(sum) = checksum {
-            entry["sha256"] = json!(sum);
+        if let Some(d) = checksum {
+            entry["sha256"] = json!(d.sha256);
+            entry["blake3"] = json!(d.blake3);
         }
         let key = self.ledger_key(media);
         let mut cache = self.inner.ledger.lock().unwrap();
@@ -185,13 +199,13 @@ impl Offload {
     /// Save a second copy of a finished file in the mirror folder, at the same
     /// place relative to the destination. Written to `.part` first and renamed,
     /// so a pulled drive never leaves a file that looks whole.
-    pub(super) fn mirror_one(&self, saved: &Path) -> bool {
-        let Some(root) = &self.inner.env.mirror else { return false };
+    pub(super) fn mirror_one(&self, saved: &Path) -> Option<PathBuf> {
+        let Some(root) = &self.inner.env.mirror else { return None };
         // An unplugged drive leaves its mount point behind (or nothing); never
         // create the root, or the "backup" would land on the internal disk.
         if !root.is_dir() {
             self.log(&format!("second copy skipped: {} isn't connected", root.display()));
-            return false;
+            return None;
         }
         let relative = saved.strip_prefix(&self.inner.env.destination).unwrap_or_else(|_| Path::new(saved.file_name().unwrap_or_default()));
         let mut target = root.join(relative);
@@ -203,20 +217,103 @@ impl Offload {
                 target = unique(&target).map_err(std::io::Error::other)?; // never overwrite what is already on the drive
             }
             let part = part_path(&target);
-            fs::copy(saved, &part)?;
+            // On one APFS, Btrfs or ReFS drive this shares the saved file's
+            // blocks (near instant, no extra space until either changes);
+            // anywhere else it is a normal copy.
+            reflink_copy::reflink_or_copy(saved, &part)?;
+            // Same shoot time as the saved file (a plain copy gets "now").
+            if let Ok(meta) = fs::metadata(saved) {
+                let _ = filetime::set_file_mtime(&part, filetime::FileTime::from_last_modification_time(&meta));
+            }
             fs::rename(&part, &target)?;
             Ok(target.clone())
         })();
         match result {
             Ok(path) => {
                 self.log(&format!("second copy saved to {}", path.display()));
-                true
+                Some(path)
             }
             Err(e) => {
                 let _ = fs::remove_file(part_path(&target));
                 self.log(&format!("second copy of {} failed: {e}", saved.display()));
-                false
+                None
             }
         }
+    }
+
+    /// With "check copies" on, read back every second copy made in this job
+    /// and compare it with the saved file, several clips at once (rayon), so
+    /// a drive that wrote bad blocks is caught while the card still has the
+    /// clip. A copy that doesn't match is kept on the drive (never deleted)
+    /// and counted as not copied, so the next connect can try again.
+    pub(super) fn check_mirrors(&self, handled: &[usize]) {
+        if !self.inner.env.verify_checksum {
+            return;
+        }
+        let pairs: Vec<(usize, PathBuf, PathBuf)> = {
+            let st = self.state();
+            handled
+                .iter()
+                .filter_map(|&i| {
+                    let f = &st.files[i];
+                    match (f.status == Status::Done, f.mirrored, &f.local, &f.mirror_local) {
+                        (true, Some(true), Some(local), Some(copy)) => Some((i, PathBuf::from(local), copy.clone())),
+                        _ => None,
+                    }
+                })
+                .collect()
+        };
+        if pairs.is_empty() {
+            return;
+        }
+        let started = Instant::now();
+        let results: Vec<(usize, PathBuf, bool)> = {
+            use rayon::prelude::*;
+            pairs.into_par_iter().map(|(i, saved, copy)| {
+                let same = same_bytes(&saved, &copy);
+                (i, copy, same)
+            }).collect()
+        };
+        let bad: Vec<&(usize, PathBuf, bool)> = results.iter().filter(|r| !r.2).collect();
+        for (i, copy, _) in &bad {
+            self.state().files[*i].mirrored = Some(false);
+            self.log(&format!("second copy {} doesn't match the saved file; kept it, connect again to copy it once more", copy.display()));
+        }
+        self.log(&format!(
+            "second copies checked: {} of {} match ({:.2}s)",
+            results.len() - bad.len(),
+            results.len(),
+            started.elapsed().as_secs_f64()
+        ));
+    }
+}
+
+/// Whether two files hold the same bytes (BLAKE3 of each, streamed). A file
+/// that can't be read counts as different.
+pub(super) fn same_bytes(a: &Path, b: &Path) -> bool {
+    match (Offload::blake3_of(a), Offload::blake3_of(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn same_bytes_tells_a_good_second_copy_from_a_bad_one() {
+        let dir = std::env::temp_dir().join(format!("offload-same-bytes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b, c) = (dir.join("a.mp4"), dir.join("b.mp4"), dir.join("c.mp4"));
+        std::fs::write(&a, vec![7u8; 300_000]).unwrap();
+        std::fs::write(&b, vec![7u8; 300_000]).unwrap();
+        let mut flipped = vec![7u8; 300_000];
+        flipped[150_000] = 8;
+        std::fs::write(&c, flipped).unwrap();
+        assert!(same_bytes(&a, &b));
+        assert!(!same_bytes(&a, &c));
+        assert!(!same_bytes(&a, &dir.join("missing.mp4")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

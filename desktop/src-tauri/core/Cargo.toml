@@ -21,25 +21,129 @@ uuid = { version = "1", features = ["v4"] }
 rand = "0.8"
 sha2 = "0.10"
 sha1_smol = "1"
+# Copy check: the stream and the saved file are compared with BLAKE3, which
+# re-reads a 4 GB clip several times faster than SHA-256. SHA-256 is still
+# taken from the stream, because cloud backup keys its uploads on it.
+blake3 = "~1.8"
+# Motion and GPS data in a saved clip (core/src/camera/telemetry.rs), the
+# library behind Gyroflow. Read only.
+telemetry-parser = "~0.4.0"
+# Writes a clip's GPS route as a .gpx file beside it (new file only, never overwrites).
+gpx = "~0.10"
+# The point and timestamp types gpx's API takes (already pulled in by gpx).
+geo-types = "0.7"
+time = "0.3"
+# A searchable index of every clip Offload has copied (camera/index.rs), kept in
+# the app's data folder, so clips on a drive that is not plugged in still show.
+# Pure Rust, one file; the ledger in each save folder stays the record.
+redb = "~5.0"
+# Walks a save folder for its clips (FCPXML export); already in the tree.
+walkdir = "2.5"
+# Support bundle: the redacted log and app facts in one .zip the person saves
+# (core/src/bundle.rs). Deflate only; the version the updater already uses.
+zip = { version = "~9.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Cloud backup: one upload path for WebDAV (Nextcloud, your own server), S3
 # (AWS, R2, MinIO) and a mounted folder; secrets live in the OS keychain.
 opendal = { version = "~0.59.4", default-features = false, features = ["services-webdav", "services-s3", "services-fs", "services-memory", "http-transport-reqwest-native-tls", "executors-tokio", "layers-retry"] }
 keyring = { version = "~3.6", features = ["apple-native", "windows-native", "linux-native-sync-persistent"] }
 # Paid-plan licences: Ed25519 tokens from the checkout Worker, checked offline;
 # activation asks the Worker over HTTPS (system TLS, same as cloud backup).
-ed25519-dalek = "=2.1.1"
+ed25519-dalek = "=3.0.0"
 base64 = "0.22"
+# The clip preview's waveform: the clip's own audio (AAC or PCM in MP4/MOV),
+# read in Rust so the window never decodes a 4K file (camera/waveform.rs).
+symphonia = { version = "~0.6.1", default-features = false, features = ["isomp4", "aac", "pcm"] }
+# Google Drive sign-in: PKCE, the state check and the code swap from a tested
+# library rather than by hand (cloud/gdrive.rs). Its own HTTP clients are off;
+# requests go through the reqwest Offload already uses.
+oauth2 = { version = "~5.0", default-features = false }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "blocking", "query", "form", "json"] }
 
 # The job tests recompute a file's SHA-256 themselves to check the engine's
 # claim rather than trust it; `shasum` is not available on Windows runners.
 # Log redaction before a support report leaves the computer (core/src/redact.rs).
 regex = "1.13.1"
+# Clip metadata (record time, length, size, GPS) read from the saved MP4/MOV, no ffmpeg (camera/clip_info.rs).
+nom-exif = "~3.8"
+
+# The wait between retries when the camera's Wi-Fi drops a file mid-copy
+# (already in the tree through opendal). Only its delay iterator is used.
+backon = { version = "~1.6", default-features = false }
+
+# A bigger receive buffer on the camera's UDP link, so a burst isn't dropped
+# (already in the tree through tokio).
+socket2 = "0.6"
+
+# Keeps the camera's shoot time on saved files (already in the tree).
+filetime = "0.2"
+
+# The local clock, for DJI's shoot time in a file name (already in the tree).
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+
+# Near-instant second copy when both folders are on one APFS, Btrfs or ReFS
+# drive; falls back to a normal copy everywhere else. Young (0.1.x).
+reflink-copy = "~0.1.29"
+
+# Checks the second copy of several finished clips at the same time.
+rayon = "~1.11"
+
+# Caps cloud upload speed, so a backup doesn't slow the home internet.
+governor = { version = "~0.10", default-features = false, features = ["std"] }
+
+# The Wi-Fi adapter and router, for the connection log (camera/netinfo.rs).
+netdev = "~0.48"
+
+# Group A: copying and the camera link.
+# Finds NAS drives and WebDAV servers on the home network for the second copy
+# and cloud backup (core/src/cloud/discover.rs). Pure Rust, no Bonjour needed.
+mdns-sd = "~0.23"
+
+# Near-duplicate photos in a save folder (camera/similar.rs): a perceptual
+# hash per JPG, compared by bit distance. 3.1: 4.x needs Rust 1.96 and the
+# floor is 1.90. image is already in the tree; JPEG decoding only.
+image_hasher = "~3.1.1"
+# Speech to text (camera/transcribe.rs). Optional: it builds whisper.cpp,
+# which needs cmake and a C compiler. Off unless built with --features transcribe.
+whisper-rs = { version = "~0.16.0", optional = true }
+# Photo labels from an ONNX image model the person picks (camera/labels.rs).
+# Pure Rust, but large, so off unless built with --features photo-labels.
+# 0.22 because 0.23 needs Rust 1.91.
+tract-onnx = { version = "~0.22.7", optional = true }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+
+# Typed engine errors: derives Display and Error instead of writing them out.
+thiserror = "2"
+# Sizes and lengths of time in log lines ("1.2 GB", "2m 3s").
+bytesize = "2"
+humantime = "2"
+
+
+# SFTP backup (a NAS or server over SSH, with your SSH key). opendal's SFTP
+# drives the system `ssh`, which it can only do on macOS and Linux.
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+opendal = { version = "~0.59.4", default-features = false, features = ["services-sftp"] }
 
 [dev-dependencies]
 sha2 = "0.10"
+# Property tests (tests/properties.rs) and snapshot tests (tests/snapshots.rs).
+proptest = { version = "~1.12", default-features = false, features = ["std"] }
+insta = "~1.49"
 
 # Read Apple's Bluetooth permission without triggering the prompt (already in
 # the tree via btleplug). The same CBManager class property serves iPadOS.
 [target.'cfg(target_vendor = "apple")'.dependencies]
 objc2-core-bluetooth = { version = "0.3.2", default-features = false, features = ["std", "CBManager"] }
+
+# Group A, desktop only (neither builds for iPadOS or Android).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Warns before a long copy when the laptop is low and not charging.
+starship-battery = "~0.12"
+# Lists plugged-in drives for the second-copy picker. 0.38: 0.39 and later
+# need Rust 1.95 and the floor is 1.90.
+sysinfo = { version = "~0.38.4", default-features = false, features = ["disk"] }
+
+[features]
+# Speech to text with a local Whisper model (camera/transcribe.rs).
+transcribe = ["dep:whisper-rs"]
+# Label photos with a local ONNX image model (camera/labels.rs).
+photo-labels = ["dep:tract-onnx"]

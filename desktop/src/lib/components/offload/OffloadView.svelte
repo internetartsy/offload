@@ -1,15 +1,18 @@
 <script>
+  import NumberFlow from "@number-flow/svelte";
   import { fileManager, wifiHint } from "$lib/platform.js";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Camera from "@lucide/svelte/icons/camera";
   import Folder from "@lucide/svelte/icons/folder";
   import Pause from "@lucide/svelte/icons/pause";
   import Play from "@lucide/svelte/icons/play";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Progress } from "$lib/components/ui/progress/index.js";
-  import { api } from "$lib/native.js";
+  import { api, copyText } from "$lib/native.js";
+  import { PRICING_URL } from "$lib/plans.js";
   import { bytes, duration, rate } from "$lib/format.js";
   import Stepper from "./Stepper.svelte";
   import FileList from "./FileList.svelte";
@@ -69,10 +72,28 @@
     totals.eta_seconds ?? (totals.rate > 0 ? (totals.bytes - totals.received) / totals.rate : NaN),
   );
 
+  // The free plan's monthly allowance, when the engine reports one (null on a
+  // paid or development install).
+  const limit = $derived(job.limit);
+  // The one-month free trial, from the plan (read once; null on a paid or
+  // development install, or if it can't be read). Counted on this machine.
+  let trial = $state(null);
+  api
+    .planState()
+    .then((plan) => (trial = plan?.paid ? null : plan?.trial?.active ? plan.trial : null))
+    .catch(() => {});
+  async function getPlan() {
+    try {
+      await api.openUrl(PRICING_URL);
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }
+
   let pathCopied = $state(false);
   async function copyPath() {
     try {
-      await navigator.clipboard.writeText(job.destination);
+      await copyText(job.destination);
       pathCopied = true;
       setTimeout(() => (pathCopied = false), 1500);
     } catch {
@@ -84,7 +105,7 @@
   let logCopied = $state(false);
   async function copyLog() {
     try {
-      await navigator.clipboard.writeText(job.log.join("\n"));
+      await copyText(job.log.join("\n"));
       logCopied = true;
       setTimeout(() => (logCopied = false), 1500);
     } catch {
@@ -129,6 +150,29 @@
         <Button size="sm" onclick={onReset}>{job.phase === "done" ? "New copy" : "Start over"}</Button>
       {/if}
     </div>
+
+    {#if limit}
+      {#if limit.reached}
+        <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/10 p-3" role="status">
+          <div class="min-w-0 flex-1 text-[13px]">
+            <strong class="text-foreground">Free limit reached</strong>
+            <span class="text-muted-foreground"> — after the free month, the free plan copies {limit.cap} clips a month. The rest are waiting; a plan copies without limit.</span>
+          </div>
+          <Button size="sm" onclick={getPlan}><ExternalLink class="mr-1.5 size-3.5" />Get a plan</Button>
+        </div>
+      {:else}
+        <div class="mt-4 flex items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2 text-[12.5px]">
+          <span class="tabular-nums text-muted-foreground"><span class="font-medium text-foreground">{limit.used} of {limit.cap}</span> free clips this month</span>
+          <button class="font-medium text-primary hover:underline" onclick={getPlan}>Get a plan</button>
+        </div>
+      {/if}
+    {/if}
+    {#if !limit && trial}
+      <div class="mt-4 flex items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2 text-[12.5px]">
+        <span class="tabular-nums text-muted-foreground"><span class="font-medium text-foreground">Free month: {trial.days_left} {trial.days_left === 1 ? "day" : "days"} left</span> of unlimited copying</span>
+        <button class="font-medium text-primary hover:underline" onclick={getPlan}>Get a plan</button>
+      </div>
+    {/if}
 
     {#if job.low_battery}
       <div class="mt-4 flex items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[12.5px] text-amber-900 dark:text-amber-200" role="alert">
@@ -184,7 +228,7 @@
       <div class="mt-5 rounded-lg bg-background p-4">
         <div class="flex items-baseline justify-between gap-3">
           <div class="text-sm font-medium tabular-nums">
-            {totals.copied} of {totals.new} chosen files
+            <NumberFlow value={totals.copied} /> of {totals.new} chosen files
             {#if totals.skipped}<span class="font-normal text-muted-foreground"> · {totals.skipped} already here</span>{/if}
             {#if totals.stopped}<span class="font-normal text-muted-foreground"> · {totals.stopped} stopped</span>{/if}
           </div>

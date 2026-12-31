@@ -1,21 +1,26 @@
 <script>
   import { bluetoothHint } from "$lib/platform.js";
-  import Bluetooth from "@lucide/svelte/icons/bluetooth";
   import Camera from "@lucide/svelte/icons/camera";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Loader from "@lucide/svelte/icons/loader-circle";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import BluetoothOff from "@lucide/svelte/icons/bluetooth-off";
   import SearchX from "@lucide/svelte/icons/search-x";
+  import Wifi from "@lucide/svelte/icons/wifi";
   import { fly, fade } from "svelte/transition";
   import { flip } from "svelte/animate";
   import { ms, rise, settle, DURATION } from "$lib/motion.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
-  import { api, inTauri } from "$lib/native.js";
+  import { api, inTauri, followFindKey } from "$lib/native.js";
   import { signal } from "$lib/format.js";
   import SignalBars from "./SignalBars.svelte";
+  import SdCard from "./SdCard.svelte";
   import SaveFolder from "./SaveFolder.svelte";
+  // Bundled with the app, not fetched: the window has to look right offline.
+  import vlogger from "../../../images/hero-vlogger.jpg";
+  import sunrise from "../../../images/hero-sunrise.jpg";
 
   /** Home screen: find cameras over Bluetooth, pick one, see where files go. */
   let { capabilities = null, onConnect, onScanned = () => {}, busy = false } = $props();
@@ -66,8 +71,27 @@
     }
   }
 
-  // The three steps teach the first copy. Once anything has been copied
-  // (the copy history knows), they're just in the way, so they go.
+  // Settings → General's key brings the window forward and looks right away;
+  // the command palette's "Find my camera" does the same from inside.
+  $effect(() => {
+    const find = () => {
+      if (!busy) scan();
+    };
+    const stop = followFindKey(find);
+    window.addEventListener("offload:find-camera", find);
+    return () => {
+      window.removeEventListener("offload:find-camera", find);
+      stop.then((f) => f());
+    };
+  });
+
+  const STEPS = [
+    { icon: Camera, title: "Pair", help: "Approve once on the camera's screen." },
+    { icon: Wifi, title: "Join", help: "This computer joins the camera's Wi-Fi." },
+    { icon: FolderOpen, title: "Copy", help: "New clips land in your save folder, full quality." },
+  ];
+
+  // First-time guidance stays out of the way once a copy has completed.
   let copiedBefore = $state(false);
   if (inTauri) {
     api
@@ -81,39 +105,50 @@
   const radioOff = $derived(!!error && /Bluetooth is off/.test(error));
   const radioOffHint = $derived(error?.replace(/^Bluetooth is off\.?\s*/, "") || "Turn it on, then search again.");
 
-  const steps = [
-    ["Pair", "Approve once on the camera's screen."],
-    ["Join", "This computer joins the camera's Wi-Fi."],
-    ["Copy", "New clips land in your save folder, full quality."],
-  ];
 </script>
 
-<div class="space-y-5">
-  <section class="pb-2 pt-4 text-center">
-    <div class="rise-in roomy-only relative mx-auto mb-5 flex size-16 items-center justify-center">
+<div class="space-y-4">
+  <section class="relative pb-1 pt-5 text-center sm:pt-9">
+    <div class="hero-orbit pointer-events-none" aria-hidden="true"></div>
+    <div class="hero-stills pointer-events-none" aria-hidden="true">
+      <span class="hero-float hero-float-left"><Camera class="size-[22px]" /></span>
+      <div class="hero-footage hero-footage-left">
+        <img src={vlogger} alt="" />
+        <span class="hero-footage-label">4K</span>
+      </div>
+      <div class="hero-footage hero-footage-right">
+        <img src={sunrise} alt="" />
+      </div>
+      <span class="hero-float hero-float-right"><SdCard class="size-[22px]" /></span>
+    </div>
+    <div class="rise-in roomy-only relative mx-auto mb-4 flex size-14 items-center justify-center">
       {#if scanning}
         <span class="absolute inset-0 animate-pulse-ring rounded-full bg-white/40 dark:bg-white/15"></span>
         <span class="absolute inset-0 animate-pulse-ring rounded-full bg-white/40 [animation-delay:0.8s] dark:bg-white/15"></span>
       {/if}
-      <span class={["relative flex size-16 items-center justify-center rounded-2xl bg-white text-neutral-900 shadow-[0_12px_30px_-12px_rgb(120_20_10/0.45)] dark:bg-neutral-900 dark:text-white", scanning && "animate-breathe"]}>
-        <Camera class="size-7" />
+      <span
+        class={["relative size-14 rounded-[18px] bg-primary shadow-[0_12px_30px_-12px_rgb(120_20_10/0.45)]", scanning && "animate-breathe"]}
+        role="img"
+        aria-label="Offload"
+      >
+        <span class="absolute right-[18%] top-[18%] size-[30%] rounded-full bg-rec"></span>
       </span>
     </div>
-    <h1 class="rise-in text-balance text-[34px] font-[650] leading-[1.06] tracking-[-0.03em] text-white [text-shadow:0_2px_30px_rgb(120_20_10/0.2)] [animation-delay:60ms] sm:text-display">
+    <h1 class="rise-in relative text-balance text-[32px] font-[650] leading-[1.06] tracking-[-0.03em] text-foreground [animation-delay:60ms] sm:text-[40px]">
       Bring your footage home
     </h1>
-    <p class="rise-in tall-only mx-auto mt-3 max-w-[30rem] text-pretty text-lede text-white/85 [animation-delay:120ms]">
+    <p class="rise-in tall-only relative mx-auto mt-2 max-w-[31rem] text-pretty text-[16px] leading-6 text-muted-foreground [animation-delay:120ms]">
       Switch on your camera and keep it close. Clips copy straight to this computer over the camera's own Wi-Fi: no
       cable, no phone, no cloud.
     </p>
-    <div class="rise-in mt-6 flex justify-center [animation-delay:180ms]">
-      <Button size="lg" variant="secondary" class="press min-w-44" onclick={scan} disabled={busy || scanning} aria-describedby="scan-status">
-        {#if scanning}<Loader class="animate-spin" />{:else}<Bluetooth />{/if}
+    <div class="rise-in relative mt-5 flex justify-center [animation-delay:180ms]">
+      <Button size="lg" data-guide="find-camera" class="press min-w-44 shadow-[0_12px_24px_-14px_rgb(0_0_0/0.8)]" onclick={scan} disabled={busy || scanning} aria-describedby="scan-status">
+        {#if scanning}<Loader class="animate-spin" />{:else}<Wifi />{/if}
         {scanning ? "Searching…" : cameras ? "Search again" : "Find my camera"}
       </Button>
     </div>
     <!-- The trust line belongs where people decide to start, not in the footer. -->
-    <p class="rise-in mt-3 inline-flex items-center justify-center gap-1.5 text-[12.5px] text-white/80 [animation-delay:240ms]">
+    <p class="rise-in relative mt-3 inline-flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground [animation-delay:240ms]">
       <ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />
       Copy only: nothing on the camera is changed or deleted.
     </p>
@@ -121,6 +156,30 @@
       {scanning ? "Searching for cameras nearby" : cameras ? `${cameras.length} camera${cameras.length === 1 ? "" : "s"} found` : ""}
     </span>
   </section>
+
+  {#if !copiedBefore}
+    <!-- Three steps on one strip. The number and the icon share a line and a
+         hairline runs on to the next step, so it reads left to right as one
+         journey rather than three boxes. -->
+    <div
+      class="rise-in tall-only mx-auto grid max-w-[46rem] grid-cols-[1fr_auto_1fr_auto_1fr] items-start rounded-[26px] bg-card/80 px-3 py-5 [animation-delay:280ms] sm:px-6"
+      aria-label="Transfer steps: pair, join, then copy"
+    >
+      {#each STEPS as step, i (step.title)}
+        {#if i > 0}
+          <div class="mt-[18px] h-px w-3 bg-border sm:w-16" aria-hidden="true"></div>
+        {/if}
+        <div class="min-w-0 px-1 sm:px-3">
+          <div class="mb-2.5 flex items-center gap-2 sm:gap-3">
+            <span class="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{i + 1}</span>
+            <step.icon class="size-[22px]" aria-hidden="true" />
+          </div>
+          <div class="text-title font-semibold">{step.title}</div>
+          <p class="mt-1 text-[12px] leading-4 text-muted-foreground">{step.help}</p>
+        </div>
+      {/each}
+    </div>
+  {/if}
 
   {#if blocked}
     <div class="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-help text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-200" role="alert" in:fly={rise()}>
@@ -154,7 +213,7 @@
       </div>
       <Button size="sm" variant="outline" class="press" onclick={openSettings}>Open Bluetooth settings</Button>
     </div>
-  {:else if error && !blocked}
+  {:else if error && !blocked && permission !== "unavailable"}
     <div class="flex flex-wrap items-center justify-center gap-3 text-center text-help text-rec" role="alert" in:fade={{ duration: ms(DURATION.quick) }}>
       <span>{error}</span>
       {#if /Privacy/.test(error)}<Button size="sm" variant="outline" class="press" onclick={openSettings}>Open Bluetooth settings</Button>{/if}
@@ -229,21 +288,8 @@
     </div>
   {/if}
 
-  <div class="rise-in [animation-delay:300ms]">
+  <div class="rise-in [animation-delay:280ms]">
     <SaveFolder disabled={busy} />
   </div>
 
-  {#if !copiedBefore}
-  <div class="tall-only grid gap-3 sm:grid-cols-3">
-    {#each steps as [title, text], i (title)}
-      <div class="rise-in rounded-xl bg-card p-5" style="animation-delay: {360 + i * 60}ms">
-        <div class="flex items-center gap-2">
-          <span class="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold tabular-nums text-primary-foreground">{i + 1}</span>
-          <span class="text-title font-medium">{title}</span>
-        </div>
-        <p class="mt-1.5 text-help text-muted-foreground">{text}</p>
-      </div>
-    {/each}
-  </div>
-  {/if}
 </div>

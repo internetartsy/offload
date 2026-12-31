@@ -78,13 +78,16 @@ impl CameraModel {
 }
 
 /// Every supported DJI body, by classic model id.
+///
+/// Only bodies that have copied over Wi-Fi on a real camera with this protocol
+/// (Offload's own Pocket 4 Pro test, or the Osmosis project's hardware list).
+/// The Osmo Action, Action 2 and Action 3 are not here: Osmosis lists the 2
+/// and 3 as "started" only, and the first Action uses a different copy
+/// protocol. They are named in [`support`](super::support) as not supported.
 pub fn models() -> Vec<CameraModel> {
     let mut pocket3 = CameraModel::dji("Osmo Pocket 3", 0x0020, true);
     pocket3.single_sd = true;
     vec![
-        CameraModel::dji("Osmo Action", 0x0006, false),
-        CameraModel::dji("Osmo Action 2", 0x0010, false),
-        CameraModel::dji("Osmo Action 3", 0x0012, false),
         CameraModel::dji("Osmo Action 4", 0x0014, true),
         CameraModel::dji("Osmo Action 5 Pro", 0x0015, true),
         CameraModel::dji("Osmo Action 6", 0x0018, true),
@@ -103,10 +106,10 @@ pub fn find_model(name: &str) -> Option<CameraModel> {
     models().into_iter().find(|m| m.name == name)
 }
 
-/// A DJI body that pairs and hands over credentials but whose access point
-/// never comes up for a third-party client (the Osmo 360). The table lives in
+/// A DJI body Offload recognises but can't copy from (the Osmo 360, and the
+/// Osmo Action, Action 2 and Action 3): its name and why. The table lives in
 /// [`support`](super::support) with the rest of the product's answers.
-pub fn unsupported(model_id: u16) -> Option<&'static str> {
+pub fn unsupported(model_id: u16) -> Option<(&'static str, &'static str)> {
     support::dji_closed(model_id)
 }
 
@@ -127,11 +130,9 @@ fn product_type_to_model(product: u16) -> Option<u16> {
     })
 }
 
-const NAME_HINTS: [(&str, u16); 11] = [
+const NAME_HINTS: [(&str, u16); 8] = [
     ("pocket4p", 0x0022), ("pocket4", 0x0021), ("pocket3", 0x0020), ("nano", 0x0019),
-    ("action6", 0x0018), ("action5", 0x0015), ("action4", 0x0014),
-    ("action3", 0x0012), ("action2", 0x0010), ("osmo360", 0x0017),
-    ("action", 0x0006),
+    ("action6", 0x0018), ("action5", 0x0015), ("action4", 0x0014), ("osmo360", 0x0017),
 ];
 
 /// Decode the manufacturer payload (company id stripped) to a classic model id.
@@ -244,9 +245,9 @@ pub fn classify_dji(address: &str, name: Option<&str>, rssi: Option<i16>, manufa
         return None;
     }
     let model_id = payload.and_then(model_id_from_payload);
-    if let Some(label) = model_id.and_then(unsupported) {
+    if let Some((label, why)) = model_id.and_then(unsupported) {
         let shown = name.map_or_else(|| label.to_string(), str::to_string);
-        return Some(Advert::indirect(address, shown, rssi, label.into(), Route::Planned, Some(support::CLOSED_WIFI)));
+        return Some(Advert::indirect(address, shown, rssi, label.into(), Route::Planned, Some(why)));
     }
     let model = resolve(model_id, name);
     let label = name.map(str::to_string).or_else(|| model.as_ref().map(|m| m.name.clone())).unwrap_or_else(|| "DJI device".into());
@@ -283,8 +284,6 @@ mod tests {
 
     #[test]
     fn classic_advert_and_unsupported_360() {
-        let a = classify_dji("u", Some("OsmoAction-1"), Some(-60), &mfr(0x08AA, &[0x06, 0x00])).unwrap();
-        assert_eq!(a.model.unwrap().name, "Osmo Action");
         let a4 = classify_dji("u", Some("OsmoAction4-1"), Some(-60), &mfr(0x08AA, &[0x14, 0x00])).unwrap();
         assert_eq!(a4.model.unwrap().name, "Osmo Action 4");
         let o360 = classify_dji("u", Some("Osmo360-1"), Some(-60), &mfr(0x08AA, &[0x17, 0x00])).unwrap();
@@ -318,6 +317,19 @@ mod tests {
         let unknown = classify("u", Some("OsmoSomethingNew"), Some(-60), &mfr(0x08AA, &[0xEE, 0x00])).unwrap().info();
         assert_eq!((unknown.route, unknown.reason), (Route::Planned, Some(UNKNOWN_DJI)));
         assert_eq!(unknown.model.as_deref(), Some("Unknown DJI device"));
+    }
+
+    #[test]
+    fn older_actions_are_named_but_not_offered() {
+        for (id, name) in [(0x0006u16, "Osmo Action"), (0x0010, "Osmo Action 2"), (0x0012, "Osmo Action 3")] {
+            let info = classify_dji("u", None, Some(-60), &mfr(0x08AA, &id.to_le_bytes())).unwrap().info();
+            assert!(!info.supported, "{name}");
+            assert_eq!(info.model.as_deref(), Some(name));
+            assert_eq!((info.route, info.reason), (Route::Planned, Some(super::support::NOT_YET)));
+        }
+        // A name alone doesn't promote an Action 3 to a supported body either.
+        assert!(resolve(None, Some("OsmoAction3-AB12")).is_none());
+        assert!(models().iter().all(|m| m.verified), "every listed body has copied on a real camera");
     }
 
     #[test]

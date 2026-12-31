@@ -3,6 +3,7 @@
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api } from "$lib/native.js";
+  import FindDrives from "./FindDrives.svelte";
 
   /**
    * The optional second copy: each clip is also copied, from this computer,
@@ -32,6 +33,7 @@
 
   const choose = () => run(() => api.chooseSecondaryDestination(), "Clips will also be copied there");
   const clear = () => run(() => api.setSecondaryDestination(null), "Second copy turned off");
+  const useDrive = (d) => run(() => api.setSecondaryDestination(d.mount_point), `Clips will also be copied to ${d.name || d.mount_point}`);
 </script>
 
 {#if places?.secondary_destination}
@@ -60,4 +62,8 @@
     <span class="text-[13px] text-muted-foreground">Off</span>
     <Button size="sm" variant="outline" onclick={choose} disabled={disabled || busy}><HardDrive />Choose drive…</Button>
   </div>
+{/if}
+
+{#if places}
+  <div class="mt-4"><FindDrives onDrive={useDrive} disabled={disabled || busy} /></div>
 {/if}

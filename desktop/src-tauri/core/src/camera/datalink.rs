@@ -88,6 +88,21 @@ pub fn list_command(counter: u8, cursor: u32, page_size: u8) -> Vec<u8> {
     cmd
 }
 
+/// How much the camera may send before this computer reads it (4 MB). The
+/// default (often 200 KB or less) drops part of a burst while the thread is
+/// busy writing to disk; the OS may round this down to its own limit.
+pub const RECEIVE_BUFFER: usize = 4 << 20;
+
+/// The UDP socket for the camera's link, with a bigger receive buffer. A
+/// buffer the OS won't grant is not an error: the link still works.
+pub fn camera_socket() -> std::io::Result<UdpSocket> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let sock = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+    let _ = sock.set_recv_buffer_size(RECEIVE_BUFFER);
+    sock.bind(&SocketAddr::from(([0, 0, 0, 0], 0)).into())?;
+    Ok(sock.into())
+}
+
 /// Socket, session id and sequencing. Blocking; one thread at a time.
 pub struct Transport {
     addr: SocketAddr,
@@ -105,7 +120,7 @@ pub struct Transport {
 impl Transport {
     pub fn new(ip: &str, port: u16) -> std::io::Result<Self> {
         let addr: SocketAddr = format!("{ip}:{port}").parse().map_err(|e| std::io::Error::other(format!("{e}")))?;
-        let sock = UdpSocket::bind("0.0.0.0:0")?;
+        let sock = camera_socket()?;
         sock.set_read_timeout(Some(Duration::from_millis(200)))?;
         let mut rng = rand::thread_rng();
         let base_seq = rng.gen_range(0x1000u16..=0xF000) & 0xFFF8;
@@ -565,6 +580,13 @@ impl Drop for CameraLink {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_camera_socket_asks_for_a_bigger_receive_buffer() {
+        let sock = socket2::SockRef::from(&camera_socket().unwrap()).recv_buffer_size().unwrap();
+        let default = socket2::SockRef::from(&UdpSocket::bind("127.0.0.1:0").unwrap()).recv_buffer_size().unwrap();
+        assert!(sock > default, "asked for {RECEIVE_BUFFER}, got {sock} (a plain socket gets {default})");
+    }
 
     #[test]
     fn transport_headers_match_python() {

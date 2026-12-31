@@ -8,6 +8,7 @@
 //! so tests never touch the real Wi-Fi.
 
 use std::net::{SocketAddr, TcpStream};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// What a command printed and how it ended.
@@ -61,14 +62,9 @@ pub fn windows_profile(ssid: &str, password: &str) -> String {
     )
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
 pub struct JoinError(pub String);
-
-impl std::fmt::Display for JoinError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
 
 fn message(out: &Output, fallback: &str) -> String {
     let text = format!("{}{}", out.stdout, out.stderr).trim().to_string();
@@ -245,6 +241,134 @@ pub fn camera_reachable(ip: &str, port: u16, timeout: Duration) -> bool {
     }
 }
 
+/// The Wi-Fi network this computer is on now, by the name the system uses to
+/// join it again: the network name on macOS, the saved connection on Linux and
+/// the saved profile on Windows. None when Wi-Fi is off, the system won't say
+/// (recent macOS hides the name from apps without Location access), or on a
+/// tablet.
+pub fn current_network(run: &Runner, platform: &str) -> Option<String> {
+    let named = |name: &str| {
+        let name = name.trim();
+        (!name.is_empty() && name != "<redacted>").then(|| name.to_string())
+    };
+    match platform {
+        "macos" => {
+            let iface = wifi_interface(run)?;
+            if let Ok(out) = run(&["networksetup", "-getairportnetwork", &iface]) {
+                if let Some(name) = out.stdout.lines().find_map(|l| l.trim().strip_prefix("Current Wi-Fi Network:")).and_then(named) {
+                    return Some(name);
+                }
+            }
+            let out = run(&["ipconfig", "getsummary", &iface]).ok()?;
+            out.stdout.lines().find_map(|l| l.trim().strip_prefix("SSID : ")).and_then(named)
+        }
+        "linux" => {
+            let out = run(&["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"]).ok()?;
+            out.stdout.lines().find_map(|line| {
+                let (name, kind) = line.rsplit_once(':')?;
+                (kind == "802-11-wireless").then(|| name.replace("\\:", ":").replace("\\\\", "\\")).and_then(|n| named(&n))
+            })
+        }
+        "windows" => {
+            let out = run(&["netsh", "wlan", "show", "interfaces"]).ok()?;
+            out.stdout.lines().find_map(|line| {
+                let (key, value) = line.split_once(':')?;
+                (key.trim() == "Profile").then(|| named(value)).flatten()
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Join a network the system already knows, with the password it saved.
+pub fn rejoin(name: &str, run: &Runner, platform: &str) -> Result<(), JoinError> {
+    let fail = |e: std::io::Error| JoinError(e.to_string());
+    let out = match platform {
+        "macos" => {
+            let iface = wifi_interface(run).ok_or_else(|| JoinError("No Wi-Fi interface found.".into()))?;
+            run(&["networksetup", "-setairportnetwork", &iface, name]).map_err(fail)?
+        }
+        "linux" => run(&["nmcli", "connection", "up", "id", name]).map_err(fail)?,
+        "windows" => {
+            let arg = format!("name={name}");
+            run(&["netsh", "wlan", "connect", &arg]).map_err(fail)?
+        }
+        _ => return Err(JoinError("Rejoining a network is not available on this system.".into())),
+    };
+    let text = format!("{}{}", out.stdout, out.stderr).trim().to_string();
+    let lower = text.to_lowercase();
+    // networksetup exits 0 even when it fails; the message is the signal.
+    if !out.ok || lower.contains("could not") || lower.contains("failed") || lower.contains("error") {
+        return Err(JoinError(if text.is_empty() { format!("The system could not rejoin {name}.") } else { text }));
+    }
+    Ok(())
+}
+
+/// The network to go back to, and the camera's network that replaced it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Previous {
+    pub network: String,
+    pub camera: String,
+}
+
+/// Kept for the whole run of the app: set before the first camera join, cleared
+/// once this computer is back on it.
+static PREVIOUS: Mutex<Option<Previous>> = Mutex::new(None);
+
+/// Note the network this computer is on before it joins `camera`. The first
+/// note stands until it is used, so a second camera in a row (or a retry) never
+/// replaces the person's own network with a camera's.
+pub fn remember(camera: &str, run: &Runner, platform: &str, slot: &Mutex<Option<Previous>>, log: &dyn Fn(&str)) {
+    let mut held = slot.lock().unwrap_or_else(|e| e.into_inner());
+    if held.is_some() {
+        return;
+    }
+    match current_network(run, platform) {
+        Some(network) if network != camera => {
+            log(&format!("wifi: will go back to {network} after the copy"));
+            *held = Some(Previous { network, camera: camera.into() });
+        }
+        Some(_) => {}
+        None => log("wifi: could not read the network this computer is on, so it is left to the system afterwards"),
+    }
+}
+
+/// Go back to the noted network, if this computer is still on the camera's
+/// network or on none. A network the person picked since is left alone.
+/// Returns true when it rejoined.
+pub fn go_back(run: &Runner, platform: &str, slot: &Mutex<Option<Previous>>, log: &dyn Fn(&str)) -> bool {
+    let Some(previous) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() else { return false };
+    match current_network(run, platform) {
+        Some(now) if now == previous.network => return false,
+        Some(now) if now != previous.camera => {
+            log(&format!("wifi: this computer moved to {now} since the copy started, so it stays there"));
+            return false;
+        }
+        _ => {}
+    }
+    match rejoin(&previous.network, run, platform) {
+        Ok(()) => {
+            log(&format!("wifi: back on {}", previous.network));
+            true
+        }
+        Err(e) => {
+            log(&format!("wifi: could not go back to {}: {}", previous.network, e.0));
+            false
+        }
+    }
+}
+
+/// [`remember`] for the real Wi-Fi.
+pub fn remember_before_joining(camera: &str, log: &dyn Fn(&str)) {
+    remember(camera, &run, std::env::consts::OS, &PREVIOUS, log);
+}
+
+/// [`go_back`] for the real Wi-Fi: after a copy ends (finished, stopped, or the
+/// camera dropped) and when the app quits.
+pub fn go_back_to_previous(log: &dyn Fn(&str)) -> bool {
+    go_back(&run, std::env::consts::OS, &PREVIOUS, log)
+}
+
 /// Join, retrying while the access point comes up, then wait for the camera.
 /// Returns true when the camera answers. False means the join could not be
 /// automated; the caller asks the person to join by hand.
@@ -253,6 +377,7 @@ pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn 
     if reachable() {
         return true;
     }
+    remember(ssid, run, std::env::consts::OS, &PREVIOUS, log);
     let mut last_error = String::new();
     // A camera's access point can take a minute to start beaconing (5.8 GHz
     // channel check, or Wi-Fi that was off until pairing), so keep trying for
@@ -275,6 +400,7 @@ pub fn join_and_wait(ssid: &str, password: &str, ip: &str, port: u16, log: &dyn 
             wifi_address(run),
             wifi_router(run)
         ));
+        log(&format!("wifi: network adapter: {}", super::netinfo::describe()));
         let deadline = Instant::now() + Duration::from_secs(25);
         while Instant::now() < deadline {
             if reachable() {
@@ -415,4 +541,100 @@ mod tests {
         assert!(!address_on_camera_network("192.168.20.5 on en0"));
         assert!(!address_on_camera_network("none yet on en0"));
     }
+
+    fn said(text: &str) -> Output {
+        Output { ok: true, stdout: text.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn the_current_network_is_read_on_each_system() {
+        let (run, calls) = runner(vec![said(PORTS), said("Current Wi-Fi Network: Home 5G\n")]);
+        assert_eq!(current_network(run.as_ref(), "macos").as_deref(), Some("Home 5G"));
+        assert_eq!(calls.lock().unwrap()[1], ["networksetup", "-getairportnetwork", "en0"]);
+        // Recent macOS hides the name from networksetup; ipconfig may still say it.
+        let (run, _) = runner(vec![said(PORTS), said("You are not associated with an AirPort network.\n"), said("<dictionary> {\n  SSID : Studio\n}\n")]);
+        assert_eq!(current_network(run.as_ref(), "macos").as_deref(), Some("Studio"));
+        let (run, _) = runner(vec![said(PORTS), said("You are not associated with an AirPort network.\n"), said("  SSID : <redacted>\n")]);
+        assert_eq!(current_network(run.as_ref(), "macos"), None, "a hidden name is no name");
+
+        let (run, _) = runner(vec![said("Wired 1:802-3-ethernet\nCafe\\: upstairs:802-11-wireless\n")]);
+        assert_eq!(current_network(run.as_ref(), "linux").as_deref(), Some("Cafe: upstairs"));
+        let (run, _) = runner(vec![said("Wired 1:802-3-ethernet\n")]);
+        assert_eq!(current_network(run.as_ref(), "linux"), None);
+
+        let interfaces = "    Name                   : Wi-Fi\r\n    SSID                   : Home\r\n    Profile                : Home profile\r\n";
+        let (run, _) = runner(vec![said(interfaces)]);
+        assert_eq!(current_network(run.as_ref(), "windows").as_deref(), Some("Home profile"));
+
+        let (run, calls) = runner(vec![]);
+        assert_eq!(current_network(run.as_ref(), "ios"), None);
+        assert!(calls.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn rejoining_uses_the_saved_password() {
+        let (run, calls) = runner(vec![said(PORTS), said("")]);
+        rejoin("Home 5G", run.as_ref(), "macos").unwrap();
+        assert_eq!(calls.lock().unwrap()[1], ["networksetup", "-setairportnetwork", "en0", "Home 5G"]);
+        let (run, calls) = runner(vec![said("")]);
+        rejoin("Cafe", run.as_ref(), "linux").unwrap();
+        assert_eq!(calls.lock().unwrap()[0], ["nmcli", "connection", "up", "id", "Cafe"]);
+        let (run, calls) = runner(vec![said("Connection request was completed successfully.")]);
+        rejoin("Home", run.as_ref(), "windows").unwrap();
+        assert_eq!(calls.lock().unwrap()[0], ["netsh", "wlan", "connect", "name=Home"]);
+        let (run, _) = runner(vec![said(PORTS), said("Could not find network Home 5G.")]);
+        assert!(rejoin("Home 5G", run.as_ref(), "macos").is_err(), "networksetup exits 0 on failure");
+    }
+
+    #[test]
+    fn the_first_network_is_kept_and_given_back_once() {
+        let slot = Mutex::new(None);
+        let quiet = |_: &str| {};
+        let (run, _) = runner(vec![said("Home:802-11-wireless\n")]);
+        remember("OsmoPocket4P-6E55", run.as_ref(), "linux", &slot, &quiet);
+        // A second camera, or a retry, while already on a camera's network.
+        let (run, calls) = runner(vec![said("OsmoPocket4P-6E55:802-11-wireless\n")]);
+        remember("OsmoAction5-1234", run.as_ref(), "linux", &slot, &quiet);
+        assert!(calls.lock().unwrap().is_empty(), "the first note stands");
+        assert_eq!(slot.lock().unwrap().as_ref().map(|p| p.network.as_str()), Some("Home"));
+
+        let (run, calls) = runner(vec![said("OsmoPocket4P-6E55:802-11-wireless\n"), said("")]);
+        assert!(go_back(run.as_ref(), "linux", &slot, &quiet));
+        assert_eq!(calls.lock().unwrap()[1], ["nmcli", "connection", "up", "id", "Home"]);
+        let (run, calls) = runner(vec![]);
+        assert!(!go_back(run.as_ref(), "linux", &slot, &quiet), "used once");
+        assert!(calls.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_network_picked_since_is_left_alone() {
+        let quiet = |_: &str| {};
+        let slot = Mutex::new(Some(Previous { network: "Home".into(), camera: "OsmoPocket4P-6E55".into() }));
+        let (run, calls) = runner(vec![said("Phone hotspot:802-11-wireless\n")]);
+        assert!(!go_back(run.as_ref(), "linux", &slot, &quiet));
+        assert_eq!(calls.lock().unwrap().len(), 1, "read only, no rejoin");
+
+        let slot = Mutex::new(Some(Previous { network: "Home".into(), camera: "OsmoPocket4P-6E55".into() }));
+        let (run, calls) = runner(vec![said("Home:802-11-wireless\n")]);
+        assert!(!go_back(run.as_ref(), "linux", &slot, &quiet), "already back");
+        assert_eq!(calls.lock().unwrap().len(), 1);
+
+        // Off the camera's network and on none (the camera turned off): rejoin.
+        let slot = Mutex::new(Some(Previous { network: "Home".into(), camera: "OsmoPocket4P-6E55".into() }));
+        let (run, _) = runner(vec![said(""), said("")]);
+        assert!(go_back(run.as_ref(), "linux", &slot, &quiet));
+    }
+
+    #[test]
+    fn a_camera_network_or_an_unknown_one_is_never_noted() {
+        let quiet = |_: &str| {};
+        let slot = Mutex::new(None);
+        let (run, _) = runner(vec![said("OsmoPocket4P-6E55:802-11-wireless\n")]);
+        remember("OsmoPocket4P-6E55", run.as_ref(), "linux", &slot, &quiet);
+        assert!(slot.lock().unwrap().is_none());
+        let (run, _) = runner(vec![said("")]);
+        remember("OsmoPocket4P-6E55", run.as_ref(), "linux", &slot, &quiet);
+        assert!(slot.lock().unwrap().is_none());
+    }
+
 }

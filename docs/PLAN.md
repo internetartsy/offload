@@ -315,7 +315,7 @@ figure has been measured. So the first task is not an optimisation.
 > covers the end-of-job write (it fails without it).
 >
 > **Step 1 (instrument) is also in:** every copy now logs
-> `timing: N files, X MB in Ts · copying … (MB/s) · ledger … · between files …`
+> `timing: N files, 1.2 GB in 2m 3s 456ms · copying … (MB/s) · ledger … · between files …`
 > to `last-connection.log`. **Step 3 needs your camera:** copy a card, then
 > read that line. It is the first real per-file and between-file number.
 

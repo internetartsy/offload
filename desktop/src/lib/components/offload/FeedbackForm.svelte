@@ -10,9 +10,8 @@
    * details removed, and "Show what will be sent" displays the exact report
    * first. Used by the Settings section and the toolbar's feedback dialog.
    */
-  let { onSent = () => {} } = $props();
+  let { onSent = () => {}, message = $bindable("") } = $props();
   let configured = $state(false);
-  let message = $state("");
   let email = $state("");
   let attachLog = $state(false);
   let preview = $state(null);

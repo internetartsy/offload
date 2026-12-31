@@ -189,6 +189,21 @@ impl MediaFile {
         }
     }
 
+    /// When the clip was recorded, in seconds since 1970, for the saved
+    /// file's modified time. The list's own time when it carries one (GoPro);
+    /// otherwise the `YYYYMMDDHHMMSS` in a DJI file name, which is the
+    /// camera's clock (set from the phone), read as this computer's local time.
+    pub fn shoot_time(&self) -> Option<i64> {
+        if let Some(t) = self.created.filter(|t| *t > 0) {
+            return Some(t);
+        }
+        let base = self.path.rsplit('/').next().unwrap_or(&self.path);
+        let stamp = base.split('_').find(|seg| seg.len() >= 14 && seg[..14].bytes().all(|b| b.is_ascii_digit()))?;
+        let naive = chrono::NaiveDateTime::parse_from_str(&stamp[..14], "%Y%m%d%H%M%S").ok()?;
+        use chrono::TimeZone;
+        chrono::Local.from_local_datetime(&naive).earliest().map(|t| t.timestamp())
+    }
+
     pub fn url_path(&self, storage: Option<u8>) -> String {
         let mount = storage.or(self.storage).unwrap_or(0);
         format!("/v2?storage={mount}&path={}", self.remote_path())
@@ -600,6 +615,19 @@ mod tests {
         ] {
             assert_eq!(file(res, fps, ext).category(), expected);
         }
+    }
+
+    #[test]
+    fn shoot_time_from_the_list_or_the_dji_file_name() {
+        let gopro = MediaFile { path: "100GOPRO/GX010042".into(), ext: "MP4".into(), created: Some(1_700_000_000), ..Default::default() };
+        assert_eq!(gopro.shoot_time(), Some(1_700_000_000));
+        let dji = MediaFile { path: "DCIM/DJI_001/DJI_20260714225011_0078_D".into(), ext: "MP4".into(), ..Default::default() };
+        let back = chrono::DateTime::from_timestamp(dji.shoot_time().unwrap(), 0).unwrap().with_timezone(&chrono::Local);
+        assert_eq!(back.format("%Y-%m-%d %H:%M:%S").to_string(), "2026-07-14 22:50:11");
+        let undated = MediaFile { path: "DCIM/100MEDIA/IMG_0042".into(), ext: "JPG".into(), ..Default::default() };
+        assert_eq!(undated.shoot_time(), None);
+        let not_a_date = MediaFile { path: "DCIM/DJI_001/DJI_20261399999999_0001".into(), ext: "MP4".into(), ..Default::default() };
+        assert_eq!(not_a_date.shoot_time(), None);
     }
 
     #[test]

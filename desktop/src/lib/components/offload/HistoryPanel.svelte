@@ -1,5 +1,6 @@
 <script>
-  import { api, inTauri } from "$lib/native.js";
+  import { animateList } from "$lib/animate.js";
+  import { api, followFolderChanges, inTauri } from "$lib/native.js";
   import { bytes } from "$lib/format.js";
   import { fileManager } from "$lib/platform.js";
   import { toast } from "svelte-sonner";
@@ -23,9 +24,17 @@
     }
   }
   if (inTauri) load();
+  // Footage moved or deleted outside Offload (or a save folder's drive
+  // unplugged): read the record again. Totals still count what was copied.
+  $effect(() => {
+    const stop = followFolderChanges(load);
+    return () => stop.then((f) => f());
+  });
 
   const largest = $derived(Math.max(1, ...(history?.cameras ?? []).map((c) => c.bytes)));
   const clips = (n) => `${n} ${n === 1 ? "clip" : "clips"}`;
+  // Oldest month first, so the bars read left to right like a timeline.
+  const byMonth = (cam) => [...cam.months].sort((a, b) => a.month.localeCompare(b.month));
   const monthLabel = (m) => new Date(`${m}-01T12:00:00`).toLocaleString(undefined, { month: "short", year: "numeric" });
 </script>
 
@@ -53,7 +62,7 @@
     <p class="mt-4 text-[13px] text-muted-foreground">Nothing copied yet. Each copy is counted here once it finishes.</p>
   {:else}
     {#if history.cameras.length}
-      <ul class="mt-4 grid gap-1">
+      <ul class="mt-4 grid gap-1" use:animateList>
         {#each history.cameras as cam (cam.camera)}
           <li>
             <details class="group rounded-xl px-3 py-2.5 open:bg-black/[0.03] dark:open:bg-white/[0.04]">
@@ -74,6 +83,14 @@
               </summary>
               <div class="mt-3 pl-7">
                 <div class="text-[11.5px] font-medium uppercase tracking-wide text-muted-foreground">By month shot</div>
+                {#if cam.months.length > 1}
+                  <!-- The chips below carry the same numbers for screen readers. -->
+                  <div class="mt-2 h-28" aria-hidden="true">
+                    {#await import("./MonthChart.svelte") then { default: MonthChart }}
+                      <MonthChart months={byMonth(cam)} label={monthLabel} />
+                    {/await}
+                  </div>
+                {/if}
                 <ul class="mt-1.5 flex flex-wrap gap-1.5">
                   {#each cam.months as m (m.month)}
                     <li class="rounded-lg bg-black/[0.04] px-2 py-1 text-[12px] tabular-nums dark:bg-white/[0.06]">
