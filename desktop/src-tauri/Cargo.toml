@@ -47,10 +47,10 @@ log = "0.4"
 tauri-plugin-os = "~2.4"
 # Turns off browser shortcuts in the shipped app (reload, find, print, save page).
 # 6.0.1: 6.0.2 needs Rust 1.95 and the floor is 1.90.
-tauri-plugin-prevent-default = "=6.0.1"
+tauri-plugin-prevent-default = "=6.0.2"
 # Watches the save folder so History notices footage moved or deleted outside Offload.
 # 8.2: 9.x needs Rust 1.91 and the floor is 1.90.
-notify = { version = "~8.2", default-features = false, features = ["macos_fsevent"] }
+notify = { version = "~9.0", default-features = false, features = ["macos_fsevent"] }
 # The engine: camera, cloud backup, licences (core/, no Tauri).
 offload-core = { path = "core" }
 # In-app feedback posts the report to the feedback Worker (src/feedback.rs).
@@ -77,7 +77,7 @@ tauri-plugin-autostart = "~2.7"
 drag = "~2.1.1"
 # Settings → General: a key anywhere on the computer that brings Offload
 # forward and looks for the camera (off unless turned on).
-tauri-plugin-global-shortcut = "~2.3"
+tauri-plugin-global-shortcut = "~2.4"
 # Keep the computer from idle-sleeping while a copy runs (the display may still sleep).
 keepawake = "~0.6"
 

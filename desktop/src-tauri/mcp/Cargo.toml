@@ -21,7 +21,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std"] }
 # The app's data folder (settings.json) on each system (already in the tree).
-dirs = "6"
+dirs = "7"
 
 [dev-dependencies]
 # The client side, only to talk to the server end to end in tests.
